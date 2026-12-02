@@ -1,19 +1,30 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RegisterComponent } from './register.component';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Params, Router, convertToParamMap } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, Observable, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { AuthService } from '../auth.service';
 import { AuthData } from '../auth.types';
 import { AUTH_ROUTES, DEFAULT_AUTH_ROUTES } from '../auth-routes';
+import { REMEMBERED_RETURN_URL_KEY, readRememberedReturnUrl } from '../remembered-return-url';
 import { AuthAccess, LoginInfo, UserInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
+
+/** The page's route, with the query string an invitation link would carry. */
+function activatedRoute(params: Params = {}) {
+  return {
+    provide: ActivatedRoute,
+    useValue: { snapshot: { queryParamMap: convertToParamMap(params) } },
+  };
+}
 
 describe('RegisterComponent', () => {
   let component: RegisterComponent;
   let fixture: ComponentFixture<RegisterComponent>;
   let authService: AuthService;
   let routerSpy: jasmine.SpyObj<Router>;
+
+  afterEach(() => localStorage.removeItem(REMEMBERED_RETURN_URL_KEY));
 
   // A tiny stateful AuthAccess fake — register stores a user keyed by email,
   // login marks it current, getUserInfo returns it. Just enough of the seam
@@ -55,7 +66,8 @@ describe('RegisterComponent', () => {
       providers: [
         AuthService,
         { provide: HONUWARE_AUTH_ACCESS, useValue: makeFakeAuthAccess() },
-        { provide: Router, useValue: routerSpy }
+        { provide: Router, useValue: routerSpy },
+        activatedRoute(),
       ]
     }).compileComponents();
 
@@ -131,6 +143,7 @@ describe('RegisterComponent', () => {
         { provide: HONUWARE_AUTH_ACCESS, useValue: makeFakeAuthAccess() },
         { provide: Router, useValue: routerSpy },
         { provide: AUTH_ROUTES, useValue: routesWithoutCheckEmail },
+        activatedRoute(),
       ]
     });
     const legacyFixture = TestBed.createComponent(RegisterComponent);
@@ -150,6 +163,7 @@ describe('RegisterComponent', () => {
         AuthService,
         { provide: HONUWARE_AUTH_ACCESS, useValue: failingAccess },
         { provide: Router, useValue: routerSpy },
+        activatedRoute({ returnUrl: '/my/sharing' }),
       ]
     });
     const failingFixture = TestBed.createComponent(RegisterComponent);
@@ -159,6 +173,69 @@ describe('RegisterComponent', () => {
     // "Check your email" after a failed registration would send people to
     // wait for a message that is never coming.
     expect(routerSpy.navigate).not.toHaveBeenCalled();
+    // Nor is a later sign-in steered anywhere.
+    expect(readRememberedReturnUrl()).toBeNull();
+  });
+
+  // Beta feedback 4.5: an invitation email links to
+  // /register?email=…&returnUrl=/my/sharing. The address is filled in, and the
+  // first sign-in after activating goes to Sharing.
+  describe('coming from an invitation', () => {
+    function createWith(params: Params): ComponentFixture<RegisterComponent> {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [RegisterComponent],
+        providers: [
+          AuthService,
+          { provide: HONUWARE_AUTH_ACCESS, useValue: makeFakeAuthAccess() },
+          { provide: Router, useValue: routerSpy },
+          activatedRoute(params),
+        ]
+      });
+      const invitedFixture = TestBed.createComponent(RegisterComponent);
+      invitedFixture.detectChanges();
+      return invitedFixture;
+    }
+
+    it('fills in the address the invitation was sent to', async () => {
+      const invitedFixture = createWith({ email: 'kit+yoga@example.com', returnUrl: '/my/sharing' });
+      await invitedFixture.whenStable();
+      const emailInput: HTMLInputElement = invitedFixture.nativeElement.querySelector('#email');
+      expect(emailInput.value).toBe('kit+yoga@example.com');
+      expect(invitedFixture.componentInstance.form.get('email')!.valid).toBeTrue();
+    });
+
+    it('leaves the address empty without one', () => {
+      expect(component.form.get('email')!.value).toBe('');
+    });
+
+    it('remembers where they were going once they have registered', () => {
+      const invitedFixture = createWith({ returnUrl: '/my/sharing' });
+      expect(readRememberedReturnUrl()).toBeNull();  // not before they register
+
+      fillAndSubmit(invitedFixture, 'kit@example.com');
+
+      expect(readRememberedReturnUrl()).toBe('/my/sharing');
+      expect(routerSpy.navigate).toHaveBeenCalledWith(
+        ['/check-email'], { state: { email: 'kit@example.com' } });
+    });
+
+    it('never remembers a hostile returnUrl', () => {
+      for (const hostile of ['https://evil.example.com/phish', '//evil.example.com', '/\\evil.example.com',
+                             '/administer-evil', 'javascript:alert(1)']) {
+        localStorage.setItem(REMEMBERED_RETURN_URL_KEY, '/my/older');
+        const invitedFixture = createWith({ returnUrl: hostile });
+        fillAndSubmit(invitedFixture, 'kit@example.com');
+        // Sanitized to '/', which forgets the older one too.
+        expect(readRememberedReturnUrl()).withContext(hostile).toBeNull();
+      }
+    });
+
+    it('forgets an older return URL when this registration has none', () => {
+      localStorage.setItem(REMEMBERED_RETURN_URL_KEY, '/my/older');
+      fillAndSubmit(fixture, 'john@example.com');
+      expect(readRememberedReturnUrl()).toBeNull();
+    });
   });
 
   it('fills form, submits, navigates to check-email, then login updates authData with registered values', (done) => {

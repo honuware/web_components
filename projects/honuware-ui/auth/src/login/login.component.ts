@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes } from '../auth-routes';
+import { forgetReturnUrl, readRememberedReturnUrl } from '../remembered-return-url';
 import { sanitizeReturnUrl, ToastService } from '@honuware/ui/foundation';
 import { ErrorService } from '@honuware/ui/access';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -38,6 +39,9 @@ export class LoginComponent {
   hidePassword = true;
   /** Where **Forgot password?** goes; no link when the consumer routes none. */
   readonly forgotPasswordPath: string | undefined;
+  /** **Create an account**: the register page, carrying where sign-in was headed. */
+  readonly registerPath: string;
+  readonly registerQueryParams: { returnUrl: string } | null;
   private returnUrl: string;
 
   constructor(
@@ -55,12 +59,17 @@ export class LoginComponent {
       remember: [false],
     });
     this.forgotPasswordPath = this.authRoutes.forgotPasswordPath;
+    this.registerPath = this.authRoutes.registerPath;
     // Phase 10.2: never trust the raw query parameter — see
-    // sanitizeReturnUrl above for the threat model.
+    // sanitizeReturnUrl above for the threat model. With none (the page the
+    // activation link leads to), it's where registration said they were
+    // going (Beta feedback 4.5), sanitized again: storage is no safer.
+    const fromQuery = this.route.snapshot.queryParamMap.get('returnUrl');
     this.returnUrl = sanitizeReturnUrl(
-      this.route.snapshot.queryParamMap.get('returnUrl'),
+      fromQuery ?? readRememberedReturnUrl(),
       this.authRoutes.returnUrlAllowlist,
     );
+    this.registerQueryParams = this.returnUrl === '/' ? null : { returnUrl: this.returnUrl };
   }
 
   togglePasswordVisibility(): void {
@@ -78,6 +87,7 @@ export class LoginComponent {
 
     this.authService.login(email, password, remember).subscribe({
       next: () => {
+        forgetReturnUrl();  // used once
         if (this.authService.authData.isAuth && this.authService.authData.mustChangePassword) {
           this.router.navigateByUrl(this.authRoutes.mustChangePasswordPath);
         } else {

@@ -7,8 +7,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes } from '../auth-routes';
-import { Router } from '@angular/router';
-import { ToastService } from '@honuware/ui/foundation';
+import { rememberReturnUrl } from '../remembered-return-url';
+import { ActivatedRoute, Router } from '@angular/router';
+import { sanitizeReturnUrl, ToastService } from '@honuware/ui/foundation';
 import { ErrorService } from '@honuware/ui/access';
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -22,18 +23,27 @@ import { HttpErrorResponse } from '@angular/common/http';
 export class RegisterComponent {
   form: FormGroup;
   hidePassword = true;
+  /**
+   * Beta feedback 4.5: where they were going (an invitation sends people to
+   * Sharing). Kept past check-email and the activation link, for the first
+   * sign-in. Sanitized here; '/' when there's none or it isn't allowed.
+   */
+  private readonly returnUrl: string;
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
     private router: Router,
+    private route: ActivatedRoute,
     private toastService: ToastService,
     private errorService: ErrorService,
     @Inject(AUTH_ROUTES) private authRoutes: AuthRoutes
   ) {
+    const query = this.route.snapshot.queryParamMap;
     this.form = this.fb.group(
       {
-        email: ['', [Validators.required, Validators.email]],
+        // An invitation link fills in the address it was sent to.
+        email: [query.get('email') ?? '', [Validators.required, Validators.email]],
         first_name: ['', [Validators.required]],
         last_name: ['', [Validators.required]],
         password: ['', [Validators.required]],
@@ -41,6 +51,7 @@ export class RegisterComponent {
       },
       { validators: this.passwordsMatchValidator }
     );
+    this.returnUrl = sanitizeReturnUrl(query.get('returnUrl'), this.authRoutes.returnUrlAllowlist);
   }
 
   togglePasswordVisibility(): void {
@@ -83,10 +94,15 @@ export class RegisterComponent {
     this.authService.register(firstName, lastName, email, password).subscribe({
       // To the "check your email" page when the consumer routes one (the
       // address rides along as history state so the page can name it);
-      // otherwise straight to login, as before checkEmailPath existed.
-      next: () => this.authRoutes.checkEmailPath
-        ? this.router.navigate([this.authRoutes.checkEmailPath], { state: { email } })
-        : this.router.navigate([this.authRoutes.loginPath]),
+      // otherwise straight to login, as before checkEmailPath existed. Either
+      // way the first sign-in goes where they were headed (or nowhere special:
+      // '/' forgets an older one).
+      next: () => {
+        rememberReturnUrl(this.returnUrl);
+        return this.authRoutes.checkEmailPath
+          ? this.router.navigate([this.authRoutes.checkEmailPath], { state: { email } })
+          : this.router.navigate([this.authRoutes.loginPath]);
+      },
       error: (err: HttpErrorResponse) => {
         const problem = this.errorService.parseError(err);
         this.toastService.error(this.errorService.getUserFriendlyMessage(problem));

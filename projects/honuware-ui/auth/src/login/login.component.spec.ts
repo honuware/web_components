@@ -3,9 +3,11 @@ import { LoginComponent } from './login.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes, DEFAULT_AUTH_ROUTES } from '../auth-routes';
+import { REMEMBERED_RETURN_URL_KEY } from '../remembered-return-url';
 import { AuthAccess, UserInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
 
 describe('LoginComponent', () => {
@@ -152,6 +154,77 @@ describe('LoginComponent', () => {
     setup();
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#create-account-link')!;
     expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  });
+
+  // Beta feedback 4.5: someone invited by email registers, activates, and
+  // signs in on a login page with no returnUrl. They still land on Sharing.
+  describe('where registration was headed', () => {
+    afterEach(() => localStorage.removeItem(REMEMBERED_RETURN_URL_KEY));
+
+    function registerLink(): URL {
+      const link = (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLAnchorElement>('#create-account-link')!;
+      return new URL(link.getAttribute('href')!, 'http://localhost');
+    }
+
+    it('goes there when the page has no returnUrl, then forgets it', () => {
+      localStorage.setItem(REMEMBERED_RETURN_URL_KEY, '/my/sharing');
+      setup();
+      fillAndSubmitLogin();
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/my/sharing');
+      expect(localStorage.getItem(REMEMBERED_RETURN_URL_KEY)).toBeNull();
+    });
+
+    it('sanitizes the remembered one too', () => {
+      for (const hostile of ['https://evil.example.com/phish', '//evil.example.com', '/administer-evil']) {
+        TestBed.resetTestingModule();
+        localStorage.setItem(REMEMBERED_RETURN_URL_KEY, hostile);
+        setup();
+        fillAndSubmitLogin();
+        expect(router.navigateByUrl).withContext(hostile).toHaveBeenCalledWith('/');
+      }
+    });
+
+    it('lets a returnUrl on the page win, and still forgets the remembered one', () => {
+      localStorage.setItem(REMEMBERED_RETURN_URL_KEY, '/my/sharing');
+      setup('/shop/event/1');
+      fillAndSubmitLogin();
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/shop/event/1');
+      expect(localStorage.getItem(REMEMBERED_RETURN_URL_KEY)).toBeNull();
+    });
+
+    it('keeps it when sign-in fails, for the next try', () => {
+      localStorage.setItem(REMEMBERED_RETURN_URL_KEY, '/my/sharing');
+      setup();
+      authAccess.login.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+      fillAndSubmitLogin();
+
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(localStorage.getItem(REMEMBERED_RETURN_URL_KEY)).toBe('/my/sharing');
+    });
+
+    it('carries the returnUrl on Create an account', () => {
+      setup('/my/sharing');
+      const url = registerLink();
+      expect(url.pathname).toBe('/register');
+      expect(url.searchParams.get('returnUrl')).toBe('/my/sharing');
+    });
+
+    it('carries no returnUrl on Create an account without one, or for a hostile one', () => {
+      setup();
+      expect(registerLink().search).toBe('');
+
+      TestBed.resetTestingModule();
+      setup('https://evil.example.com/phish');
+      expect(registerLink().search).toBe('');
+    });
+
+    it('follows a remapped registerPath', () => {
+      setup('/my/sharing', { ...DEFAULT_AUTH_ROUTES, registerPath: '/account/new' });
+      expect(registerLink().pathname).toBe('/account/new');
+    });
   });
 
   // Finishing website Phase 11: the way into forgot password.
