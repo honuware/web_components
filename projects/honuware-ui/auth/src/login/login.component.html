@@ -33,7 +33,16 @@
 
     <mat-checkbox id="remember" formControlName="remember">Remember Me</mat-checkbox>
 
-    <button mat-raised-button id="signIn" color="primary" type="submit">Sign in</button>
+    <!-- Checking a password takes a deliberately slow hash (a second or
+         more), so the button says it's working and takes no second click. -->
+    <button mat-raised-button id="signIn" color="primary" type="submit" [disabled]="signingIn">
+      @if (signingIn) {
+        <mat-spinner diameter="18" class="button-spinner" data-test="signing-in"></mat-spinner>
+        Signing in…
+      } @else {
+        Sign in
+      }
+    </button>
   </form>
 
   <a

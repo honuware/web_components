@@ -49,6 +49,13 @@ mat-form-field {
   cursor: pointer;
 }
 
+// The spinner inside **Sign in** while the server checks the password.
+.button-spinner {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.5rem;
+}
+
 // Sits right under the password field, at its right edge, with a full 44px
 // tap target.
 .forgot-password-link {

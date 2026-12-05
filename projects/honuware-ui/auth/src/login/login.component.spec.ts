@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes, DEFAULT_AUTH_ROUTES } from '../auth-routes';
 import { REMEMBERED_RETURN_URL_KEY } from '../remembered-return-url';
@@ -127,6 +127,42 @@ describe('LoginComponent', () => {
     }
 
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  // Beta feedback 10.15: checking a password takes the server a second or more
+  // (a slow hash, on purpose). The button used to stay as it was and take more
+  // clicks, each one another sign-in.
+  it('shows it is working until the server answers, and takes one sign-in', () => {
+    setup();
+    const answer = new Subject<void>();
+    authAccess.login.and.returnValue(answer.asObservable());
+    const page: HTMLElement = fixture.nativeElement;
+    const button = page.querySelector<HTMLButtonElement>('#signIn')!;
+    expect(button.textContent!.trim()).toBe('Sign in');
+    expect(page.querySelector('[data-test="signing-in"]')).toBeNull();
+
+    fillAndSubmitLogin();
+    expect(button.disabled).toBeTrue();
+    expect(button.textContent!.trim()).toBe('Signing in…');
+    expect(page.querySelector('[data-test="signing-in"]')).not.toBeNull();
+
+    // Enter in a field still submits a form whose button is disabled.
+    fixture.componentInstance.onSignIn();
+    expect(authAccess.login).toHaveBeenCalledTimes(1);
+
+    answer.error(new HttpErrorResponse({ status: 401 }));
+    fixture.detectChanges();
+    expect(button.disabled).toBeFalse();
+    expect(button.textContent!.trim()).toBe('Sign in');
+    expect(page.querySelector('[data-test="signing-in"]')).toBeNull();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('is ready again after a sign-in that worked', () => {
+    setup();
+    fillAndSubmitLogin();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+    expect(fixture.componentInstance.signingIn).toBeFalse();
   });
 
   // The login page ships in @honuware/ui/auth — it must carry no studio

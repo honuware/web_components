@@ -5,6 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes } from '../auth-routes';
 import { rememberReturnUrl } from '../remembered-return-url';
@@ -16,13 +17,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 @Component({
   selector: 'hw-register',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIcon],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIcon, MatProgressSpinnerModule],
   templateUrl: './register.component.html',
   styleUrls: ['./register.component.scss']
 })
 export class RegisterComponent {
   form: FormGroup;
   hidePassword = true;
+  /** True from **Register** until the server answers. */
+  registering = false;
   /**
    * Beta feedback 4.5: where they were going (an invitation sends people to
    * Sharing). Kept past check-email and the activation link, for the first
@@ -82,6 +85,10 @@ export class RegisterComponent {
   }
 
   onRegister(): void {
+    // Enter in a field submits the form even while the button is disabled.
+    if (this.registering) {
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -91,6 +98,9 @@ export class RegisterComponent {
     const lastName = this.form.get('last_name')?.value ?? '';
     const password = this.form.get('password')?.value ?? '';
 
+    // Beta feedback 10.15: a slow password hash on the server; one click is
+    // one account request.
+    this.registering = true;
     this.authService.register(firstName, lastName, email, password).subscribe({
       // To the "check your email" page when the consumer routes one (the
       // address rides along as history state so the page can name it);
@@ -98,12 +108,14 @@ export class RegisterComponent {
       // way the first sign-in goes where they were headed (or nowhere special:
       // '/' forgets an older one).
       next: () => {
+        this.registering = false;
         rememberReturnUrl(this.returnUrl);
         return this.authRoutes.checkEmailPath
           ? this.router.navigate([this.authRoutes.checkEmailPath], { state: { email } })
           : this.router.navigate([this.authRoutes.loginPath]);
       },
       error: (err: HttpErrorResponse) => {
+        this.registering = false;
         const problem = this.errorService.parseError(err);
         this.toastService.error(this.errorService.getUserFriendlyMessage(problem));
       }

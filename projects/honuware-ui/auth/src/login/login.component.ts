@@ -12,6 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes } from '../auth-routes';
 import { forgetReturnUrl, readRememberedReturnUrl } from '../remembered-return-url';
@@ -29,6 +30,7 @@ import { HttpErrorResponse } from '@angular/common/http';
     MatButtonModule,
     MatCheckboxModule,
     MatIcon,
+    MatProgressSpinnerModule,
     RouterLink
 ],
   templateUrl: './login.component.html',
@@ -37,6 +39,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 export class LoginComponent {
   form: FormGroup;
   hidePassword = true;
+  /** True from **Sign in** until the server answers. */
+  signingIn = false;
   /** Where **Forgot password?** goes; no link when the consumer routes none. */
   readonly forgotPasswordPath: string | undefined;
   /** **Create an account**: the register page, carrying where sign-in was headed. */
@@ -77,6 +81,10 @@ export class LoginComponent {
   }
 
   onSignIn(): void {
+    // Enter in a field submits the form even while the button is disabled.
+    if (this.signingIn) {
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -85,8 +93,13 @@ export class LoginComponent {
     const password = this.form.get('password')?.value ?? '';
     const remember = !!this.form.get('remember')?.value;
 
+    // Beta feedback 10.15: the server takes a second or more (a slow password
+    // hash, on purpose). The button used to stay as it was and take more
+    // clicks, each one another sign-in.
+    this.signingIn = true;
     this.authService.login(email, password, remember).subscribe({
       next: () => {
+        this.signingIn = false;
         forgetReturnUrl();  // used once
         if (this.authService.authData.isAuth && this.authService.authData.mustChangePassword) {
           this.router.navigateByUrl(this.authRoutes.mustChangePasswordPath);
@@ -95,6 +108,7 @@ export class LoginComponent {
         }
       },
       error: (err: HttpErrorResponse) => {
+        this.signingIn = false;
         const problem = this.errorService.parseError(err);
         this.toastService.error(this.errorService.getUserFriendlyMessage(problem));
       },

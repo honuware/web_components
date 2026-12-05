@@ -30,6 +30,14 @@ mat-form-field {
   width: 100%;
 }
 
+// The spinner inside **Register** while the server creates the account — the
+// same rule as login.component.scss.
+.button-spinner {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.5rem;
+}
+
 // 44×44 tap target for the show/hide-password eye (was 24×24) — see the same
 // rule in login.component.scss.
 .password-toggle {

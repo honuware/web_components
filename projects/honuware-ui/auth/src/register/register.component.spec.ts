@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RegisterComponent } from './register.component';
 import { ActivatedRoute, Params, Router, convertToParamMap } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, Observable, throwError } from 'rxjs';
+import { of, Observable, Subject, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { AuthService } from '../auth.service';
 import { AuthData } from '../auth.types';
@@ -175,6 +175,46 @@ describe('RegisterComponent', () => {
     expect(routerSpy.navigate).not.toHaveBeenCalled();
     // Nor is a later sign-in steered anywhere.
     expect(readRememberedReturnUrl()).toBeNull();
+  });
+
+  // Beta feedback 10.15: the server takes a second or more to store a password
+  // (a slow hash, on purpose). The button now says so, and a second submit
+  // while it waits sends nothing.
+  it('shows it is working until the server answers, and takes one request', () => {
+    const answer = new Subject<void>();
+    const pendingAccess = makeFakeAuthAccess();
+    const registerSpy = jasmine.createSpy('register').and.returnValue(answer.asObservable());
+    pendingAccess.register = registerSpy;
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [RegisterComponent],
+      providers: [
+        AuthService,
+        { provide: HONUWARE_AUTH_ACCESS, useValue: pendingAccess },
+        { provide: Router, useValue: routerSpy },
+        activatedRoute(),
+      ]
+    });
+    const pendingFixture = TestBed.createComponent(RegisterComponent);
+    pendingFixture.detectChanges();
+    const page: HTMLElement = pendingFixture.nativeElement;
+    const button = page.querySelector<HTMLButtonElement>('#Register')!;
+    expect(button.textContent!.trim()).toBe('Register');
+
+    fillAndSubmit(pendingFixture, 'john@example.com');
+    expect(button.disabled).toBeTrue();
+    expect(button.textContent!.trim()).toBe('Registering…');
+    expect(page.querySelector('[data-test="registering"]')).not.toBeNull();
+
+    // Enter in a field still submits a form whose button is disabled.
+    pendingFixture.componentInstance.onRegister();
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+
+    answer.error(new HttpErrorResponse({ status: 400 }));
+    pendingFixture.detectChanges();
+    expect(button.disabled).toBeFalse();
+    expect(button.textContent!.trim()).toBe('Register');
+    expect(page.querySelector('[data-test="registering"]')).toBeNull();
   });
 
   // Beta feedback 4.5: an invitation email links to

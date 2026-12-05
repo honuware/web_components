@@ -52,8 +52,15 @@
       }
     </mat-form-field>
 
-    <button id="Register" mat-raised-button color="primary" type="submit">
-      Register
+    <!-- Storing a password takes a deliberately slow hash, so the button
+         says it's working and takes no second click. -->
+    <button id="Register" mat-raised-button color="primary" type="submit" [disabled]="registering">
+      @if (registering) {
+        <mat-spinner diameter="18" class="button-spinner" data-test="registering"></mat-spinner>
+        Registering…
+      } @else {
+        Register
+      }
     </button>
   </form>
 </div>
