@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CsrfInterceptor } from './csrf.interceptor';
+import { CSRF_HEADER_NAME, CsrfInterceptor, readCsrfCookie } from './csrf.interceptor';
 
 describe('CsrfInterceptor', () => {
   let http: HttpClient;
@@ -38,6 +38,16 @@ describe('CsrfInterceptor', () => {
   function setCookie(name: string, value: string): void {
     document.cookie = `${name}=${value};path=/`;
   }
+
+  // Beta feedback 11.3: ErrorInterceptor reads the same cookie through this.
+  it('readCsrfCookie returns the csrft cookie, and null without one', () => {
+    expect(readCsrfCookie()).toBeNull();
+    setCookie('csrft_other', 'wrong');
+    expect(readCsrfCookie()).toBeNull();
+    setCookie('csrft', 'token-read');
+    expect(readCsrfCookie()).toBe('token-read');
+    expect(CSRF_HEADER_NAME).toBe('X-CSRF-Token');
+  });
 
   function clearAllCookies(): void {
     for (const pair of document.cookie.split(';')) {

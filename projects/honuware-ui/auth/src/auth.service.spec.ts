@@ -1,6 +1,6 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { AuthService } from './auth.service';
+import { AuthService, STARTUP_RETRY_DELAY_MS } from './auth.service';
 import { AuthData } from './auth.types';
 import { AuthAccess, UserInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
 
@@ -252,4 +252,102 @@ describe('AuthService.tryTokenLogin', () => {
     expect(recorder.userInfoCalls).toBe(1);
     expect(svc.authData.isAuth).toBeFalse();
   }));
+
+  // Beta feedback 11.3 — a failure that isn't a 401 is asked again once,
+  // a second later, before the person is treated as signed out.
+  describe('a start-up failure that is not a 401', () => {
+    function run(stub: Pick<AuthAccess, 'me' | 'remember' | 'getUserInfo'>): () => boolean | undefined {
+      const svc = makeServiceWithStub(stub);
+      let result: boolean | undefined;
+      svc.tryTokenLogin().subscribe((v) => (result = v));
+      return () => result;
+    }
+
+    it('asks /api/me again after a second, and signs in when it answers', fakeAsync(() => {
+      const recorder: CallRecorder = { meCalls: 0, rememberCalls: 0, userInfoCalls: 0 };
+      const result = run(buildStub(
+        [{ ok: false, status: 503 }, { ok: true }],
+        [],
+        [{ ok: true, data: buildSampleUserInfo() }],
+        recorder,
+      ));
+
+      tick(STARTUP_RETRY_DELAY_MS - 1);
+      expect(recorder.meCalls).toBe(1);
+      expect(result()).toBeUndefined();
+      tick(1);
+      expect(recorder.meCalls).toBe(2);
+      expect(result()).toBeTrue();
+      expect(recorder.rememberCalls).toBe(0);
+    }));
+
+    it('counts a dropped connection and a 429 the same way, and asks only once more', fakeAsync(() => {
+      const recorder: CallRecorder = { meCalls: 0, rememberCalls: 0, userInfoCalls: 0 };
+      const result = run(buildStub(
+        [{ ok: false, status: 0 }, { ok: false, status: 429 }],
+        [],
+        [],
+        recorder,
+      ));
+
+      tick(STARTUP_RETRY_DELAY_MS);
+      expect(result()).toBeFalse();
+      expect(recorder.meCalls).toBe(2);
+      // Not a 401, so the remember-me cookie isn't spent on it.
+      expect(recorder.rememberCalls).toBe(0);
+    }));
+
+    it('asks /api/remember again too', fakeAsync(() => {
+      const recorder: CallRecorder = { meCalls: 0, rememberCalls: 0, userInfoCalls: 0 };
+      const result = run(buildStub(
+        [{ ok: false, status: 401 }, { ok: true }],
+        [{ ok: false, status: 500 }, { ok: true }],
+        [{ ok: true, data: buildSampleUserInfo() }],
+        recorder,
+      ));
+
+      tick(STARTUP_RETRY_DELAY_MS);
+      expect(result()).toBeTrue();
+      expect(recorder.rememberCalls).toBe(2);
+      expect(recorder.meCalls).toBe(2);
+    }));
+
+    it('does not ask again after a 401 from /api/remember', fakeAsync(() => {
+      const recorder: CallRecorder = { meCalls: 0, rememberCalls: 0, userInfoCalls: 0 };
+      const result = run(buildStub(
+        [{ ok: false, status: 401 }],
+        [{ ok: false, status: 401 }],
+        [],
+        recorder,
+      ));
+
+      tick(STARTUP_RETRY_DELAY_MS);
+      expect(result()).toBeFalse();
+      expect(recorder.rememberCalls).toBe(1);
+    }));
+  });
+});
+
+describe('AuthService.clearSignIn', () => {
+  it('forgets who is signed in without calling the server', () => {
+    const authAccess = jasmine.createSpyObj<AuthAccess>('AuthAccess', ['logout']);
+    TestBed.configureTestingModule({
+      providers: [AuthService, { provide: HONUWARE_AUTH_ACCESS, useValue: authAccess }],
+    });
+    const service = TestBed.inject(AuthService);
+    service.updateAuthData({
+      person_id: 3, first_name: 'Sam', last_name: 'Signed', email: 'sam@example.com',
+      created_at: '0', roles: [], permissions: [],
+    } as UserInfo);
+    const seen: boolean[] = [];
+    service.authData$.subscribe((d) => seen.push(d.isAuth));
+
+    service.clearSignIn();
+    service.clearSignIn();
+
+    expect(service.authData.isAuth).toBeFalse();
+    expect(authAccess.logout).not.toHaveBeenCalled();
+    // A second call has nothing to clear and tells no one.
+    expect(seen).toEqual([true, false]);
+  });
 });

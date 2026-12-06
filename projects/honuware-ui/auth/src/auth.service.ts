@@ -1,11 +1,30 @@
 import { Injectable, Inject } from '@angular/core';
-import { BehaviorSubject, Observable, of } from 'rxjs';
-import { catchError, map, mergeMap, tap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, defer, of, throwError, timer } from 'rxjs';
+import { catchError, map, mergeMap, retry, tap } from 'rxjs/operators';
 import {
   AuthData,
   DEFAULT_NON_AUTH_DATA,
 } from './auth.types';
 import { AuthAccess, LoginInfo, UserInfo, SetUserInfo, UpdateUserPasswordInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
+
+/** How long start-up waits before asking the server a second time. */
+export const STARTUP_RETRY_DELAY_MS = 1000;
+
+/**
+ * Calls the server, and on a failure that ISN'T a 401 calls it once more
+ * after STARTUP_RETRY_DELAY_MS. A 401 is an answer (not signed in), so it
+ * passes straight through. `call` is invoked per attempt, so the retry sends
+ * a new request.
+ */
+function retryOnceUnlessSignedOut<T>(call: () => Observable<T>): Observable<T> {
+  return defer(call).pipe(
+    retry({
+      count: 1,
+      delay: (err) =>
+        err?.status === 401 ? throwError(() => err) : timer(STARTUP_RETRY_DELAY_MS),
+    })
+  );
+}
 
 @Injectable({
   providedIn: 'root',
@@ -73,31 +92,35 @@ export class AuthService {
   }
 
   public tryTokenLogin(): Observable<boolean> {
-    // Path A: session token valid -> get user info
-    return this.authAccess.me().pipe(
-      mergeMap(() =>
-        this.authAccess.getUserInfo().pipe(
-          tap((ui) => this.updateAuthData(ui)),
-          map(() => true)
-        )
+    // Path A: the session cookie is still good. Path B (a 401): the
+    // remember-me cookie mints a new session, which /api/me then confirms.
+    // Beta feedback 11.3: any OTHER failure of /api/me or /api/remember (a
+    // 5xx, a dropped connection, a 429) is tried once more before giving up:
+    // a blip at start-up is no reason to show someone as signed out.
+    return retryOnceUnlessSignedOut(() => this.authAccess.me()).pipe(
+      catchError((err) =>
+        err?.status === 401
+          ? retryOnceUnlessSignedOut(() => this.authAccess.remember()).pipe(
+              mergeMap(() => this.authAccess.me())
+            )
+          : throwError(() => err)
       ),
-      catchError((err) => {
-        // If 401, attempt device remember token flow
-        if (err?.status === 401) {
-          return this.authAccess.remember().pipe(
-            mergeMap(() => this.authAccess.me()),
-            mergeMap(() =>
-              this.authAccess.getUserInfo().pipe(
-                tap((ui) => this.updateAuthData(ui)),
-                map(() => true)
-              )
-            ),
-            catchError(() => of(false))
-          );
-        }
-        return of(false);
-      })
+      mergeMap(() => this.authAccess.getUserInfo()),
+      tap((ui) => this.updateAuthData(ui)),
+      map(() => true),
+      catchError(() => of(false))
     );
+  }
+
+  /**
+   * Beta feedback 11.3: forget who is signed in, without calling the server
+   * (its session is already gone). ErrorInterceptor calls this when a request
+   * comes back 401 and the remember-me cookie can't restore the sign-in.
+   */
+  public clearSignIn(): void {
+    if (this.authData.isAuth) {
+      this._authDataSubject.next(DEFAULT_NON_AUTH_DATA);
+    }
   }
 
   public login(

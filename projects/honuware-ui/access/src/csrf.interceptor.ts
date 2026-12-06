@@ -8,7 +8,26 @@ import {
 import { Observable } from 'rxjs';
 
 const CSRF_COOKIE_NAME = 'csrft';
-const CSRF_HEADER_NAME = 'X-CSRF-Token';
+export const CSRF_HEADER_NAME = 'X-CSRF-Token';
+
+/**
+ * The `csrft` cookie's current value, or null when there isn't one. Exported
+ * for ErrorInterceptor (Beta feedback 11.3): a request repeated after
+ * /api/remember must carry the token that call just set, not the old one.
+ */
+export function readCsrfCookie(): string | null {
+  if (typeof document === 'undefined' || !document.cookie) return null;
+  const pairs = document.cookie.split(';');
+  for (const pair of pairs) {
+    const eq = pair.indexOf('=');
+    if (eq < 0) continue;
+    const key = pair.slice(0, eq).trim();
+    if (key === CSRF_COOKIE_NAME) {
+      return pair.slice(eq + 1).trim();
+    }
+  }
+  return null;
+}
 
 const STATE_CHANGING_METHODS = new Set<string>([
   'POST',
@@ -43,7 +62,7 @@ export class CsrfInterceptor implements HttpInterceptor {
       return next.handle(request);
     }
 
-    const token = this.readCsrfCookie();
+    const token = readCsrfCookie();
     if (!token) {
       return next.handle(request);
     }
@@ -52,19 +71,5 @@ export class CsrfInterceptor implements HttpInterceptor {
       setHeaders: { [CSRF_HEADER_NAME]: token },
     });
     return next.handle(cloned);
-  }
-
-  private readCsrfCookie(): string | null {
-    if (typeof document === 'undefined' || !document.cookie) return null;
-    const pairs = document.cookie.split(';');
-    for (const pair of pairs) {
-      const eq = pair.indexOf('=');
-      if (eq < 0) continue;
-      const key = pair.slice(0, eq).trim();
-      if (key === CSRF_COOKIE_NAME) {
-        return pair.slice(eq + 1).trim();
-      }
-    }
-    return null;
   }
 }

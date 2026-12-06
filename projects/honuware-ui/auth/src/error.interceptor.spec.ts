@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   HTTP_INTERCEPTORS,
   HttpClient,
+  HttpHeaders,
   provideHttpClient,
   withInterceptorsFromDi,
 } from '@angular/common/http';
@@ -12,103 +13,261 @@ import {
 import { Router } from '@angular/router';
 
 import { ErrorInterceptor, ParsedHttpErrorResponse } from './error.interceptor';
-import { ErrorTypes, ProblemDetails } from '@honuware/ui/access';
+import { AuthService } from './auth.service';
+import { ErrorTypes, HONUWARE_AUTH_ACCESS, ProblemDetails, UserInfo } from '@honuware/ui/access';
 import { AUTH_ROUTES, AuthRoutes, DEFAULT_AUTH_ROUTES } from './auth-routes';
 
 describe('ErrorInterceptor', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
   let routerSpy: jasmine.SpyObj<Router>;
+  let authService: AuthService;
 
-  // Configure a fresh TestBed, optionally with an overridden AUTH_ROUTES so a
-  // test can prove the redirect target is token-driven, not hardcoded.
-  function configure(routesOverride?: AuthRoutes): void {
-    routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
+  // Configure a fresh TestBed. `currentUrl` is the page the person is on;
+  // `routesOverride` proves the redirect target is token-driven.
+  function configure(currentUrl = '/my/account', routesOverride?: AuthRoutes): void {
+    routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate'], { url: currentUrl });
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting(),
         { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
         { provide: Router, useValue: routerSpy },
+        // AuthService needs one; the interceptor only calls clearSignIn.
+        { provide: HONUWARE_AUTH_ACCESS, useValue: {} },
         ...(routesOverride ? [{ provide: AUTH_ROUTES, useValue: routesOverride }] : []),
       ],
     });
     http = TestBed.inject(HttpClient);
     httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    authService.updateAuthData({
+      person_id: 4, first_name: 'Kit', last_name: 'Member', email: 'kit@example.com',
+      created_at: '0', roles: [], permissions: [],
+    } as UserInfo);
   }
 
   afterEach(() => {
     httpMock.verify();
+    document.cookie = 'csrft=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT';
   });
 
   function problem(type: string, status: number): ProblemDetails {
     return { type, title: 'Test error', status, detail: 'test detail' };
   }
 
-  // Issues a request, flushes the given error body/status, and resolves with
-  // the error the interceptor rethrew.
-  function fire(
-    url: string,
-    body: ProblemDetails | string,
-    status: number
-  ): Promise<ParsedHttpErrorResponse> {
-    return new Promise((resolve, reject) => {
-      http.get(url).subscribe({
-        next: () => reject(new Error('expected the request to error')),
-        error: (err: ParsedHttpErrorResponse) => resolve(err),
-      });
-      httpMock.expectOne(url).flush(body, { status, statusText: 'Error' });
-    });
+  const signedOut = problem(ErrorTypes.NOT_AUTHENTICATED, 401);
+
+  interface Outcome {
+    value?: unknown;
+    error?: ParsedHttpErrorResponse;
   }
 
-  // The login page lives at /login (auth routes are mounted at the app root),
-  // NOT /auth/login — this pins the redirect target to the real route.
-  it('redirects to the login path when the session has expired', async () => {
+  function get(url: string): Outcome {
+    const outcome: Outcome = {};
+    http.get(url).subscribe({
+      next: (v) => (outcome.value = v),
+      error: (err: ParsedHttpErrorResponse) => (outcome.error = err),
+    });
+    return outcome;
+  }
+
+  function flushError(url: string, body: ProblemDetails | string, status: number): void {
+    httpMock.expectOne(url).flush(body, { status, statusText: 'Error' });
+  }
+
+  function answerRemember(ok: boolean): void {
+    const remember = httpMock.expectOne('/api/remember');
+    expect(remember.request.method).toBe('POST');
+    expect(remember.request.withCredentials).toBeTrue();
+    if (ok) {
+      remember.flush(null);
+    } else {
+      remember.flush(signedOut, { status: 401, statusText: 'Unauthorized' });
+    }
+  }
+
+  // --- Beta feedback 11.3: a 401 mid-visit -------------------------------
+
+  it('lets the remember-me cookie start a new session and sends the request again', () => {
     configure();
-    await fire('/api/get_user_info', problem(ErrorTypes.SESSION_EXPIRED, 401), 401);
-    expect(routerSpy.navigate).toHaveBeenCalledWith([DEFAULT_AUTH_ROUTES.loginPath]);
+    const outcome = get('/api/get_user_info');
+    flushError('/api/get_user_info', signedOut, 401);
+    answerRemember(true);
+    httpMock.expectOne('/api/get_user_info').flush({ first_name: 'Kit' });
+
+    expect(outcome.value).toEqual({ first_name: 'Kit' });
+    expect(outcome.error).toBeUndefined();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+    expect(authService.authData.isAuth).toBeTrue();
   });
 
-  it('redirects to the login path when not authenticated on a non-auth endpoint', async () => {
+  it('does the same for an expired session', () => {
     configure();
-    await fire('/api/get_user_info', problem(ErrorTypes.NOT_AUTHENTICATED, 401), 401);
-    expect(routerSpy.navigate).toHaveBeenCalledWith([DEFAULT_AUTH_ROUTES.loginPath]);
-  });
+    const outcome = get('/api/my_bookings');
+    flushError('/api/my_bookings', problem(ErrorTypes.SESSION_EXPIRED, 401), 401);
+    answerRemember(true);
+    httpMock.expectOne('/api/my_bookings').flush([]);
 
-  it('does not redirect when not authenticated on an auth endpoint', async () => {
-    configure();
-    await fire('/api/login', problem(ErrorTypes.NOT_AUTHENTICATED, 401), 401);
+    expect(outcome.value).toEqual([]);
     expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 
-  it('does not redirect when not authenticated on the forgot-password endpoints', async () => {
-    configure();
-    await fire('/api/forgot_password', problem(ErrorTypes.NOT_AUTHENTICATED, 401), 401);
-    await fire('/api/reset_password', problem(ErrorTypes.NOT_AUTHENTICATED, 401), 401);
-    expect(routerSpy.navigate).not.toHaveBeenCalled();
+  it('signs the person out and sends them to Log In, with a way back, when the cookie cannot', () => {
+    configure('/my/account?tab=2');
+    const outcome = get('/api/get_user_info');
+    flushError('/api/get_user_info', problem(ErrorTypes.SESSION_EXPIRED, 401), 401);
+    answerRemember(false);
+
+    expect(authService.authData.isAuth).toBeFalse();
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith(
+      [DEFAULT_AUTH_ROUTES.loginPath], { queryParams: { returnUrl: '/my/account?tab=2' } });
+    // The caller still hears about the original failure.
+    expect(outcome.error?.problemDetails.type).toBe(ErrorTypes.SESSION_EXPIRED);
   });
 
-  it('does not redirect for non-auth errors and attaches parsed problemDetails', async () => {
+  it('tries only once: signed out again after the new session goes to Log In', () => {
     configure();
-    const err = await fire('/api/add_item', problem(ErrorTypes.VALIDATION_ERROR, 400), 400);
-    expect(routerSpy.navigate).not.toHaveBeenCalled();
-    expect(err.problemDetails.type).toBe(ErrorTypes.VALIDATION_ERROR);
-    expect(err.problemDetails.status).toBe(400);
+    const outcome = get('/api/get_user_info');
+    flushError('/api/get_user_info', signedOut, 401);
+    answerRemember(true);
+    flushError('/api/get_user_info', signedOut, 401);
+
+    httpMock.expectNone('/api/remember');
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith(
+      [DEFAULT_AUTH_ROUTES.loginPath], { queryParams: { returnUrl: '/my/account' } });
+    expect(outcome.error?.problemDetails.type).toBe(ErrorTypes.NOT_AUTHENTICATED);
+    expect(authService.authData.isAuth).toBeFalse();
   });
 
-  it('parses legacy non-RFC7807 error bodies into problemDetails', async () => {
+  it('passes on any other failure of the repeated request without signing out', () => {
     configure();
-    const err = await fire('/api/add_item', 'plain text failure', 500);
-    expect(err.problemDetails.type).toBe(ErrorTypes.INTERNAL_ERROR);
-    expect(err.problemDetails.detail).toBe('plain text failure');
+    const outcome = get('/api/get_user_info');
+    flushError('/api/get_user_info', signedOut, 401);
+    answerRemember(true);
+    flushError('/api/get_user_info', problem(ErrorTypes.INTERNAL_ERROR, 500), 500);
+
+    expect(outcome.error?.problemDetails.type).toBe(ErrorTypes.INTERNAL_ERROR);
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+    expect(authService.authData.isAuth).toBeTrue();
+  });
+
+  it('asks /api/remember once for every request signed out at the same moment', () => {
+    configure();
+    const first = get('/api/get_user_info');
+    const second = get('/api/my_bookings');
+    flushError('/api/get_user_info', signedOut, 401);
+    flushError('/api/my_bookings', signedOut, 401);
+    answerRemember(true); // expectOne: a second call would fail here
+    httpMock.expectOne('/api/get_user_info').flush({ ok: 1 });
+    httpMock.expectOne('/api/my_bookings').flush({ ok: 2 });
+
+    expect(first.value).toEqual({ ok: 1 });
+    expect(second.value).toEqual({ ok: 2 });
+  });
+
+  it('asks again for a later sign-in problem once the first answer is in', () => {
+    configure();
+    get('/api/get_user_info');
+    flushError('/api/get_user_info', signedOut, 401);
+    answerRemember(true);
+    httpMock.expectOne('/api/get_user_info').flush({});
+
+    get('/api/my_bookings');
+    flushError('/api/my_bookings', signedOut, 401);
+    answerRemember(true);
+    httpMock.expectOne('/api/my_bookings').flush([]);
+  });
+
+  it('sends the repeated change with the CSRF token the new session set', () => {
+    configure();
+    http.post('/api/set_user_info', { first_name: 'Kit' }, {
+      headers: new HttpHeaders({ 'X-CSRF-Token': 'old-token' }),
+    }).subscribe();
+    flushError('/api/set_user_info', signedOut, 401);
+    // What /api/remember's Set-Cookie leaves in the browser.
+    document.cookie = 'csrft=new-token;path=/';
+    answerRemember(true);
+
+    const repeated = httpMock.expectOne('/api/set_user_info');
+    expect(repeated.request.headers.get('X-CSRF-Token')).toBe('new-token');
+    expect(repeated.request.body).toEqual({ first_name: 'Kit' });
+    repeated.flush(null);
+  });
+
+  it('leaves a request that had no CSRF token without one', () => {
+    configure();
+    document.cookie = 'csrft=new-token;path=/';
+    get('/api/get_user_info');
+    flushError('/api/get_user_info', signedOut, 401);
+    answerRemember(true);
+
+    const repeated = httpMock.expectOne('/api/get_user_info');
+    expect(repeated.request.headers.has('X-CSRF-Token')).toBeFalse();
+    repeated.flush({});
+  });
+
+  it('adds no way back from the home page or Log In itself', () => {
+    configure('/');
+    get('/api/get_user_info');
+    flushError('/api/get_user_info', signedOut, 401);
+    answerRemember(false);
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith([DEFAULT_AUTH_ROUTES.loginPath]);
+
+    TestBed.resetTestingModule();
+    configure('/login?returnUrl=%2Fmy');
+    get('/api/get_user_info');
+    flushError('/api/get_user_info', signedOut, 401);
+    answerRemember(false);
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith([DEFAULT_AUTH_ROUTES.loginPath]);
+  });
+
+  // --- The auth endpoints answer 401 as part of their job ----------------
+
+  it('neither remembers nor redirects for a 401 from an auth endpoint', () => {
+    configure();
+    for (const url of [
+      '/api/login', '/api/me', '/api/remember', '/api/register',
+      '/api/forgot_password', '/api/reset_password',
+    ]) {
+      const outcome = get(url);
+      flushError(url, problem(ErrorTypes.SESSION_EXPIRED, 401), 401);
+      expect(outcome.error?.problemDetails.status).toBe(401);
+    }
+    httpMock.expectNone('/api/remember');
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+    expect(authService.authData.isAuth).toBeTrue();
+  });
+
+  // --- Everything else passes straight through --------------------------
+
+  it('does not redirect for non-auth errors and attaches parsed problemDetails', () => {
+    configure();
+    const outcome = get('/api/add_item');
+    flushError('/api/add_item', problem(ErrorTypes.VALIDATION_ERROR, 400), 400);
+    httpMock.expectNone('/api/remember');
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+    expect(outcome.error?.problemDetails.type).toBe(ErrorTypes.VALIDATION_ERROR);
+    expect(outcome.error?.problemDetails.status).toBe(400);
+  });
+
+  it('parses legacy non-RFC7807 error bodies into problemDetails', () => {
+    configure();
+    const outcome = get('/api/add_item');
+    flushError('/api/add_item', 'plain text failure', 500);
+    expect(outcome.error?.problemDetails.type).toBe(ErrorTypes.INTERNAL_ERROR);
+    expect(outcome.error?.problemDetails.detail).toBe('plain text failure');
     expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 
   // The redirect target is token-driven: a consumer that mounts login at a
   // different path gets bounced there, not to '/login'.
-  it('honors an overridden AUTH_ROUTES.loginPath', async () => {
-    configure({ ...DEFAULT_AUTH_ROUTES, loginPath: '/sign-in' });
-    await fire('/api/get_user_info', problem(ErrorTypes.SESSION_EXPIRED, 401), 401);
-    expect(routerSpy.navigate).toHaveBeenCalledWith(['/sign-in']);
+  it('honors an overridden AUTH_ROUTES.loginPath', () => {
+    configure('/my/account', { ...DEFAULT_AUTH_ROUTES, loginPath: '/sign-in' });
+    get('/api/get_user_info');
+    flushError('/api/get_user_info', problem(ErrorTypes.SESSION_EXPIRED, 401), 401);
+    answerRemember(false);
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith(
+      ['/sign-in'], { queryParams: { returnUrl: '/my/account' } });
   });
 });
