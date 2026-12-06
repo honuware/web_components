@@ -12,6 +12,7 @@ import {
 import {
   AdminGuard,
   AuthGuard,
+  ManageDataGuard,
   ManageProductsGuard,
   NoAuthGuard,
   StaffGuard,
@@ -124,6 +125,24 @@ describe('auth guards', () => {
     it('redirects a user without it to the home path', () => {
       configure(authed());
       expectRedirect(run(ManageProductsGuard), DEFAULT_AUTH_ROUTES.postLogoutPath);
+    });
+  });
+
+  // Beta feedback 12.1: Manage Data takes manage_data, which isAdmin doesn't give.
+  describe('ManageDataGuard', () => {
+    it('allows a user with the manage_data permission', () => {
+      configure(authed({ permissions: ['manage_data'] }));
+      expect(run(ManageDataGuard)).toBeTrue();
+    });
+
+    it('redirects an admin without it to the home path', () => {
+      configure(authed({ isAdmin: true, permissions: ['admin_portal', 'manage_products'] }));
+      expectRedirect(run(ManageDataGuard), DEFAULT_AUTH_ROUTES.postLogoutPath);
+    });
+
+    it('redirects an unauthenticated user to the home path', () => {
+      configure(NO_AUTH);
+      expectRedirect(run(ManageDataGuard), DEFAULT_AUTH_ROUTES.postLogoutPath);
     });
   });
 

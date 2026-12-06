@@ -18,3 +18,5 @@ export type { ChildTableReference } from './composite-row-control/composite-row-
 export { TableViewPageComponent } from './table-view-page/table-view-page.component';
 export { TableEditPageComponent } from './table-edit-page/table-edit-page.component';
 export { TableNewPageComponent } from './table-new-page/table-new-page.component';
+
+export { DeveloperToolBannerComponent } from './developer-tool-banner/developer-tool-banner.component';

@@ -1,4 +1,11 @@
-import { AuthData, hasPermission, hasManageProducts, hasStaffAccess } from './auth.types';
+import {
+  AuthData,
+  hasManageData,
+  hasPermission,
+  hasManageProducts,
+  hasStaffAccess,
+  MANAGE_DATA_PERMISSION,
+} from './auth.types';
 
 describe('auth.types helpers', () => {
   const unauthData: AuthData = { isAuth: false };
@@ -66,6 +73,22 @@ describe('auth.types helpers', () => {
     it('should return true for admin user who also has manage_products permission', () => {
       const authData = makeAuthData({ isAdmin: true, roles: ['admin'], permissions: ['manage_products'] });
       expect(hasManageProducts(authData)).toBeTrue();
+    });
+  });
+
+  describe('hasManageData', () => {
+    it('is false signed out', () => {
+      expect(hasManageData(unauthData)).toBeFalse();
+    });
+
+    it('is false for an admin without the permission', () => {
+      const authData = makeAuthData({ isAdmin: true, roles: ['admin'], permissions: ['admin_portal'] });
+      expect(hasManageData(authData)).toBeFalse();
+    });
+
+    it('is true with manage_data, admin or not', () => {
+      expect(hasManageData(makeAuthData({ permissions: [MANAGE_DATA_PERMISSION] }))).toBeTrue();
+      expect(MANAGE_DATA_PERMISSION).toBe('manage_data');
     });
   });
 

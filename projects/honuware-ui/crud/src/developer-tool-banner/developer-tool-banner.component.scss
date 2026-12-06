@@ -1,0 +1,22 @@
+.developer-tool-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--theme-warn-line, #f59e0b);
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-warn-soft, #fffbeb);
+  color: var(--theme-warn-strong, #92400e);
+}
+
+.developer-tool-banner__icon {
+  flex: none;
+  line-height: 1.4;
+}
+
+.developer-tool-banner__text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}

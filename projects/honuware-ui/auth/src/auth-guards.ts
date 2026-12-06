@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, CanActivateChildFn, CanActivateFn, Router, RouterStateSnapshot } from '@angular/router';
 import { AuthService } from './auth.service';
-import { hasManageProducts, hasStaffAccess } from './auth.types';
+import { hasManageData, hasManageProducts, hasStaffAccess } from './auth.types';
 import { AUTH_ROUTES } from './auth-routes';
 
 export const AdminGuard: CanActivateFn | CanActivateChildFn = () => {
@@ -50,6 +50,19 @@ export const ManageProductsGuard: CanActivateFn | CanActivateChildFn = () => {
   const routes = inject(AUTH_ROUTES);
 
   if (!hasManageProducts(authService.authData)) {
+    return router.parseUrl(routes.postLogoutPath);
+  }
+
+  return true;
+};
+
+// Manage Data (the raw table editor): the manage_data permission, not admin.
+export const ManageDataGuard: CanActivateFn | CanActivateChildFn = () => {
+  const router: Router = inject(Router);
+  const authService: AuthService = inject(AuthService);
+  const routes = inject(AUTH_ROUTES);
+
+  if (!hasManageData(authService.authData)) {
     return router.parseUrl(routes.postLogoutPath);
   }
 
