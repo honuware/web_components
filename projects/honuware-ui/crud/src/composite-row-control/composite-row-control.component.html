@@ -13,12 +13,23 @@
   <hw-photo-upload [tableName]="tableName" [tableItemId]="photoItemId" [deferUpload]="isCreateMode"></hw-photo-upload>
 }
 <form>
-  @for (entry of visibleColumns; track entry.col.column_name; let i = $index) {
+  @for (item of formLayout; track item.key) {
+  @if (item.pair; as pair) {
+  <!-- A start and its end: the dates on one line, then the times. -->
+  <hw-date-time-pair [startInfo]="pair.start.col"
+                     [endInfo]="pair.end.col"
+                     [startValue]="columnValues[pair.start.index]"
+                     [endValue]="columnValues[pair.end.index]"
+                     [newPair]="isCreateMode"
+                     (startChange)="onPairValueChanged(pair.start, $event)"
+                     (endChange)="onPairValueChanged(pair.end, $event)">
+  </hw-date-time-pair>
+  } @else if (item.single; as entry) {
   <hw-composite-control [dataInfo]="entry.col"
                          [value]="columnValues[entry.index]"
                          [readOnly]="isReadonlyColumn(entry.col) || isComputedDateAuto(entry.col.column_name)"
                          [foreignKeyInfo]="getForeignKeyInfo(entry.col)"
-                         (valueChanged)="onValueChanged(i, $event)">
+                         (valueChanged)="onValueChanged(item.visibleIndex, $event)">
   </hw-composite-control>
   @if (getComputedDateRule(entry.col.column_name); as rule) {
     <div class="computed-date-toggle">
@@ -27,6 +38,7 @@
         Auto-compute from {{ rule.source }} + {{ rule.offsetMinutes }} min
       </mat-checkbox>
     </div>
+  }
   }
   }
   <div class="form-actions">

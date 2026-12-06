@@ -80,6 +80,25 @@ describe('DateFormatting', () => {
       expect(formatMicroseconds(nowMicros)).toBe('just now');
     });
 
+    it('should format a few seconds ahead (a server clock a little fast) as "just now"', () => {
+      const aheadMicros = String((Date.now() + 5 * 1000) * 1000);
+      expect(formatMicroseconds(aheadMicros)).toBe('just now');
+    });
+
+    it('should format a time to come as its date, not "just now"', () => {
+      // An event a week ahead, at midday so the day is the same in every zone.
+      const week = new Date(Date.now() + 7 * 86400 * 1000);
+      week.setHours(12, 0, 0, 0);
+      const result = formatMicroseconds(String(week.getTime() * 1000));
+      expect(result).not.toBe('just now');
+      expect(result).toContain(String(week.getFullYear()));
+      expect(result).toContain('12:00 PM');
+      // An hour ahead is a date too.
+      const hourAhead = String((Date.now() + 3600 * 1000) * 1000);
+      expect(formatMicroseconds(hourAhead)).not.toBe('just now');
+      expect(formatMicroseconds(hourAhead)).not.toContain('ago');
+    });
+
     it('should format minutes ago', () => {
       const fiveMinAgoMicros = String((Date.now() - 5 * 60 * 1000) * 1000);
       expect(formatMicroseconds(fiveMinAgoMicros)).toBe('5 minutes ago');

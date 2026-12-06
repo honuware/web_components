@@ -1427,4 +1427,157 @@ describe('CompositeRowControlComponent', () => {
     expect(component.isComputedDateAuto('end_time_us')).toBeTrue();
     expect(component.isComputedDateAuto('start_time_us')).toBeFalse();
   }));
+
+  // --- Start and end columns entered together (hw-date-time-pair) ---
+
+  describe('start and end columns', () => {
+    const dateColumn = (name: string, label: string, extra: Partial<ColumnDataInfo> = {}): ColumnDataInfo =>
+      ({
+        column_name: name, type: 'BIGINT', primary_key: false, unique: false, nullable: true,
+        label, html_input_type: 'date', ...extra,
+      }) as ColumnDataInfo;
+    const eventsSchema = (columns: ColumnDataInfo[], foreignKeys: DatabaseSchema['tables'][0]['foreign_keys'] = []): DatabaseSchema => ({
+      tables: [{
+        columns: [
+          { column_name: 'id', type: 'SERIAL', primary_key: true, unique: false, nullable: false },
+          { column_name: 'title', type: 'VARCHAR', primary_key: false, unique: false, nullable: false, label: 'Title' },
+          ...columns,
+        ],
+        description: '', foreign_keys: foreignKeys, primary_key: 'id', table_friendly_name: 'Events', table_name: 'events',
+      }],
+      root_tables: ['events'],
+      nested_tables: [],
+      display_templates: {},
+      fk_picker_preload_threshold: 50,
+    });
+    const STARTS = dateColumn('starts_at_us', 'Starts');
+    const ENDS = dateColumn('ends_at_us', 'Ends');
+    // Local wall-clock time → microseconds, as the columns hold it.
+    const micros = (year: number, month: number, day: number, hour: number) =>
+      String(new Date(year, month - 1, day, hour).getTime() * 1000);
+
+    function load(schema: DatabaseSchema, columnNames: string[], row?: string[]) {
+      dbSchemaService.GetDBSchema.and.returnValue(of(schema));
+      component.tableName = 'events';
+      component.columnNames = columnNames;
+      component.isCreateMode = !row;
+      if (row) {
+        component.primaryKeyName = 'id';
+        component.primaryKeyValue = row[0];
+        spyOn(serverAccess, 'getRowByValues').and.returnValue(of({ sortedColumnNames: columnNames, dataTable: [row] }));
+      }
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+    }
+
+    const labels = (scope: Element) =>
+      Array.from(scope.querySelectorAll('mat-label')).map((label) => label.textContent!.trim());
+    const pairElements = () => Array.from(fixture.nativeElement.querySelectorAll('hw-date-time-pair')) as Element[];
+
+    function typeInto(input: HTMLInputElement, value: string) {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('puts the start date beside the end date, then the start time beside the end time', fakeAsync(() => {
+      load(eventsSchema([STARTS, ENDS]), ['title', 'starts_at_us', 'ends_at_us']);
+      expect(pairElements().length).toBe(1);
+      const lines = Array.from(pairElements()[0].querySelectorAll('.hw-date-time-pair__line')).map(labels);
+      expect(lines).toEqual([['Starts date', 'Ends date'], ['Starts time', 'Ends time']]);
+      // Title stays its own control, first; the two date columns aren't.
+      expect(component.controls.map((control) => control.dataInfo!.column_name)).toEqual(['title']);
+      expect(component.formLayout.map((item) => item.key)).toEqual(['title', 'pair:starts_at_us']);
+    }));
+
+    it('starts a new row at 10 AM – 11 AM, and saves both once the start date is picked', fakeAsync(() => {
+      spyOn(serverAccess, 'addItem').and.returnValue(of(undefined) as never);
+      component.returnUrl = '/admin/tables/events';
+      load(eventsSchema([STARTS, ENDS]), ['title', 'starts_at_us', 'ends_at_us']);
+      const inputs = Array.from(pairElements()[0].querySelectorAll('input')) as HTMLInputElement[];
+      expect(inputs.map((input) => input.value.replace(/\s+/g, ' '))).toEqual(['', '', '10:00 AM', '11:00 AM']);
+      // No date yet: nothing to save for either.
+      expect(component.getControlValues()['starts_at_us']).toBeUndefined();
+
+      typeInto(inputs[0], '12/18/2026');
+      expect(inputs[1].value).toBe('12/18/2026');
+      component.controls.first.value = 'Leather Night';
+      fixture.nativeElement.querySelector('.submit-button').click();
+      tick();
+      expect(serverAccess.addItem).toHaveBeenCalledWith({
+        table_name: 'events',
+        value: { title: 'Leather Night', starts_at_us: micros(2026, 12, 18, 10), ends_at_us: micros(2026, 12, 18, 11) },
+      });
+    }));
+
+    it('opens a row with its times, and saves the end moved with the start', fakeAsync(() => {
+      spyOn(serverAccess, 'updateItem').and.returnValue(of(undefined) as never);
+      load(eventsSchema([STARTS, ENDS]), ['id', 'title', 'starts_at_us', 'ends_at_us'],
+        ['1', 'Leather Night', micros(2026, 12, 4, 21), micros(2026, 12, 5, 2)]);
+      const inputs = Array.from(pairElements()[0].querySelectorAll('input')) as HTMLInputElement[];
+      expect(inputs.map((input) => input.value.replace(/\s+/g, ' '))).toEqual(['12/4/2026', '12/5/2026', '9:00 PM', '2:00 AM']);
+
+      // A week later: the end keeps its distance, the next morning.
+      typeInto(inputs[0], '12/11/2026');
+      expect(inputs[1].value).toBe('12/12/2026');
+      fixture.nativeElement.querySelector('.submit-button').click();
+      tick();
+      const sent = (serverAccess.updateItem as jasmine.Spy).calls.mostRecent().args[0];
+      expect(sent.value['starts_at_us']).toBe(micros(2026, 12, 11, 21));
+      expect(sent.value['ends_at_us']).toBe(micros(2026, 12, 12, 2));
+      expect(sent.value['title']).toBe('Leather Night');
+    }));
+
+    it('pairs any start word with its end word, in the order the columns come', fakeAsync(() => {
+      load(
+        eventsSchema([
+          dateColumn('lunch_end_us', 'Lunch End'),
+          dateColumn('shift_start_us', 'Shift Start'),
+          dateColumn('shift_end_us', 'Shift End'),
+          dateColumn('lunch_start_us', 'Lunch Start'),
+        ]),
+        ['title', 'lunch_end_us', 'shift_start_us', 'shift_end_us', 'lunch_start_us'],
+      );
+      expect(component.formLayout.map((item) => item.key)).toEqual(['title', 'pair:lunch_start_us', 'pair:shift_start_us']);
+      expect(labels(pairElements()[0].querySelector('.hw-date-time-pair__line')!)).toEqual(['Lunch Start date', 'Lunch End date']);
+    }));
+
+    it('leaves read-only, foreign-key, computed and non-date columns on their own', fakeAsync(() => {
+      component.formAssist = {
+        computedDates: [{ source: 'lunch_start_us', dest: 'lunch_end_us', offsetMinutes: 30, autoByDefault: true }],
+      };
+      load(
+        eventsSchema(
+          [
+            dateColumn('period_start_us', 'Period Start', { readonly: true }),
+            dateColumn('period_end_us', 'Period End', { readonly: true }),
+            dateColumn('lunch_start_us', 'Lunch Start'),
+            dateColumn('lunch_end_us', 'Lunch End'),
+            dateColumn('start_venue_id', 'Start Venue', { html_input_type: 'number' }),
+            dateColumn('end_venue_id', 'End Venue', { html_input_type: 'number' }),
+            dateColumn('start_us', 'Start'),
+            dateColumn('end_us', 'End'),
+          ],
+          [{ column_name: 'end_us', parent_table_name: 'events', parent_column_name: 'id' }],
+        ),
+        ['id', 'title', 'period_start_us', 'period_end_us', 'lunch_start_us', 'lunch_end_us',
+          'start_venue_id', 'end_venue_id', 'start_us', 'end_us'],
+        ['1', 'Leather Night', micros(2026, 12, 1, 0), micros(2027, 1, 1, 0), micros(2026, 12, 4, 12),
+          micros(2026, 12, 4, 13), '1', '2', micros(2026, 12, 4, 9), '1'],
+      );
+      expect(pairElements().length).toBe(0);
+      expect(component.formLayout.every((item) => !item.pair)).toBeTrue();
+    }));
+
+    it('keeps each single column’s own control after a pair', fakeAsync(() => {
+      load(eventsSchema([STARTS, ENDS, { column_name: 'cost_text', type: 'VARCHAR', primary_key: false, unique: false, nullable: false }]),
+        ['starts_at_us', 'ends_at_us', 'title', 'cost_text']);
+      const titleIndex = component.visibleColumns.findIndex((entry) => entry.col.column_name === 'title');
+      component.onValueChanged(titleIndex, 'Renamed');
+      const costIndex = component.visibleColumns.findIndex((entry) => entry.col.column_name === 'cost_text');
+      component.onValueChanged(costIndex, '$10');
+      expect(component.getControlValues()).toEqual({ title: 'Renamed', cost_text: '$10' });
+    }));
+  });
 });

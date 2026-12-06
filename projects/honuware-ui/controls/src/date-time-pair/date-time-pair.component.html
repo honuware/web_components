@@ -1,0 +1,40 @@
+<div class="hw-date-time-pair">
+  <div class="hw-date-time-pair__line">
+    <hw-simple-date #startDatePicker
+                    type="date"
+                    [dataInfo]="startInfo"
+                    [value]="pickerStarts.startDate"
+                    [readOnly]="readOnly"
+                    (valueChange)="startDatePicked()"
+                    (input)="startDatePicked()">
+    </hw-simple-date>
+    <hw-simple-date #endDatePicker
+                    type="date"
+                    [dataInfo]="endInfo"
+                    [value]="pickerStarts.endDate"
+                    [readOnly]="readOnly"
+                    (valueChange)="endDatePicked()"
+                    (input)="endDatePicked()">
+    </hw-simple-date>
+  </div>
+  <div class="hw-date-time-pair__line">
+    <hw-simple-date #startTimePicker
+                    type="time"
+                    [dataInfo]="startInfo"
+                    [value]="pickerStarts.startTime"
+                    [readOnly]="readOnly"
+                    [timeIncrementMinutes]="timeIncrementMinutes"
+                    (valueChange)="startTimePicked()"
+                    (input)="startTimePicked()">
+    </hw-simple-date>
+    <hw-simple-date #endTimePicker
+                    type="time"
+                    [dataInfo]="endInfo"
+                    [value]="pickerStarts.endTime"
+                    [readOnly]="readOnly"
+                    [timeIncrementMinutes]="timeIncrementMinutes"
+                    (valueChange)="endTimePicked()"
+                    (input)="endTimePicked()">
+    </hw-simple-date>
+  </div>
+</div>

@@ -54,3 +54,17 @@
     color: #f44336;
   }
 }
+
+// Last, so it overrides the rules above. On a phone the page already sits inside
+// the app's own padding, and the card's content has its own; the extra rings left
+// a 212px form, too narrow for a date beside a date. Only the card content's
+// padding stays.
+@media (max-width: 600px) {
+  .edit-page-container {
+    padding: 16px 0;
+  }
+
+  .edit-card {
+    padding: 0;
+  }
+}

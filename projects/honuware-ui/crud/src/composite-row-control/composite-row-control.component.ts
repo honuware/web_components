@@ -4,7 +4,8 @@ import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
-import { CompositeControlComponent } from '@honuware/ui/controls';
+import { CompositeControlComponent, DateTimePairComponent } from '@honuware/ui/controls';
+import { findStartEndColumns } from '@honuware/ui/foundation';
 import { PhotoUploadComponent } from '@honuware/ui/photos';
 import { DatabaseSchemaService } from '../database-schema.service';
 import {
@@ -25,10 +26,32 @@ export interface ChildTableReference {
   foreignKey: ForeignKeyInfo;
 }
 
+/** A visible column and where its value sits in `columnValues`. */
+export interface ColumnEntry {
+  col: ColumnDataInfo;
+  index: number;
+}
+
+/**
+ * One thing the form shows, in column order: a single column's control, or a
+ * start column and its end column entered together (hw-date-time-pair), at
+ * the place of whichever comes first.
+ */
+export interface FormLayoutItem {
+  key: string;
+  single?: ColumnEntry;
+  /** The single column's place in `visibleColumns`. */
+  visibleIndex: number;
+  pair?: { start: ColumnEntry; end: ColumnEntry };
+}
+
 @Component({
   selector: 'hw-composite-row-control',
   standalone: true,
-  imports: [MatButtonModule, MatCheckboxModule, MatIconModule, CompositeControlComponent, PhotoUploadComponent],
+  imports: [
+    MatButtonModule, MatCheckboxModule, MatIconModule, CompositeControlComponent, DateTimePairComponent,
+    PhotoUploadComponent,
+  ],
   templateUrl: './composite-row-control.component.html',
   styleUrls: ['./composite-row-control.component.scss']
 })
@@ -50,6 +73,8 @@ export class CompositeRowControlComponent implements OnInit {
   columnValues: (string | undefined)[] = []; // values for each column
   hasPhotoSupport: boolean = false;
   childTableReferences: ChildTableReference[] = [];
+  /** What the form shows, worked out once the schema is in. */
+  formLayout: FormLayoutItem[] = [];
   /** Set of FK column names from navigation context (readonly + pre-filled in create mode). */
   private contextFkColumnNames: Set<string> = new Set();
   private databaseSchema?: DatabaseSchema;
@@ -85,6 +110,7 @@ export class CompositeRowControlComponent implements OnInit {
 
       // Compute context FK columns from binding stack
       this.contextFkColumnNames = this.computeContextFkColumns(table);
+      this.formLayout = this.buildFormLayout();
 
       // Compute child table references (for nested table navigation buttons)
       this.childTableReferences = this.isCreateMode ? [] : this.getChildTableReferences(schema);
@@ -197,11 +223,12 @@ export class CompositeRowControlComponent implements OnInit {
     return this.contextFkColumnNames.has(col.column_name);
   }
 
+  /** A single column's control changed; `index` is its place in `visibleColumns`. */
   onValueChanged(index: number, value: string): void {
     const visible = this.visibleColumns;
     const entry = visible[index];
     if (!entry) return;
-    const control = this.controls.get(index);
+    const control = this.controlFor(entry.col.column_name);
     if (control) {
       control.value = value;
     }
@@ -211,20 +238,79 @@ export class CompositeRowControlComponent implements OnInit {
     this.applyComputedDates(entry.col.column_name);
   }
 
+  /** One side of a start/end pair changed. */
+  onPairValueChanged(entry: ColumnEntry, value: string): void {
+    this.columnValues[entry.index] = value;
+    this.applyComputedDates(entry.col.column_name);
+  }
+
   getControlValues(): Record<string, string | undefined> {
     const values: Record<string, string | undefined> = {};
-    const visible = this.visibleColumns;
-    this.controls.forEach((control, idx) => {
-      const entry = visible[idx];
-      if (!entry) return;
-      const col = entry.col;
+    this.controls.forEach((control) => {
+      const col = control.dataInfo;
+      if (!col) return;
       if (this.isTrueValue(col.readonly)) return;
       // Skip empty strings for non-text columns — PostgreSQL can't cast ""
       // to numeric/date/bool types, and empty means "no change" for those.
       if (control.value === '' && !this.isTextColumnType(col.type)) return;
-      values[this.columnNames[entry.index]] = control.value;
+      values[col.column_name] = control.value;
     });
+    // A start/end pair's sides, once each has a whole date and time.
+    for (const item of this.formLayout) {
+      for (const side of item.pair ? [item.pair.start, item.pair.end] : []) {
+        const value = this.columnValues[side.index];
+        if (value !== undefined && value !== '') {
+          values[side.col.column_name] = value;
+        }
+      }
+    }
     return values;
+  }
+
+  private controlFor(columnName: string): CompositeControlComponent | undefined {
+    return this.controls?.find((control) => control.dataInfo?.column_name === columnName);
+  }
+
+  // --- Start/end pairs ---
+
+  /**
+   * The form in column order, with each start date column and its end column
+   * (`starts_at_us` and `ends_at_us`, `shift_start_us` and `shift_end_us`)
+   * entered together: start date beside end date, then start time beside end
+   * time. A column pairs only when both are visible, editable date columns,
+   * neither is a foreign key, and no computed-date rule (formAssist) uses
+   * either, so that rule's own toggle stays as it is.
+   */
+  private buildFormLayout(): FormLayoutItem[] {
+    const visible = this.visibleColumns;
+    const pairable = visible.filter(({ col }) => this.isPairableColumn(col));
+    const byName = new Map(pairable.map((entry) => [entry.col.column_name, entry]));
+    const partnerOf = new Map<string, { start: ColumnEntry; end: ColumnEntry }>();
+    for (const { start, end } of findStartEndColumns(pairable.map(({ col }) => col.column_name))) {
+      const pair = { start: byName.get(start)!, end: byName.get(end)! };
+      partnerOf.set(start, pair);
+      partnerOf.set(end, pair);
+    }
+    const shown = new Set<{ start: ColumnEntry; end: ColumnEntry }>();
+    const layout: FormLayoutItem[] = [];
+    visible.forEach((entry, visibleIndex) => {
+      const pair = partnerOf.get(entry.col.column_name);
+      if (!pair) {
+        layout.push({ key: entry.col.column_name, single: entry, visibleIndex });
+      } else if (!shown.has(pair)) {
+        shown.add(pair);
+        layout.push({ key: `pair:${pair.start.col.column_name}`, pair, visibleIndex });
+      }
+    });
+    return layout;
+  }
+
+  private isPairableColumn(col: ColumnDataInfo): boolean {
+    const type = col.html_input_type;
+    if (type !== 'date' && type !== 'time') return false;
+    if (this.getForeignKeyInfo(col) || this.isReadonlyColumn(col)) return false;
+    const rules = this.formAssist?.computedDates ?? [];
+    return !rules.some((rule) => rule.source === col.column_name || rule.dest === col.column_name);
   }
 
   private isTextColumnType(type: string): boolean {
@@ -396,13 +482,9 @@ export class CompositeRowControlComponent implements OnInit {
     this.columnValues[destIndex] = destValue;
 
     // Update the visible control if it exists
-    const visible = this.visibleColumns;
-    const visibleIdx = visible.findIndex(v => v.index === destIndex);
-    if (visibleIdx !== -1) {
-      const control = this.controls?.get(visibleIdx);
-      if (control) {
-        control.value = destValue;
-      }
+    const control = this.controlFor(rule.dest);
+    if (control) {
+      control.value = destValue;
     }
   }
 

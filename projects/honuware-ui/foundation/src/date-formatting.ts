@@ -113,6 +113,13 @@ export function formatMicroseconds(value: string): string {
   const now = Date.now();
   const diffMs = now - date.getTime();
 
+  // A minute either side of now (a server clock a little ahead) is "just now".
+  // Anything later is a time to come, such as an event's start, and shows its
+  // date: it used to read "just now" too.
+  if (diffMs <= -60 * 1000) {
+    return formatAbsoluteMicros(date);
+  }
+
   if (diffMs < 60 * 1000) {
     return 'just now';
   }
@@ -127,6 +134,10 @@ export function formatMicroseconds(value: string): string {
     return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
   }
 
+  return formatAbsoluteMicros(date);
+}
+
+function formatAbsoluteMicros(date: Date): string {
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',

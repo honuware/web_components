@@ -1,0 +1,67 @@
+// Not encapsulated: the Material fields are inside each hw-simple-date. Every
+// rule is under .hw-date-time-pair.
+// The lines sit as far apart as the fields of a form around them (the row
+// editor's 1rem).
+.hw-date-time-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 520px;
+}
+
+// Two equal columns: start beside end.
+.hw-date-time-pair__line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+
+  hw-simple-date {
+    display: block;
+    min-width: 0;
+  }
+
+  hw-simple-date .form-fields {
+    width: 100%;
+  }
+
+  hw-simple-date .mat-mdc-form-field {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  hw-simple-date .mat-mdc-form-field-infix {
+    width: auto;
+    min-width: 0;
+  }
+
+  // On a phone, half the width is narrow for "12/23/2026" beside the calendar
+  // button, so the padding and buttons tighten. The text stays 16px, below
+  // which iPhones zoom in on focus.
+  @media (max-width: 600px) {
+    column-gap: 8px;
+
+    hw-simple-date .mat-mdc-text-field-wrapper {
+      padding-left: 12px;
+    }
+
+    hw-simple-date .mdc-notched-outline__leading {
+      width: 8px;
+    }
+
+    hw-simple-date .mat-mdc-form-field-icon-suffix {
+      padding-left: 0;
+    }
+
+    hw-simple-date .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button {
+      width: 28px;
+      height: 28px;
+      padding: 4px;
+    }
+
+    hw-simple-date .mat-mdc-form-field-icon-suffix svg {
+      width: 20px;
+      height: 20px;
+    }
+  }
+}

@@ -2,6 +2,13 @@
   padding: 16px;
 }
 
+// On a phone the page already sits inside the app's own padding.
+@media (max-width: 600px) {
+  .new-page-container {
+    padding: 16px 0;
+  }
+}
+
 // De-Tailwinded back link (was: text-sm text-blue-600 hover:underline mb-4
 // inline-block) and page title (was: text-2xl mb-6). The `din` / `din-condensed-bold`
 // font classes are app-global branding and are kept as-is.
