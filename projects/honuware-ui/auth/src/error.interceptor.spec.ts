@@ -113,6 +113,28 @@ describe('ErrorInterceptor', () => {
     expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 
+  // Beta feedback 11.11: the generic table reads (Manage Products' lists) now
+  // answer a signed-out request 401, not 400, so they are restored too. The
+  // repeated request carries the same body.
+  it('restores a session that ran out on a generic table read and repeats it', () => {
+    configure('/manage/subscriptions');
+    const body = { table_name: 'subscriptions', column_name: 'id', asc: true, page_size: 0, page: 0, filter_pairs: [] };
+    const outcome: Outcome = {};
+    http.post('/api/get_filtered_table_rows', body).subscribe({
+      next: (v) => (outcome.value = v),
+      error: (err: ParsedHttpErrorResponse) => (outcome.error = err),
+    });
+    flushError('/api/get_filtered_table_rows', signedOut, 401);
+    answerRemember(true);
+    const repeated = httpMock.expectOne('/api/get_filtered_table_rows');
+    expect(repeated.request.body).toEqual(body);
+    repeated.flush({ sortedColumnNames: ['id'], dataTable: [['1']], totalCount: 1 });
+
+    expect(outcome.value).toEqual({ sortedColumnNames: ['id'], dataTable: [['1']], totalCount: 1 });
+    expect(outcome.error).toBeUndefined();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+  });
+
   it('signs the person out and sends them to Log In, with a way back, when the cookie cannot', () => {
     configure('/my/account?tab=2');
     const outcome = get('/api/get_user_info');
