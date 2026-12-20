@@ -2,6 +2,7 @@
  * @honuware/ui/auth — the auth layer: AuthService + AuthData/permission
  * helpers, the six route guards, the ErrorInterceptor, the login/register/
  * check-email/verify/forgot-password/reset-password pages (selectors `hw-`), the
+ * Continue with Google / Microsoft buttons (`hw-external-sign-in-buttons`), the
  * AUTH_ROUTES config token, and the tryTokenLogin bootstrap initializer.
  * Depends on foundation + access.
  */
@@ -14,8 +15,9 @@ export {
   hasManageProducts,
   hasStaffAccess,
   MANAGE_DATA_PERMISSION,
+  externalSignInProvidersFor,
 } from './auth.types';
-export type { AuthData } from './auth.types';
+export type { AuthData, ExternalSignInProvider, ExternalSignInSetting } from './auth.types';
 
 export { AUTH_ROUTES, DEFAULT_AUTH_ROUTES } from './auth-routes';
 export type { AuthRoutes } from './auth-routes';
@@ -38,5 +40,9 @@ export { VerifyComponent } from './verify/verify.component';
 export { CheckEmailComponent } from './check-email/check-email.component';
 export { ForgotPasswordComponent } from './forgot-password/forgot-password.component';
 export { ResetPasswordComponent } from './reset-password/reset-password.component';
+export {
+  ExternalSignInButtonsComponent,
+  EXTERNAL_SIGN_IN_LABELS,
+} from './external-sign-in-buttons/external-sign-in-buttons.component';
 
 export { tryTokenLoginInitializer } from './try-token-login';

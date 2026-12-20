@@ -1,5 +1,6 @@
 import {
   AuthData,
+  externalSignInProvidersFor,
   hasManageData,
   hasPermission,
   hasManageProducts,
@@ -126,5 +127,28 @@ describe('auth.types helpers', () => {
       const authData = makeAuthData({ permissions: ['manage_products'] });
       expect(hasStaffAccess(authData)).toBeFalse();
     });
+  });
+});
+
+describe('externalSignInProvidersFor', () => {
+  it('shows no button when the setting is off', () => {
+    expect(externalSignInProvidersFor('off')).toEqual([]);
+  });
+
+  it('shows one button for google or microsoft', () => {
+    expect(externalSignInProvidersFor('google')).toEqual(['google']);
+    expect(externalSignInProvidersFor('microsoft')).toEqual(['microsoft']);
+  });
+
+  it('shows both, google first', () => {
+    expect(externalSignInProvidersFor('both')).toEqual(['google', 'microsoft']);
+  });
+
+  it('treats a missing or unknown setting as off', () => {
+    expect(externalSignInProvidersFor(undefined)).toEqual([]);
+    expect(externalSignInProvidersFor(null)).toEqual([]);
+    expect(externalSignInProvidersFor('')).toEqual([]);
+    expect(externalSignInProvidersFor('github')).toEqual([]);
+    expect(externalSignInProvidersFor('Both')).toEqual([]);
   });
 });

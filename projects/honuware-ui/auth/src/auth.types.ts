@@ -44,3 +44,33 @@ export function hasStaffAccess(authData: AuthData): boolean {
     || hasPermission(authData, 'admin_portal')
     || hasPermission(authData, 'provider');
 }
+
+/** A provider a person can sign in with besides a password. */
+export type ExternalSignInProvider = 'google' | 'microsoft';
+
+/**
+ * A studio's `external_sign_in` setting: which providers it has turned on.
+ * Off by default.
+ */
+export type ExternalSignInSetting = 'off' | 'google' | 'microsoft' | 'both';
+
+/**
+ * The providers a studio's `external_sign_in` setting turns on, in the order
+ * their buttons show. Anything that isn't one of the four values (a setting
+ * from a newer server, an empty string) is off: a button that goes nowhere is
+ * worse than none.
+ */
+export function externalSignInProvidersFor(
+  setting: string | null | undefined,
+): ExternalSignInProvider[] {
+  switch (setting) {
+    case 'google':
+      return ['google'];
+    case 'microsoft':
+      return ['microsoft'];
+    case 'both':
+      return ['google', 'microsoft'];
+    default:
+      return [];
+  }
+}
