@@ -363,7 +363,7 @@ describe('RegisterComponent', () => {
 
   // axe `button-name`: the eyes are icon-only buttons, so a screen reader had
   // nothing to announce for them.
-  it('names both show-password buttons for a screen reader, and says which way they will flip', () => {
+  it('names both show-password buttons once, and lets aria-pressed say whether the password is shown', () => {
     const toggles = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.password-toggle'));
     expect(toggles.length).toBe(2);
@@ -376,7 +376,7 @@ describe('RegisterComponent', () => {
     fixture.detectChanges();
 
     for (const toggle of toggles) {
-      expect(toggle.getAttribute('aria-label')).toBe('Hide password');
+      expect(toggle.getAttribute('aria-label')).toBe('Show password');
       expect(toggle.getAttribute('aria-pressed')).toBe('true');
     }
   });

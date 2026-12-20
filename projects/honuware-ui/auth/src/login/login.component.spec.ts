@@ -188,7 +188,7 @@ describe('LoginComponent', () => {
 
   // axe `button-name`: the eye is an icon-only button, so a screen reader had
   // nothing to announce for it.
-  it('names the show-password button for a screen reader, and says which way it will flip', () => {
+  it('names the show-password button once, and lets aria-pressed say whether the password is shown', () => {
     setup();
     const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.password-toggle')!;
     expect(toggle.getAttribute('aria-label')).toBe('Show password');
@@ -197,7 +197,7 @@ describe('LoginComponent', () => {
     toggle.click();
     fixture.detectChanges();
 
-    expect(toggle.getAttribute('aria-label')).toBe('Hide password');
+    expect(toggle.getAttribute('aria-label')).toBe('Show password');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
   });
 
