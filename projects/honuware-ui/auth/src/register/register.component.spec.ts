@@ -360,4 +360,24 @@ describe('RegisterComponent', () => {
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
   });
+
+  // axe `button-name`: the eyes are icon-only buttons, so a screen reader had
+  // nothing to announce for them.
+  it('names both show-password buttons for a screen reader, and says which way they will flip', () => {
+    const toggles = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.password-toggle'));
+    expect(toggles.length).toBe(2);
+    for (const toggle of toggles) {
+      expect(toggle.getAttribute('aria-label')).toBe('Show password');
+      expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    }
+
+    toggles[0].click();
+    fixture.detectChanges();
+
+    for (const toggle of toggles) {
+      expect(toggle.getAttribute('aria-label')).toBe('Hide password');
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    }
+  });
 });

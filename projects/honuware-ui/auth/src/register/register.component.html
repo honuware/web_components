@@ -23,6 +23,8 @@
       <button type="button"
         matSuffix
         (click)="togglePasswordVisibility()"
+        [attr.aria-label]="hidePassword ? 'Show password' : 'Hide password'"
+        [attr.aria-pressed]="!hidePassword"
         class="password-toggle">
         <mat-icon>
           {{
@@ -38,6 +40,8 @@
       <button type="button"
         matSuffix
         (click)="togglePasswordVisibility()"
+        [attr.aria-label]="hidePassword ? 'Show password' : 'Hide password'"
+        [attr.aria-pressed]="!hidePassword"
         class="password-toggle">
         <mat-icon>
           {{
