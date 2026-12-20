@@ -1,0 +1,61 @@
+// The buttons follow each provider's published sign-in button style: a light
+// button with the provider's own logo to the left of its label. The brand
+// colours are the providers', not the app's theme, so they are written here
+// and not taken from a theme token.
+.external-sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.external-button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  // Both providers ask for about 40px; 44px is a finger's size (WCAG 2.5.5).
+  min-height: 44px;
+  padding: 0 12px;
+  background: #ffffff;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: #f5f5f5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #1a73e8;
+    outline-offset: 2px;
+  }
+}
+
+.external-google {
+  border: 1px solid #747775;
+  border-radius: 4px;
+  color: #1f1f1f;
+  font-family: Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.external-microsoft {
+  border: 1px solid #8c8c8c;
+  border-radius: 2px;
+  color: #5e5e5e;
+  font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.external-logo {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.external-label {
+  white-space: nowrap;
+}
