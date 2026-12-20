@@ -186,6 +186,21 @@ describe('LoginComponent', () => {
     expect(box.height).toBeGreaterThanOrEqual(44);
   });
 
+  // axe `button-name`: the eye is an icon-only button, so a screen reader had
+  // nothing to announce for it.
+  it('names the show-password button once, and lets aria-pressed say whether the password is shown', () => {
+    setup();
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.password-toggle')!;
+    expect(toggle.getAttribute('aria-label')).toBe('Show password');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(toggle.getAttribute('aria-label')).toBe('Show password');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('gives the create-account link a 44px-tall tap target', () => {
     setup();
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#create-account-link')!;
