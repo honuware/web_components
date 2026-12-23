@@ -187,6 +187,22 @@ describe('HwVideoChaptersComponent', () => {
         expect(marked()).toBe(2);
       });
 
+      it('shows no list and no marks during a broadcast, and both once it is over', () => {
+        open();
+        const shown = () => ({
+          lists: page.querySelectorAll('hw-video-chapters').length,
+          marks: page.querySelectorAll('.hw-video-player__mark').length,
+        });
+        const setLive = (live: boolean) => {
+          fixture.componentRef.setInput('live', live);
+          fixture.detectChanges();
+        };
+        setLive(true);
+        expect(shown()).toEqual({ lists: 0, marks: 0 });
+        setLive(false);
+        expect(shown()).toEqual({ lists: 1, marks: 3 });
+      });
+
       it('shows nothing for a video without chapters', () => {
         open([]);
         expect(page.querySelector('hw-video-chapters, .hw-video-player__mark')).toBeNull();
