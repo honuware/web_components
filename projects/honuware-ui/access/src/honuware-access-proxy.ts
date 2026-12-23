@@ -36,6 +36,14 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess 
     });
   }
 
+  /**
+   * Runs a call of someone else's in the same queue, so it never overlaps the
+   * ones below. The call starts when its turn comes, once subscribed to.
+   */
+  enqueue<T>(factory: () => Observable<T>): Observable<T> {
+    return this.serialize(factory);
+  }
+
   private pump(): void {
     if (this.busy) return;
     const next = this.queue.shift();
