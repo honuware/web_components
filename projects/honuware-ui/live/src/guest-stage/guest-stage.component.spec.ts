@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import {
   FakeLiveMedia, FakePeerLink, FakePeerLinks, MockLiveAccess, MockLiveAccessOptions, fakeVideoTrack, provideHonuwareAccessMock,
 } from '@honuware/ui/testing';
-import { throwError } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 
 import { HONUWARE_PEER_LINKS } from '../connection/peer-link';
 import { HONUWARE_LIVE_MEDIA } from '../media/live-media';
@@ -291,6 +291,30 @@ describe('HwGuestStageComponent', () => {
       allOff();
       expect(access.participants[0].status).toBe('left');
     }));
+
+    for (const works of [true, false]) {
+      it(`when they go before Go on stage ${works ? 'is answered, which takes them off again' : 'fails'}`, fakeAsync(() => {
+        open();
+        click('Turn on camera and microphone');
+        const answer = new Subject<never>();
+        spyOn(access, 'enterLiveStage').and.returnValue(answer);
+        click('Go on stage');
+        fixture.destroy();
+        const check = spyOn(access, 'getLiveParticipation').and.callThrough();
+        if (works) {
+          access.participants[0].status = 'on_stage';
+          answer.next({ status: 'on_stage' } as never);
+          answer.complete();
+        } else {
+          answer.error({ status: 500 });
+        }
+        tick(20_000);
+        expect(access.participants[0].status).toBe(works ? 'left' : 'invited');
+        expect(check).not.toHaveBeenCalled();
+        expect(media.tracksOn).toBe(0);
+        expect(peers.links).toEqual([]);
+      }));
+    }
 
     it('when they are gone before the browser has opened it', fakeAsync(() => {
       open();

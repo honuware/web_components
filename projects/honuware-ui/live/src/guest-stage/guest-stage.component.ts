@@ -118,10 +118,10 @@ export class HwGuestStageComponent implements OnInit {
       const wasOnStage = this.status === 'on_stage' && !this.isFinished;
       this.turnOff();
       this.isFinished = true;
-      this.check.stop();
+      this.check.close();
       if (wasOnStage) {
         // They went to another page of the site.
-        this.access.leaveLiveStage(this.sessionId()).subscribe({ error: () => undefined });
+        this.leaveQuietly();
       }
     });
   }
@@ -183,6 +183,11 @@ export class HwGuestStageComponent implements OnInit {
     this.busy.set(true);
     this.access.enterLiveStage(this.sessionId()).subscribe({
       next: ({ status }) => {
+        if (this.isFinished) {
+          // They went while this was on its way, and would hold a place with nobody in it.
+          this.leaveQuietly();
+          return;
+        }
         this.status = status;
         this.connect();
         this.check.now();
@@ -238,6 +243,10 @@ export class HwGuestStageComponent implements OnInit {
       // The browser may bring this same page back, with nothing on.
       this.step.set('check');
     }
+  }
+
+  private leaveQuietly(): void {
+    this.access.leaveLiveStage(this.sessionId()).subscribe({ error: () => undefined });
   }
 
   private take(info: LiveParticipationInfo): void {
@@ -363,7 +372,7 @@ export class HwGuestStageComponent implements OnInit {
       return;
     }
     this.isFinished = true;
-    this.check.stop();
+    this.check.close();
     this.turnOff();
     this.left.emit();
   }
