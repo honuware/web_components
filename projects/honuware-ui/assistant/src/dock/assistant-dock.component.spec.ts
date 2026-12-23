@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { NEVER, Subject, of } from 'rxjs';
 
@@ -25,6 +26,9 @@ import { ASSISTANT_DOCK_STORAGE_KEY, AssistantDockService } from './assistant-do
   `,
 })
 class HostComponent {}
+
+@Component({ selector: 'hw-over-the-sheet', template: '<button type="button">Stay</button>' })
+class DialogComponent {}
 
 describe('AssistantDockComponent', () => {
   let api: FakeAssistantApi;
@@ -517,6 +521,19 @@ describe('AssistantDockComponent', () => {
     expect(dock.isOpen()).toBeTrue();
     input()!.removeEventListener('keydown', use);
     key(input()!, 'Escape');
+    expect(dock.isOpen()).toBeFalse();
+  });
+
+  it("stays open as a sheet on an Esc in a dialog over it, even one that doesn't close", () => {
+    const { fixture, dock, key } = render(390);
+    const dialog = TestBed.inject(MatDialog).open(DialogComponent, { disableClose: true });
+    fixture.detectChanges();
+    const event = key(document.querySelector('hw-over-the-sheet button')!, 'Escape');
+    expect(event.defaultPrevented).toBeFalse();
+    expect(dock.isOpen()).toBeTrue();
+    dialog.close();
+    fixture.detectChanges();
+    key(document.body, 'Escape');
     expect(dock.isOpen()).toBeFalse();
   });
 

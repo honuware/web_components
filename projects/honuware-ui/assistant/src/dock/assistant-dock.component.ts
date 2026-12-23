@@ -100,7 +100,7 @@ export class AssistantDockComponent {
         // The control the keyboard was on may have gone with the old mode (Dock, the splitter).
         const lost = wasInside && (!focused || focused === document.body);
         // A sheet covers the page, and the keyboard with it. A dialog lies over the sheet.
-        const covered = mode === 'sheet' && !focused?.closest('dialog, [role=dialog], [role=alertdialog]');
+        const covered = mode === 'sheet' && !isInDialog(focused);
         // Not the input, which would open a tablet's keyboard when it's turned.
         if (lost || covered) this.section()?.nativeElement.focus({ preventScroll: true });
       });
@@ -111,7 +111,8 @@ export class AssistantDockComponent {
     if (!this.dock.isOpen() || event.defaultPrevented || (event as KeyboardEvent).isComposing) return;
     // Beside a page, Esc is the page's unless the keyboard is in here.
     const inside = event.target instanceof Node && this.host.nativeElement.contains(event.target);
-    if (this.isSheet() || inside) this.dock.close();
+    // A dialog over the sheet has its own Esc, also when it does nothing with it.
+    if (inside || (this.isSheet() && !isInDialog(event.target))) this.dock.close();
   }
 
   protected moveTo(side: AssistantDockSide): void {
@@ -176,4 +177,8 @@ export class AssistantDockComponent {
   private afterRender(then: () => void): void {
     untracked(() => afterNextRender(then, { injector: this.injector }));
   }
+}
+
+function isInDialog(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('dialog, [role=dialog], [role=alertdialog]') !== null;
 }
