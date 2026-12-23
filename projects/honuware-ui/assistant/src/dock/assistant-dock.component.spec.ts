@@ -214,6 +214,70 @@ describe('AssistantDockComponent', () => {
     });
   });
 
+  describe("its splitter's catch area", () => {
+    /** The rules for a touch screen, applied whatever the tests run on. */
+    function asOnATouchScreen(): () => void {
+      const lists = Array.from(document.styleSheets)
+        .flatMap((sheet) => Array.from(sheet.cssRules))
+        .filter((rule) => rule instanceof CSSMediaRule)
+        .map((rule) => rule.media)
+        .filter((media) => media.mediaText === '(pointer: coarse)');
+      expect(lists.length).toBeGreaterThan(0);
+      lists.forEach((media) => media.mediaText = 'all');
+      return () => lists.forEach((media) => media.mediaText = '(pointer: coarse)');
+    }
+
+    /** What a tap reaches there, `dx` and `dy` from the element's middle. The window is smaller than the shell. */
+    function tapped(element: HTMLElement, dx: number, dy: number): Element | null {
+      const middle = () => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return [left + width / 2 + dx, top + height / 2 + dy];
+      };
+      const [x, y] = middle();
+      window.scrollBy(x - window.innerWidth / 2, y - window.innerHeight / 2);
+      const [scrolledX, scrolledY] = middle();
+      return document.elementFromPoint(scrolledX, scrolledY);
+    }
+
+    for (const { screen, touch, reach } of [
+      { screen: 'with a mouse', touch: false, reach: 3 },
+      { screen: 'on a touch screen', touch: true, reach: 19 },
+    ]) {
+      for (const side of ['right', 'left', 'top', 'bottom'] as const) {
+        it(`reaches over the page, and not over the panel's controls: ${side}, ${screen}`, () => {
+          const { fixture, dock, element, labelled } = render(1440);
+          dock.moveTo(side);
+          fixture.detectChanges();
+          const splitter = labelled('Resize')!;
+          const restore = touch ? asOnATouchScreen() : () => undefined;
+          try {
+            const controls = Array.from(element.querySelectorAll<HTMLElement>('section button, section textarea'));
+            // Move, New conversation, Close, the message and Send.
+            expect(controls.length).toBe(5);
+            for (const control of controls) {
+              const { width, height } = control.getBoundingClientRect();
+              const [x, y] = [width / 2 - 1, height / 2 - 1];
+              const points = { middle: [0, 0], left: [-x, 0], right: [x, 0], top: [0, -y], bottom: [0, y] };
+              for (const [where, [dx, dy]] of Object.entries(points)) {
+                const context = `${control.getAttribute('aria-label') ?? control.className}, its ${where}`;
+                const hit = tapped(control, dx, dy);
+                expect(hit).withContext(context).not.toBe(splitter);
+                // The control, or at its very edge the neighbour's own room for a finger.
+                expect(hit?.closest('button, textarea')).withContext(context).toBeTruthy();
+                if (where === 'middle') expect(control.contains(hit)).withContext(context).toBeTrue();
+              }
+            }
+            const out = 2 + reach;
+            const [dx, dy] = { right: [-out, 0], left: [out, 0], top: [0, out], bottom: [0, -out] }[side];
+            expect(tapped(splitter, dx, dy)).toBe(splitter);
+          } finally {
+            restore();
+          }
+        });
+      }
+    }
+  });
+
   describe('its Dock button', () => {
     const dockButton = (element: HTMLElement) =>
       Array.from(element.querySelectorAll('button')).find((one) => one.textContent?.trim() === 'Dock');

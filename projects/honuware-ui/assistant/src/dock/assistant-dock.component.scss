@@ -117,10 +117,12 @@
   background: var(--theme-border, #d1d5db);
   touch-action: none;
 
-  // Easier to catch than it looks.
+  // Easier to catch than it looks, but only from the page's side: on the panel's,
+  // it would lie over the header's buttons and the message input.
   &::before {
+    --assistant-splitter-reach: 4px;
     position: absolute;
-    inset: -4px;
+    inset: 0;
     content: '';
   }
 
@@ -132,7 +134,7 @@
 
 @media (pointer: coarse) {
   .assistant-dock__splitter::before {
-    inset: -20px;
+    --assistant-splitter-reach: 20px;
   }
 }
 
@@ -154,18 +156,34 @@
 
 :host(.assistant-dock--right) .assistant-dock__splitter {
   left: 0;
+
+  &::before {
+    left: calc(-1 * var(--assistant-splitter-reach));
+  }
 }
 
 :host(.assistant-dock--left) .assistant-dock__splitter {
   right: 0;
+
+  &::before {
+    right: calc(-1 * var(--assistant-splitter-reach));
+  }
 }
 
 :host(.assistant-dock--top) .assistant-dock__splitter {
   bottom: 0;
+
+  &::before {
+    bottom: calc(-1 * var(--assistant-splitter-reach));
+  }
 }
 
 :host(.assistant-dock--bottom) .assistant-dock__splitter {
   top: 0;
+
+  &::before {
+    top: calc(-1 * var(--assistant-splitter-reach));
+  }
 }
 
 .assistant-dock__launcher {
