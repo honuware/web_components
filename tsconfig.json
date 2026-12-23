@@ -23,6 +23,7 @@
       "@honuware/ui/photos": ["projects/honuware-ui/photos/src/public-api.ts"],
       "@honuware/ui/auth": ["projects/honuware-ui/auth/src/public-api.ts"],
       "@honuware/ui/crud": ["projects/honuware-ui/crud/src/public-api.ts"],
+      "@honuware/ui/assistant": ["projects/honuware-ui/assistant/src/public-api.ts"],
       "@honuware/ui/square": ["projects/honuware-ui/square/src/public-api.ts"],
       "@honuware/ui/testing": ["projects/honuware-ui/testing/src/public-api.ts"]
     }

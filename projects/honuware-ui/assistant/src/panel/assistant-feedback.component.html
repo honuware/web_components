@@ -1,0 +1,26 @@
+<div class="assistant-feedback">
+  <button mat-icon-button type="button" class="assistant-feedback__thumb" aria-label="Good answer"
+    [attr.aria-pressed]="entry().feedback === 'up'" disabledInteractive [disabled]="entry().savingFeedback"
+    (click)="press('up')"><mat-icon aria-hidden="true">thumb_up</mat-icon></button>
+  <button mat-icon-button type="button" class="assistant-feedback__thumb" aria-label="Bad answer"
+    [attr.aria-pressed]="entry().feedback === 'down'" disabledInteractive [disabled]="entry().savingFeedback"
+    (click)="press('down')"><mat-icon aria-hidden="true">thumb_down</mat-icon></button>
+</div>
+
+@if (asking() && entry().feedback === 'down') {
+  @if (entry().noteSent) {
+    <p class="assistant-feedback__text" role="status">Thanks, that's been sent.</p>
+  } @else {
+    <form class="assistant-feedback__form" (submit)="sendNote($event, note.value)">
+      <label class="assistant-feedback__text" [attr.for]="noteId()">What went wrong? (optional)</label>
+      <textarea #note [id]="noteId()" class="assistant-feedback__note" rows="2" [attr.maxlength]="longestNote"></textarea>
+      @if (shareFlagged()) {
+        <p class="assistant-feedback__text" data-test="share-flagged">
+          The studio's admins can read conversations you flag.
+        </p>
+      }
+      <button mat-stroked-button type="submit" class="assistant-feedback__send"
+        disabledInteractive [disabled]="entry().savingFeedback">Send feedback</button>
+    </form>
+  }
+}

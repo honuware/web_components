@@ -1,0 +1,197 @@
+// The dock is the page's neighbour in a flex container, below the site's header
+// (see the README): `order` puts it on its side, whatever comes first in the HTML.
+:host {
+  display: contents;
+}
+
+:host(.assistant-dock--open) {
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+:host(.assistant-dock--docked) {
+  position: relative;
+}
+
+:host(.assistant-dock--docked.assistant-dock--left),
+:host(.assistant-dock--docked.assistant-dock--top) {
+  order: -1;
+}
+
+:host(.assistant-dock--docked),
+:host(.assistant-dock--floating) {
+  // Above a page's sticky bars, below the site's header and menus.
+  z-index: var(--assistant-panel-z, 200);
+}
+
+:host(.assistant-dock--floating) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 25%));
+}
+
+:host(.assistant-dock--floating.assistant-dock--right) {
+  right: 0;
+}
+
+:host(.assistant-dock--floating.assistant-dock--left) {
+  left: 0;
+}
+
+:host(.assistant-dock--left:not(.assistant-dock--sheet)),
+:host(.assistant-dock--right:not(.assistant-dock--sheet)) {
+  width: var(--assistant-panel-size);
+}
+
+:host(.assistant-dock--top:not(.assistant-dock--sheet)),
+:host(.assistant-dock--bottom:not(.assistant-dock--sheet)) {
+  height: var(--assistant-panel-size);
+}
+
+:host(.assistant-dock--sheet) {
+  position: fixed;
+  inset: 0;
+  // Over the site's header too.
+  z-index: var(--assistant-sheet-z, 1050);
+}
+
+.assistant-dock__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  background: var(--theme-surface, #ffffff);
+  color: var(--theme-text, #1f2937);
+}
+
+:host(.assistant-dock--sheet) .assistant-dock__panel {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.assistant-dock__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 4px 4px 4px 12px;
+  border-bottom: 1px solid var(--theme-divider, #e5e7eb);
+}
+
+.assistant-dock__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-dock__button {
+  min-height: 44px;
+}
+
+.assistant-dock__icon-button {
+  --mat-icon-button-state-layer-size: 44px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+}
+
+.assistant-dock__explanation {
+  flex: none;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--theme-surface-tint, #f3f4f6);
+}
+
+.assistant-dock__splitter {
+  position: absolute;
+  z-index: 1;
+  background: var(--theme-border, #d1d5db);
+  touch-action: none;
+
+  // Easier to catch than it looks, but only from the page's side: on the panel's,
+  // it would lie over the header's buttons and the message input.
+  &::before {
+    --assistant-splitter-reach: 4px;
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  &:hover,
+  &:focus-visible {
+    outline: 2px solid var(--theme-link, #1d4ed8);
+  }
+}
+
+@media (pointer: coarse) {
+  .assistant-dock__splitter::before {
+    --assistant-splitter-reach: 20px;
+  }
+}
+
+:host(.assistant-dock--right) .assistant-dock__splitter,
+:host(.assistant-dock--left) .assistant-dock__splitter {
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  cursor: col-resize;
+}
+
+:host(.assistant-dock--top) .assistant-dock__splitter,
+:host(.assistant-dock--bottom) .assistant-dock__splitter {
+  right: 0;
+  left: 0;
+  height: 4px;
+  cursor: row-resize;
+}
+
+:host(.assistant-dock--right) .assistant-dock__splitter {
+  left: 0;
+
+  &::before {
+    left: calc(-1 * var(--assistant-splitter-reach));
+  }
+}
+
+:host(.assistant-dock--left) .assistant-dock__splitter {
+  right: 0;
+
+  &::before {
+    right: calc(-1 * var(--assistant-splitter-reach));
+  }
+}
+
+:host(.assistant-dock--top) .assistant-dock__splitter {
+  bottom: 0;
+
+  &::before {
+    bottom: calc(-1 * var(--assistant-splitter-reach));
+  }
+}
+
+:host(.assistant-dock--bottom) .assistant-dock__splitter {
+  top: 0;
+
+  &::before {
+    top: calc(-1 * var(--assistant-splitter-reach));
+  }
+}
+
+.assistant-dock__launcher {
+  position: absolute;
+  right: var(--assistant-launcher-right, 16px);
+  // The app raises it where a page has a bar along the bottom.
+  bottom: var(--assistant-launcher-bottom, 16px);
+  z-index: var(--assistant-panel-z, 200);
+  min-height: 44px;
+  max-width: calc(100% - 32px);
+}

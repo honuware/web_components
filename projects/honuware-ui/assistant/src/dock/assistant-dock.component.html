@@ -1,0 +1,57 @@
+@if (dock.isOpen()) {
+  <section #section class="assistant-dock__panel" tabindex="-1" [attr.role]="isSheet() ? 'dialog' : 'region'"
+    [attr.aria-modal]="isSheet() ? 'true' : null" [attr.aria-label]="assistant.displayName()"
+    [cdkTrapFocus]="isSheet()">
+    @if (!isSheet()) {
+      <div class="assistant-dock__splitter" role="separator" tabindex="0" aria-label="Resize"
+        [attr.aria-orientation]="isBeside() ? 'vertical' : 'horizontal'"
+        [attr.aria-valuenow]="layout().size" [attr.aria-valuemin]="layout().minSize"
+        [attr.aria-valuemax]="layout().maxSize"
+        (pointerdown)="startDrag($event)" (pointermove)="drag($event)" (pointerup)="endDrag()"
+        (pointercancel)="endDrag()" (keydown)="resizeByKey($event)"></div>
+    }
+
+    <header class="assistant-dock__header">
+      <h2 class="assistant-dock__title">{{ assistant.displayName() }}</h2>
+      @if (layout().mode === 'floating') {
+        <button mat-button type="button" class="assistant-dock__button" [attr.aria-expanded]="explaining()"
+          (click)="dockBeside()">Dock</button>
+      }
+      @if (!isSheet()) {
+        <button mat-icon-button type="button" class="assistant-dock__icon-button"
+          [matMenuTriggerFor]="sides" aria-label="Move the panel">
+          <mat-icon aria-hidden="true">open_with</mat-icon>
+        </button>
+        <mat-menu #sides="matMenu">
+          @for (side of sideChoices; track side.side) {
+            <button mat-menu-item type="button" role="menuitemradio"
+              [attr.aria-checked]="layout().side === side.side" (click)="moveTo(side.side)">
+              <mat-icon aria-hidden="true">{{ layout().side === side.side ? 'check' : '' }}</mat-icon>
+              <span>{{ side.label }}</span>
+            </button>
+          }
+        </mat-menu>
+      }
+      <button mat-icon-button type="button" class="assistant-dock__icon-button" aria-label="New conversation"
+        disabledInteractive [disabled]="!canStartAgain()" (click)="startAgain()">
+        <mat-icon aria-hidden="true">add_comment</mat-icon>
+      </button>
+      <button mat-icon-button type="button" class="assistant-dock__icon-button" aria-label="Close"
+        (click)="dock.close()">
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </header>
+
+    @if (explaining() && layout().mode === 'floating') {
+      <p class="assistant-dock__explanation" role="status">
+        It lies over the page because this window is too narrow for both side by side. Make the window
+        wider, or move the panel to the top or bottom.
+      </p>
+    }
+
+    <hw-assistant-panel [privacyPolicyUrl]="privacyPolicyUrl()"></hw-assistant-panel>
+  </section>
+} @else {
+  <button #launcher mat-flat-button color="primary" type="button" class="assistant-dock__launcher"
+    (click)="dock.open()">{{ dock.isSteppedAside() ? 'Back to chat' : assistant.displayName() }}</button>
+}

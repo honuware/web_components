@@ -1,0 +1,51 @@
+:host {
+  display: block;
+}
+
+.assistant-feedback {
+  display: flex;
+}
+
+.assistant-feedback__thumb {
+  --mat-icon-button-state-layer-size: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  color: var(--theme-text-muted, #4b5563);
+
+  &[aria-pressed='true'] {
+    background: var(--theme-surface-tint, #e5e7eb);
+    color: var(--theme-link, #1d4ed8);
+  }
+}
+
+.assistant-feedback__form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.assistant-feedback__text {
+  margin: 0;
+  color: var(--theme-text-muted, #4b5563);
+  font-size: 0.875rem;
+}
+
+.assistant-feedback__note {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--theme-border, #6b7280);
+  border-radius: var(--radius-control, 4px);
+  background: var(--theme-surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  // Under 16 px, a phone zooms the page when it's tapped.
+  font-size: max(16px, 1em);
+  resize: vertical;
+}
+
+.assistant-feedback__send {
+  min-height: 44px;
+}

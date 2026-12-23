@@ -26,6 +26,7 @@ const ALLOWED_BELOW = {
   photos: ['foundation', 'access'],
   auth: ['foundation', 'access'],
   crud: ['foundation', 'access', 'controls', 'photos', 'auth'],
+  assistant: [],
   square: [],
   testing: ['foundation', 'access', 'auth'],
 };

@@ -1,0 +1,33 @@
+<!-- Everything in a reply is printed as text: nothing here takes HTML. -->
+<ng-template #inlines let-children>
+  @for (inline of children; track $index) {
+    @switch (inline.type) {
+      @case ('text') {<span>{{ inline.text }}</span>}
+      @case ('code') {<code>{{ inline.text }}</code>}
+      @case ('break') {<br />}
+      @case ('bold') {<strong><ng-container *ngTemplateOutlet="inlines; context: { $implicit: inline.children }"></ng-container></strong>}
+      @case ('italic') {<em><ng-container *ngTemplateOutlet="inlines; context: { $implicit: inline.children }"></ng-container></em>}
+      @case ('link') {
+        @if (hrefFor(inline.path); as href) {<a [attr.href]="href" (click)="open($event, inline.path)">{{ inline.text }}</a>} @else {<span>{{ inline.text }}</span>}
+      }
+    }
+  }
+</ng-template>
+
+@for (block of blocks(); track $index) {
+  @if (block.type === 'paragraph') {
+    <p><ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.children }"></ng-container></p>
+  } @else if (block.ordered) {
+    <ol [attr.start]="block.start">
+      @for (item of block.items; track $index) {
+        <li><ng-container *ngTemplateOutlet="inlines; context: { $implicit: item }"></ng-container></li>
+      }
+    </ol>
+  } @else {
+    <ul>
+      @for (item of block.items; track $index) {
+        <li><ng-container *ngTemplateOutlet="inlines; context: { $implicit: item }"></ng-container></li>
+      }
+    </ul>
+  }
+}

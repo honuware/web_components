@@ -1,0 +1,169 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  color: var(--theme-text, #1f2937);
+}
+
+p {
+  margin: 0;
+}
+
+// Read out, and not seen.
+.assistant-panel__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.assistant-panel__log,
+.assistant-panel__notice {
+  // What is inside is placed from here, for keeping a message in view.
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.assistant-panel__log > *,
+.assistant-panel__notice > * {
+  flex: none;
+}
+
+.assistant-panel__log:focus-visible {
+  outline: 2px solid var(--theme-link, #1d4ed8);
+  outline-offset: -2px;
+}
+
+.assistant-panel__notice-title {
+  margin: 0;
+  outline: none;
+}
+
+.assistant-panel__entry--user {
+  align-self: flex-end;
+  max-width: 85%;
+}
+
+.assistant-panel__said {
+  padding: 8px 12px;
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-surface-tint, #f3f4f6);
+  // As it was typed, line breaks and all.
+  white-space: pre-wrap;
+}
+
+.assistant-panel__entry--notice,
+.assistant-panel__steps,
+.assistant-panel__empty,
+.assistant-panel__limit,
+.assistant-panel__working,
+.assistant-panel__counter,
+.assistant-panel__footer {
+  color: var(--theme-text-muted, #4b5563);
+  font-size: 0.875rem;
+}
+
+.assistant-panel__entry--notice {
+  text-align: center;
+}
+
+.assistant-panel__steps {
+  margin-bottom: 4px;
+}
+
+.assistant-panel__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.assistant-panel__button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.assistant-panel__notice .assistant-panel__button {
+  align-self: flex-start;
+}
+
+.assistant-panel__message {
+  flex: 1;
+  padding: 12px;
+  outline: none;
+}
+
+.assistant-panel__working,
+.assistant-panel__problem,
+.assistant-panel__limit,
+.assistant-panel__counter {
+  padding: 0 12px 4px;
+}
+
+.assistant-panel__working:not(:has([aria-hidden])),
+.assistant-panel__problem:empty {
+  // Nothing in it takes no room, but stays there to be announced from.
+  padding: 0;
+}
+
+.assistant-panel__problem,
+.assistant-panel__counter--over {
+  color: var(--theme-danger-strong, #b91c1c);
+}
+
+.assistant-panel__form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--theme-divider, #e5e7eb);
+}
+
+.assistant-panel__input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  max-height: 160px;
+  padding: 8px;
+  border: 1px solid var(--theme-border, #6b7280);
+  border-radius: var(--radius-control, 4px);
+  background: var(--theme-surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  // Under 16 px, a phone zooms the page when it's tapped.
+  font-size: max(16px, 1em);
+  resize: none;
+  field-sizing: content;
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-link, #1d4ed8);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    background: var(--theme-surface-tint, #f3f4f6);
+  }
+}
+
+.assistant-panel__footer {
+  padding: 0 12px 8px;
+  font-size: 0.75rem;
+}
+
+.assistant-panel__link {
+  display: inline-block;
+  color: var(--theme-link, #1d4ed8);
+  text-decoration: underline;
+}
