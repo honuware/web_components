@@ -16,6 +16,7 @@ import {
   ErrorTypes,
   HONUWARE_API_BASE,
   ProblemDetails,
+  SIGNED_OUT_IS_AN_ANSWER,
   readCsrfCookie,
 } from '@honuware/ui/access';
 import { AUTH_ROUTES, AuthRoutes } from './auth-routes';
@@ -63,7 +64,7 @@ export class ErrorInterceptor implements HttpInterceptor {
         return this.rememberOnce().pipe(
           mergeMap((restored) => {
             if (!restored) {
-              this.sendToLogIn();
+              this.signOut(request);
               return this.rethrow(error, problemDetails);
             }
             return next.handle(this.withCurrentCsrfToken(request)).pipe(
@@ -72,7 +73,7 @@ export class ErrorInterceptor implements HttpInterceptor {
                 // Once only: signed out again straight after a fresh
                 // session means it won't work this time either.
                 if (this.isSignedOut(retryDetails, request)) {
-                  this.sendToLogIn();
+                  this.signOut(request);
                 }
                 return this.rethrow(retryError, retryDetails);
               })
@@ -123,8 +124,16 @@ export class ErrorInterceptor implements HttpInterceptor {
     return token ? request.clone({ setHeaders: { [CSRF_HEADER_NAME]: token } }) : request;
   }
 
-  private sendToLogIn(): void {
+  private signOut(request: HttpRequest<unknown>): void {
     this.injector.get(AuthService).clearSignIn();
+    // Nobody may have been signed in at all, and the page has something to say
+    // to them itself.
+    if (!request.context.get(SIGNED_OUT_IS_AN_ANSWER)) {
+      this.sendToLogIn();
+    }
+  }
+
+  private sendToLogIn(): void {
     const loginPath = this.authRoutes.loginPath;
     const here = this.router.url;
     // Back to this page after signing in; Log In checks it against

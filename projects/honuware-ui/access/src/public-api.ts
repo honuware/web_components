@@ -32,6 +32,7 @@ export * from './live-http-access';
 export * from './photo-url-builder';
 export * from './error.service';
 export * from './csrf.interceptor';
+export * from './signed-out';
 export * from './conversion';
 
 // Framework DTO types

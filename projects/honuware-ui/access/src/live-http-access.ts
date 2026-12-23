@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
@@ -17,6 +17,7 @@ import {
   ManagedLiveSession,
   WatchableLiveSession,
 } from './live.types';
+import { SIGNED_OUT_IS_AN_ANSWER } from './signed-out';
 
 /** Carries a guest view's key, so it is never in an address, where a log would keep it. */
 export const GUEST_VIEW_KEY_HEADER = 'X-Guest-View-Key';
@@ -70,7 +71,11 @@ export class LiveHttpAccess implements LiveAccess {
   }
 
   getLiveParticipation(sessionId: number): Observable<LiveParticipationInfo> {
-    return this.get(`live_participation/${sessionId}`);
+    // The live player asks this for everybody who watches, signed in or not.
+    return this.http.get<LiveParticipationInfo>(`${this.base}/live_participation/${sessionId}`, {
+      withCredentials: true,
+      context: new HttpContext().set(SIGNED_OUT_IS_AN_ANSWER, true),
+    });
   }
 
   requestToJoinLive(sessionId: number, request: LiveJoinRequest): Observable<LiveParticipation> {

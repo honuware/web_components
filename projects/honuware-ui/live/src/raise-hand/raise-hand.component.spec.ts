@@ -1,4 +1,9 @@
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { ErrorTypes, HONUWARE_AUTH_ACCESS, HONUWARE_LIVE_ACCESS, LiveHttpAccess } from '@honuware/ui/access';
+import { ErrorInterceptor } from '@honuware/ui/auth';
 import { MockLiveAccess, MockLiveAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
 
 import { HwRaiseHandComponent } from './raise-hand.component';
@@ -189,6 +194,35 @@ describe('HwRaiseHandComponent', () => {
     expect(failing.nativeElement.querySelector('[role=alert]').textContent).toBe("Joining isn't available right now.");
     failing.destroy();
   }));
+
+  it('leaves a visitor who is not signed in on the page, in a site that sends lost sessions to Log In', () => {
+    const router = jasmine.createSpyObj<Router>('Router', ['navigate'], { url: '/live/1' });
+    TestBed.configureTestingModule({
+      imports: [HwRaiseHandComponent],
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+        { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
+        { provide: Router, useValue: router },
+        { provide: HONUWARE_AUTH_ACCESS, useValue: {} },
+        { provide: HONUWARE_LIVE_ACCESS, useExisting: LiveHttpAccess },
+      ],
+    });
+    fixture = TestBed.createComponent(HwRaiseHandComponent);
+    page = fixture.nativeElement;
+    fixture.componentRef.setInput('sessionId', 1);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    for (const url of ['/api/live_participation/1', '/api/remember']) {
+      http.expectOne(url).flush(
+        { type: ErrorTypes.NOT_AUTHENTICATED, title: 'Not signed in', status: 401, detail: 'Sign in first.' },
+        { status: 401, statusText: 'Unauthorized' });
+    }
+    fixture.detectChanges();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(status()).toBe('Sign in to ask to join on camera.');
+    http.verify();
+  });
 
   it('fits a 320 px page with no sideways scrolling', () => {
     open({ consent: { text: 'x'.repeat(200) } });
