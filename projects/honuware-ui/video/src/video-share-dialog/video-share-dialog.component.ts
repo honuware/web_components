@@ -74,21 +74,31 @@ export class HwVideoShareDialogComponent {
   private readonly clipboard = inject(Clipboard);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly address = viewChild<ElementRef<HTMLInputElement>>('address');
 
   constructor() {
     this.load();
   }
 
-  protected load(): void {
+  protected load(then: () => void = () => undefined): void {
     this.loadFailed.set(false);
     this.access.listVideoShareLinks(this.data.video.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (links) => this.links.set(links.filter(stillWorks).map(rowOf)),
-      error: () => this.loadFailed.set(true),
+      next: (links) => {
+        this.links.set(links.filter(stillWorks).map(rowOf));
+        then();
+      },
+      error: () => {
+        this.loadFailed.set(true);
+        then();
+      },
     });
   }
 
   protected create(): void {
+    if (this.busy()) {
+      return;
+    }
     this.start();
     // If the dialog closes meanwhile, the token goes nowhere.
     this.access.createVideoShareLink(this.data.video.id, this.days.value)
@@ -113,6 +123,9 @@ export class HwVideoShareDialogComponent {
   }
 
   protected turnOff(link: ShareLinkRow): void {
+    if (this.busy()) {
+      return;
+    }
     this.start();
     this.access.revokeVideoShareLink(link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -121,14 +134,23 @@ export class HwVideoShareDialogComponent {
         if (this.created()?.id === link.id) {
           this.created.set(null);
         }
-        this.load();
+        this.load(() => this.keepFocus());
       },
       error: () => {
         this.busy.set(false);
         this.problem.set("The link couldn't be turned off, so it still works. Please try again.");
-        this.load();
+        this.load(() => this.keepFocus());
       },
     });
+  }
+
+  /** The button that had the focus may have gone with its row. */
+  private keepFocus(): void {
+    afterNextRender(() => {
+      if (document.activeElement === document.body) {
+        this.host.nativeElement.querySelector<HTMLElement>('.share-dialog__create')?.focus();
+      }
+    }, { injector: this.injector });
   }
 
   private start(): void {

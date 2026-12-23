@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { CreatedVideoShareLink, ManagedVideo } from '@honuware/ui/access';
+import { CreatedVideoShareLink, ManagedVideo, VideoShareLink } from '@honuware/ui/access';
 import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { Subject, of } from 'rxjs';
 
@@ -46,6 +46,8 @@ describe('HwVideoShareDialogComponent', () => {
     button(name).click();
     fixture.detectChanges();
   };
+  // A browser takes the focus from a disabled button only when it next draws the page.
+  const drawn = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
   const address = () => page.querySelector<HTMLInputElement>('input[readonly]');
 
   it('offers 7 days, 30 days, 1 year and Always, starting at 30 days', async () => {
@@ -146,6 +148,53 @@ describe('HwVideoShareDialogComponent', () => {
     expect(address()).toBeNull();
   });
 
+  describe('when Turn off takes a while', () => {
+    let answer: Subject<void>;
+    let revoke: jasmine.Spy;
+
+    beforeEach(async () => {
+      open({ before: () => {
+        TestBed.inject(MAT_DIALOG_DATA);
+        access.createVideoShareLink(7, 30).subscribe();
+        access.createVideoShareLink(7, 30).subscribe();
+      } });
+      document.body.appendChild(page);
+      answer = new Subject<void>();
+      revoke = spyOn(access, 'revokeVideoShareLink').and.returnValue(answer);
+      button('Turn off').focus();
+      click('Turn off');
+      await drawn();
+    });
+
+    it('keeps the focus while it waits, and goes to Create link once the row is gone', async () => {
+      expect(document.activeElement).toBe(button('Turn off'));
+      click('Turn off');
+      expect(revoke).toHaveBeenCalledTimes(1);
+
+      let left: VideoShareLink[] = [];
+      access.listVideoShareLinks(7).subscribe((links) => (left = links.slice(1)));
+      const links = new Subject<VideoShareLink[]>();
+      spyOn(access, 'listVideoShareLinks').and.returnValue(links);
+      const row = rows()[0];
+      answer.next();
+      fixture.detectChanges();
+      links.next(left);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(row.isConnected).toBeFalse();
+      expect(rows().length).toBe(1);
+      expect(document.activeElement).toBe(button('Create link'));
+    });
+
+    it('leaves the focus where it is when it fails', async () => {
+      answer.error({ status: 500 });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.querySelector('[role=alert]')!.textContent).toContain("couldn't be turned off");
+      expect(document.activeElement).toBe(button('Turn off'));
+    });
+  });
+
   it('leaves the list as the server has it when something fails', () => {
     open();
     click('Create link');
@@ -174,7 +223,7 @@ describe('HwVideoShareDialogComponent', () => {
     const slow = new Subject<CreatedVideoShareLink>();
     spyOn(access, 'createVideoShareLink').and.returnValue(slow);
     click('Create link');
-    expect(button('Create link').disabled).toBeTrue();
+    expect(button('Create link').getAttribute('aria-disabled')).toBe('true');
     fixture.destroy();
     expect(slow.observed).toBeFalse();
   });

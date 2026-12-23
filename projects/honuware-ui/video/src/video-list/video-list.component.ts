@@ -77,6 +77,16 @@ export class HwVideoListComponent {
     });
   }
 
+  protected canTurnTo(page: number): boolean {
+    return !this.loading() && page >= 1 && page <= this.pageCount();
+  }
+
+  protected turnTo(page: number): void {
+    if (this.canTurnTo(page)) {
+      this.load(page);
+    }
+  }
+
   protected posterFailed(videoId: number): void {
     this.brokenPosters.update((broken) => new Set(broken).add(videoId));
   }

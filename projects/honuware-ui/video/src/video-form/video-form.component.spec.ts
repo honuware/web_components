@@ -63,6 +63,9 @@ describe('HwVideoFormComponent', () => {
     fixture.detectChanges();
   }
 
+  // A browser takes the focus from a disabled button only when it next draws the page.
+  const drawn = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+
   async function chooseWhoCanWatch(label: string): Promise<void> {
     await (await loader.getHarness(MatSelectHarness)).clickOptions({ text: label });
   }
@@ -196,10 +199,28 @@ describe('HwVideoFormComponent', () => {
     save();
     expect(errors()).toEqual(["The video couldn't be saved. Please try again."]);
     expect(field('title').value).toBe('Foot Locks');
-    expect(button('Save').disabled).toBeFalse();
+    expect(button('Save').getAttribute('aria-disabled')).toBeNull();
     save();
     expect(errors()).toEqual([]);
     expect(saved.length).toBe(1);
+  });
+
+  it('leaves the focus on Save when a slow save fails', async () => {
+    open();
+    document.body.appendChild(page);
+    type('title', 'Foot Locks');
+    type('link', LINK);
+    const answer = new Subject<number>();
+    spyOn(access, 'createVideo').and.returnValue(answer);
+    button('Save').focus();
+    save();
+    await drawn();
+    expect(document.activeElement).withContext('while it waits').toBe(button('Save'));
+    answer.error({ status: 500 });
+    fixture.detectChanges();
+    expect(errors()).toEqual(["The video couldn't be saved. Please try again."]);
+    await drawn();
+    expect(document.activeElement).toBe(button('Save'));
   });
 
   it('saves once, however often Save is pressed while it waits', () => {
@@ -209,7 +230,8 @@ describe('HwVideoFormComponent', () => {
     const answer = new Subject<number>();
     const create = spyOn(access, 'createVideo').and.returnValue(answer);
     save();
-    expect([button('Save').disabled, button('Cancel').disabled]).toEqual([true, true]);
+    expect([button('Save').getAttribute('aria-disabled'), button('Cancel').disabled]).toEqual(['true', true]);
+    save();
     // Enter in a field submits without the button.
     page.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
@@ -219,7 +241,7 @@ describe('HwVideoFormComponent', () => {
     answer.complete();
     fixture.detectChanges();
     expect(saved).toEqual([7]);
-    expect([button('Save').disabled, button('Cancel').disabled]).toEqual([false, false]);
+    expect([button('Save').getAttribute('aria-disabled'), button('Cancel').disabled]).toEqual([null, false]);
   });
 
   it('shows the video it is given, and sends back what it does not show', () => {

@@ -84,7 +84,9 @@
   }
 
   <div class="video-form__actions">
-    <button mat-raised-button color="primary" type="submit" [disabled]="saving()">Save</button>
+    <button mat-raised-button color="primary" type="submit" [disabled]="saving()" disabledInteractive>
+      Save
+    </button>
     <button mat-button type="button" [disabled]="saving()" (click)="cancelled.emit()">Cancel</button>
   </div>
 </form>

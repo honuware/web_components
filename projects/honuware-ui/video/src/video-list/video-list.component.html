@@ -29,11 +29,24 @@
 
     @if (pageCount() > 1) {
       <nav class="video-list__pages" aria-label="Pages of videos">
-        <button mat-stroked-button type="button" [disabled]="loading() || page() <= 1" (click)="load(page() - 1)">
+        <!-- Interactive, so that turning a page doesn't drop the focus. -->
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="!canTurnTo(page() - 1)"
+          disabledInteractive
+          (click)="turnTo(page() - 1)"
+        >
           Previous
         </button>
         <span aria-live="polite">Page {{ page() }} of {{ pageCount() }}</span>
-        <button mat-stroked-button type="button" [disabled]="loading() || page() >= pageCount()" (click)="load(page() + 1)">
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="!canTurnTo(page() + 1)"
+          disabledInteractive
+          (click)="turnTo(page() + 1)"
+        >
           Next
         </button>
       </nav>

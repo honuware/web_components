@@ -23,6 +23,9 @@ describe('HwVideoListComponent', () => {
   const titles = () => Array.from(page.querySelectorAll('.video-list__title')).map((title) => title.textContent);
   const button = (name: string) =>
     Array.from(page.querySelectorAll('button')).find((candidate) => candidate.textContent!.trim() === name)!;
+  const isOff = (name: string) => button(name).getAttribute('aria-disabled') === 'true';
+  // A browser takes the focus from a disabled button only when it next draws the page.
+  const drawn = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
   const click = (name: string) => {
     button(name).click();
     fixture.detectChanges();
@@ -76,13 +79,42 @@ describe('HwVideoListComponent', () => {
     fixture.componentRef.setInput('pageSize', 2);
     fixture.detectChanges();
     expect(titles()).toEqual(['Three', 'Two']);
-    expect(button('Previous').disabled).toBeTrue();
+    expect(isOff('Previous')).toBeTrue();
+    click('Previous');
+    expect(page.textContent).toContain('Page 1 of 2');
     click('Next');
     expect(titles()).toEqual(['One']);
     expect(page.textContent).toContain('Page 2 of 2');
-    expect(button('Next').disabled).toBeTrue();
+    expect(isOff('Next')).toBeTrue();
+    click('Next');
+    expect(page.textContent).toContain('Page 2 of 2');
     click('Previous');
     expect(titles()).toEqual(['Three', 'Two']);
+  });
+
+  it('keeps the focus on Next and Previous as slow pages turn', async () => {
+    setUp([{ title: 'One' }, { title: 'Two' }]);
+    fixture.componentRef.setInput('pageSize', 1);
+    fixture.detectChanges();
+    document.body.appendChild(page);
+    const list = spyOn(access, 'listVideos');
+    for (const [name, turned] of [['Next', 2], ['Previous', 1]] as const) {
+      const answer = new Subject<VideoPage>();
+      list.and.returnValue(answer);
+      list.calls.reset();
+      button(name).focus();
+      click(name);
+      await drawn();
+      expect(document.activeElement).withContext(`${name}, while it waits`).toBe(button(name));
+      expect(isOff(name)).toBeTrue();
+      click(name);
+      expect(list).toHaveBeenCalledTimes(1);
+      answer.next({ items: [access.videos[turned - 1]], total: 2 });
+      fixture.detectChanges();
+      expect(page.textContent).toContain(`Page ${turned} of 2`);
+      await drawn();
+      expect(document.activeElement).withContext(name).toBe(button(name));
+    }
   });
 
   it('goes to the last page there is when the one asked for has emptied', () => {
