@@ -67,9 +67,9 @@
   bottom: 8px;
   padding: 2px 6px;
   border-radius: 4px;
-  // White on dark in every theme: it sits on a photo, not on the page.
-  background: rgb(0 0 0 / 80%);
-  color: #ffffff;
+  // The theme's reversed pair, as it sits on a photo and not on the page.
+  background: var(--theme-inverse-surface, #1f2937);
+  color: var(--theme-on-inverse-surface, #ffffff);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }

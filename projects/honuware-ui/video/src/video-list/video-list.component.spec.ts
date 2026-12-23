@@ -42,6 +42,17 @@ describe('HwVideoListComponent', () => {
     expect(heelHooks.textContent).not.toContain('Length');
   });
 
+  it("takes its colours from the site's theme, the length on a poster too", () => {
+    setUp([{ duration_ms: 65000 }]);
+    page.style.setProperty('--theme-text', 'rgb(1, 2, 3)');
+    page.style.setProperty('--theme-inverse-surface', 'rgb(4, 5, 6)');
+    page.style.setProperty('--theme-on-inverse-surface', 'rgb(7, 8, 9)');
+    fixture.detectChanges();
+    const length = getComputedStyle(page.querySelector('.video-list__length')!);
+    expect(getComputedStyle(page.querySelector('.video-list__title')!).color).toBe('rgb(1, 2, 3)');
+    expect([length.backgroundColor, length.color]).toEqual(['rgb(4, 5, 6)', 'rgb(7, 8, 9)']);
+  });
+
   it('says when there are none', () => {
     setUp([{ status: 'draft' }]);
     fixture.detectChanges();
