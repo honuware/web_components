@@ -22,30 +22,31 @@ Its consumer-facing documentation (entry points, tokens, styling) is in the
 
 ```bash
 npm install            # install the workspace toolchain + framework deps
-npm run build          # ng build honuware-ui  -> dist/honuware-ui (all 8 entry points)
+npm run build          # ng build honuware-ui  -> dist/honuware-ui (all 9 entry points)
 npm test               # ng test honuware-ui (headless Chrome, single run)
 npm run lint           # ng lint honuware-ui (boundary rules enforced)
 npm run pack           # npm pack ./dist/honuware-ui (inspect the tarball)
 ```
 
-`npm run build` emits partial-Ivy FESM2022 bundles + typings for all eight
+`npm run build` emits partial-Ivy FESM2022 bundles + typings for all nine
 secondary entry points into `dist/honuware-ui`.
 
 ## Entry points
 
-`@honuware/ui` is published as **eight secondary entry points**; import only
+`@honuware/ui` is published as **nine secondary entry points**; import only
 what you need (each is independently tree-shakeable, `sideEffects: false`):
 
 | Entry | Summary |
 |---|---|
 | `@honuware/ui/foundation` | Toast, confirm-dialog, animations, date utils, `sanitizeReturnUrl` |
-| `@honuware/ui/access` | `CrudAccess`/`AuthAccess`/`PhotoAccess`/`ImageUploadSettingsAccess` seams + tokens, DTOs, error stack, `CsrfInterceptor`, `PhotoUrlBuilder`, HTTP impls, `provideHonuwareAccess()` |
+| `@honuware/ui/access` | `CrudAccess`/`AuthAccess`/`PhotoAccess`/`ImageUploadSettingsAccess`/`VideoAccess` seams + tokens, DTOs, error stack, `CsrfInterceptor`, `PhotoUrlBuilder`, HTTP impls, `provideHonuwareAccess()` |
 | `@honuware/ui/controls` | Schema-driven field controls, `hw-composite-control`, `hw-fk-picker` |
 | `@honuware/ui/photos` | `hw-photo-upload` (drag-drop, client resize, deferred/avatar modes, upload-limit check), `prepareImageForUpload()`, `hw-image-upload-settings` |
 | `@honuware/ui/auth` | `AuthService`, route guards, `ErrorInterceptor`, login/register/verify pages, `AUTH_ROUTES` |
 | `@honuware/ui/crud` | The generic table editor: `DatabaseSchemaService`, containers, pages, `CRUD_EDITOR_ROUTES` |
+| `@honuware/ui/video` | `hw-video-player` (YouTube or a file, with speed, loop and mirror), `hw-video-list`, `hw-video-watch`, `hw-video-manage` with its form and share links |
 | `@honuware/ui/square` | `SquarePaymentService` + `SQUARE_CONFIG` (no internal deps) |
-| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess` + `provideHonuwareAccessMock()` |
+| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess`/`MockVideoAccess` + `FakeVideoMedia` + `provideHonuwareAccessMock()` |
 
 ## Layering
 
@@ -55,8 +56,9 @@ ng-packagr's build-time cycle detection **and** by ESLint `no-restricted-imports
 
 ```
 foundation → access → { controls, photos, auth } → crud
+video       (on foundation + access + controls)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth)
+testing     (depends on access + auth, and on video for types)
 ```
 
 Library code may never import from a consuming app.

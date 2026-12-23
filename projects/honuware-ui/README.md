@@ -2,7 +2,7 @@
 
 Reusable, brand-free Angular UI + server-access framework — the shared component library behind the Knotty Yoga app, packaged for reuse by other Angular apps that talk to a compatible ("honuware") backend.
 
-Published as **eight secondary entry points** under `@honuware/ui/*`; import only what you need — each is independently tree-shakeable (`sideEffects: false`).
+Published as **nine secondary entry points** under `@honuware/ui/*`; import only what you need — each is independently tree-shakeable (`sideEffects: false`).
 
 ## Install
 
@@ -17,15 +17,16 @@ Peer dependencies (Angular 21 — install if you don't already have them): `@ang
 | Entry | What's in it |
 |---|---|
 | `@honuware/ui/foundation` | `ToastService`, `hw-confirm-dialog`, fuse animations, microsecond date-formatting utils, `sanitizeReturnUrl`, and the start/end entry rules (`endDateForStartDate`, `endAfterStartTimeMove`, `findStartEndColumns`). No internal deps. |
-| `@honuware/ui/access` | The narrow `CrudAccess` / `AuthAccess` / `PhotoAccess` / `ImageUploadSettingsAccess` interfaces + `HONUWARE_*_ACCESS` tokens; framework DTOs (`DatabaseSchema`, `DataResults`, `ColumnDataInfo`, admin/photo types, `UserInfo`/`LoginInfo`…); the RFC 7807 stack (`ProblemDetails`, `ErrorService`); `CsrfInterceptor`; `PhotoUrlBuilder`; the request-serializing proxy + default HTTP implementations; and `provideHonuwareAccess()`. |
+| `@honuware/ui/access` | The narrow `CrudAccess` / `AuthAccess` / `PhotoAccess` / `ImageUploadSettingsAccess` / `VideoAccess` interfaces + `HONUWARE_*_ACCESS` tokens; framework DTOs (`DatabaseSchema`, `DataResults`, `ColumnDataInfo`, admin/photo types, `UserInfo`/`LoginInfo`…); the RFC 7807 stack (`ProblemDetails`, `ErrorService`); `CsrfInterceptor`; `PhotoUrlBuilder`; the request-serializing proxy + default HTTP implementations; and `provideHonuwareAccess()`. |
 | `@honuware/ui/controls` | Schema-driven field controls (`hw-simple-text` / `-long-text` / `-simple-bool` / `-simple-enum` / `-simple-date`), `hw-date-time-pair` (a start and an end entered together), the `hw-composite-control` type dispatcher, and `hw-fk-picker`. |
 | `@honuware/ui/photos` | `hw-photo-upload` — drag-drop, client-side resize/re-encode to JPEG, deferred-upload mode, `userMode` avatar path; it says before sending when an image is still over the server's upload limit. `prepareImageForUpload()`, the same shrink step, for an app that sends a file itself. `hw-image-upload-settings`, a card for an admin settings page that sets the upload limit (1–50 MB, 10 MB by default). |
 | `@honuware/ui/auth` | `AuthService` + `AuthData`/permission helpers (`hasManageData` among them), the six route guards (`ManageDataGuard` takes the `manage_data` permission, which admin alone doesn't give), `ErrorInterceptor`, the login/register/check-email/verify pages (`hw-login` / `-register` / `-check-email` / `-verify`), the forgot-password pair (`hw-forgot-password` / `-reset-password`), `hw-external-sign-in-buttons` (**Continue with Google** and **Continue with Microsoft**, in each provider's button style, as plain links to the app's shared sign-in address; `externalSignInProvidersFor` turns a studio's `external_sign_in` setting into the buttons to show), the `AUTH_ROUTES` config token, and the `tryTokenLoginInitializer` bootstrap factory. |
 | `@honuware/ui/crud` | The generic table editor: `DatabaseSchemaService`, table-binding utils, the `hw-table-view-control` / `hw-composite-row-control` containers (a row's start and end date columns, such as `starts_at_us` and `ends_at_us`, are entered together with `hw-date-time-pair`), the TableView/Edit/New pages, the `CRUD_EDITOR_ROUTES` token, and `hw-developer-tool-banner` (the "edits the raw data, with no undo" warning for the editor's page). |
+| `@honuware/ui/video` | The video catalog's components, for a server that has opted into honuware's video routes. Watching: `hw-video-player` (a YouTube video or a file, from the server's playback descriptor, with the same controls for both, including `hw-video-practice-controls` for speed, loop and mirror; `[controls]="false"` is the plain player), `hw-video-list` and `hw-video-watch`. Managing: `hw-video-manage`, with `hw-video-form` and `hw-video-share-dialog`. Also `parseVideoUrl` and `youtubeEmbedUrl`. |
 | `@honuware/ui/square` | `SquarePaymentService` (Web Payments SDK loader + card tokenizer) behind the `SQUARE_CONFIG` token. Depends on nothing internal. |
-| `@honuware/ui/testing` | In-memory mocks for tests — `MockCrudAccess` (schema-driven store), `MockAuthAccess` (session simulator), `MockPhotoAccess`, `MockImageUploadSettingsAccess`, and `provideHonuwareAccessMock()`. |
+| `@honuware/ui/testing` | In-memory mocks for tests — `MockCrudAccess` (schema-driven store), `MockAuthAccess` (session simulator), `MockPhotoAccess`, `MockImageUploadSettingsAccess`, `MockVideoAccess`, and `provideHonuwareAccessMock()`. `FakeVideoMedia` is video players that load nothing: provide it for `HONUWARE_VIDEO_MEDIA` in any spec that shows a video. |
 
-**Layering** (an entry may import only the entries below it): foundation → access → {controls, photos, auth} → crud; `square` is standalone; `testing` depends on access + auth.
+**Layering** (an entry may import only the entries below it): foundation → access → {controls, photos, auth} → crud; `video` is on foundation + access + controls; `square` is standalone; `testing` depends on access + auth, and on video for types.
 
 ## Configuring the framework
 
@@ -43,7 +44,7 @@ providers: [
 ]
 ```
 
-Or point the three `HONUWARE_{CRUD,AUTH,PHOTO}_ACCESS` tokens at your own client. For tests, use mock mode:
+Or point the `HONUWARE_{CRUD,AUTH,PHOTO,VIDEO}_ACCESS` tokens at your own client. For tests, use mock mode:
 
 ```ts
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
@@ -59,6 +60,12 @@ providers: [provideHonuwareAccessMock({ crud: { schema } })]
 
 Each token has a sensible root-provided default, so the minimal setup is `provideHonuwareAccess()` + a Material theme.
 
+### Videos
+
+Give `hw-video-list` the page a card opens (`watchPage`, default `/videos`), `hw-video-watch` a `videoId` or a `shareToken`, and `hw-video-manage` the page that opens a share link (`sharePage`, default `/videos/shared`; the token goes after it as one more path segment).
+
+YouTube plays in a `https://www.youtube-nocookie.com` frame, controlled by messages, and no YouTube script is loaded. A site's security policy needs that host in `frame-src` and nothing in `script-src`; a video file needs its host in `media-src`.
+
 ## Styling
 
 The components use **Angular Material**, so a consumer **must** set up a Material theme — otherwise the components render unstyled:
@@ -69,7 +76,7 @@ The components use **Angular Material**, so a consumer **must** set up a Materia
 // … your mat.theme(...) definition / include
 ```
 
-The library reads **no CSS custom properties** — you don't need to define any `--vars`. Component styles are self-contained (inlined at build); there is no global stylesheet to import.
+You don't need to define any CSS custom properties. The video components and a few others take their colours from `--theme-*` and `--radius-*` where a site defines them, and have fallbacks where it doesn't. Component styles are self-contained (inlined at build); there is no global stylesheet to import.
 
 **Caveat (pre-"Website Makeover").** A handful of component styles still hardcode colors — an M2 indigo/pink palette assumption, plus semantic colors like `#f44336` (errors) and `#d1d5db` (card borders). A consumer whose Material theme differs will see these until the makeover moves them onto theme / CSS-variable hooks.
 

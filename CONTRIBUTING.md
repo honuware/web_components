@@ -20,8 +20,9 @@ Each secondary entry point may import **only the entries below it**:
 
 ```
 foundation → access → { controls, photos, auth } → crud
+video       (on foundation + access + controls)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth)
+testing     (depends on access + auth, and on video for types)
 ```
 
 - **Library code must never import from a consuming app** (no `@core`, `@shared`,
