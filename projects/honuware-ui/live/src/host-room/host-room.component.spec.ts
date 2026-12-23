@@ -193,6 +193,39 @@ describe('HwHostRoomComponent', () => {
     }));
   }
 
+  it('opens with another camera when the chosen one will not open any more', fakeAsync(() => {
+    open();
+    click('Open the room');
+    choose(pickers()[0], 'camera-1');
+    click('Close the room');
+    media.failNextWith = 'NotReadableError';
+    click('Open the room');
+    expect(alert()).toContain('Another program');
+    expect(pickers().map((picker) => picker.selectedOptions[0].textContent)).toEqual(['Webcam', 'Any microphone']);
+    const opened = media.opened.length;
+    choose(pickers()[0], 'camera-2');
+    expect(media.opened.length).withContext('before the room is open').toBe(opened);
+    click('Open the room');
+    expect(media.opened[opened].cameraId).toBe('camera-2');
+    expect(status()).toContain('The room is open.');
+    fixture.destroy();
+  }));
+
+  it('forgets a chosen camera that was unplugged', fakeAsync(() => {
+    open();
+    click('Open the room');
+    choose(pickers()[0], 'camera-1');
+    click('Close the room');
+    media.available = { ...media.available, cameras: [{ id: 'camera-2', label: 'OBS Virtual Camera' }] };
+    media.failNextWith = 'OverconstrainedError';
+    click('Open the room');
+    expect(pickers()[0].selectedOptions[0].textContent).toBe('Any camera');
+    click('Open the room');
+    expect(alert()).toBe('');
+    expect(status()).toContain('The room is open.');
+    fixture.destroy();
+  }));
+
   it('lets go of the camera when the room cannot be opened', fakeAsync(() => {
     open();
     access.failNextWith = { status: 500 };

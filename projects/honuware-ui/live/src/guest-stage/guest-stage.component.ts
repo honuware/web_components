@@ -16,7 +16,10 @@ import { HONUWARE_LIVE_ACCESS, LiveParticipantStatus, LiveParticipationInfo } fr
 
 import { LiveMailbox } from '../connection/live-mailbox';
 import { HONUWARE_PEER_LINKS, PeerLink } from '../connection/peer-link';
-import { HONUWARE_LIVE_MEDIA, LiveDeviceChoice, LiveDevices, MicrophoneLevel, mediaProblem, stopTracks } from '../media/live-media';
+import {
+  HONUWARE_LIVE_MEDIA, LiveDeviceChoice, LiveDevices, MicrophoneLevel, choiceAmong, devicesAfterFailure, isShownDevice,
+  mediaProblem, stopTracks,
+} from '../media/live-media';
 import { HwMediaStreamDirective } from '../media/media-stream.directive';
 import { RepeatedRequest } from '../repeated-request';
 
@@ -56,6 +59,11 @@ export class HwGuestStageComponent implements OnInit {
   protected readonly step = signal<'loading' | 'check' | 'stage'>('loading');
   protected readonly stream = signal<MediaStream | null>(null);
   protected readonly devices = signal<LiveDevices>({ cameras: [], microphones: [] });
+  /** Not while they are on, unless what they had has stopped or won't open. */
+  protected readonly offersDevices = computed(() => {
+    const { cameras, microphones } = this.devices();
+    return cameras.length + microphones.length > 0 && (this.step() === 'check' || !this.stream());
+  });
   protected readonly level = signal(0);
   protected readonly muted = signal(false);
   protected readonly cameraOff = signal(false);
@@ -108,7 +116,7 @@ export class HwGuestStageComponent implements OnInit {
   // Which opening of the camera is the latest, as the browser takes a while and
   // the person may be gone by then.
   private opening = 0;
-  private choice: LiveDeviceChoice = {};
+  private readonly choice = signal<LiveDeviceChoice>({});
   private levelWatch: MicrophoneLevel | undefined;
   private levelTimer: ReturnType<typeof setInterval> | undefined;
   private mailbox: LiveMailbox | undefined;
@@ -131,12 +139,12 @@ export class HwGuestStageComponent implements OnInit {
   }
 
   /** Turns the camera and microphone on, or changes to others. */
-  protected async open(choice: LiveDeviceChoice = this.choice): Promise<void> {
+  protected async open(choice: LiveDeviceChoice = this.choice()): Promise<void> {
     // The server lets nobody get this far without having agreed to be shown.
     if (this.status !== 'invited' && this.status !== 'on_stage') {
       return;
     }
-    this.choice = choice;
+    this.choice.set(choice);
     this.problem.set('');
     this.closeCamera();
     const opening = ++this.opening;
@@ -154,20 +162,30 @@ export class HwGuestStageComponent implements OnInit {
     } catch (error) {
       if (opening === this.opening) {
         this.problem.set(mediaProblem(error));
+        await this.offerOthers(opening);
       }
     }
   }
 
+  /** Brings the lists up to date, so that they can choose one that does open. */
+  private async offerOthers(opening: number): Promise<void> {
+    const devices = await devicesAfterFailure(this.media);
+    if (devices && opening === this.opening) {
+      this.devices.set(devices);
+      this.choice.update((choice) => choiceAmong(choice, devices));
+    }
+  }
+
   protected chooseCamera(list: EventTarget | null): void {
-    void this.open({ ...this.choice, cameraId: (list as HTMLSelectElement).value });
+    void this.open({ ...this.choice(), cameraId: (list as HTMLSelectElement).value });
   }
 
   protected chooseMicrophone(list: EventTarget | null): void {
-    void this.open({ ...this.choice, microphoneId: (list as HTMLSelectElement).value });
+    void this.open({ ...this.choice(), microphoneId: (list as HTMLSelectElement).value });
   }
 
-  protected isUsing(kind: 'video' | 'audio', deviceId: string): boolean {
-    return this.stream()?.getTracks().find((track) => track.kind === kind)?.getSettings().deviceId === deviceId;
+  protected isShown(kind: 'video' | 'audio', deviceId: string): boolean {
+    return isShownDevice(this.stream(), this.choice(), kind, deviceId);
   }
 
   protected goOnStage(): void {

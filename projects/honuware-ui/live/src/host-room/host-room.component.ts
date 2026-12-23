@@ -15,7 +15,10 @@ import { EMPTY, catchError, throwError } from 'rxjs';
 
 import { LiveMailbox } from '../connection/live-mailbox';
 import { HONUWARE_PEER_LINKS, PeerLink } from '../connection/peer-link';
-import { HONUWARE_LIVE_MEDIA, HostSound, LiveDeviceChoice, LiveDevices, mediaProblem, stopTracks } from '../media/live-media';
+import {
+  HONUWARE_LIVE_MEDIA, HostSound, LiveDeviceChoice, LiveDevices, choiceAmong, devicesAfterFailure, isShownDevice, mediaProblem,
+  stopTracks,
+} from '../media/live-media';
 import { HwMediaStreamDirective } from '../media/media-stream.directive';
 import { RepeatedRequest } from '../repeated-request';
 import { holdRoom } from './room-lock';
@@ -71,7 +74,7 @@ export class HwHostRoomComponent {
   private mailbox: LiveMailbox | undefined;
   private sound: HostSound | undefined;
   private iceServers: RTCIceServer[] = [];
-  private choice: LiveDeviceChoice = {};
+  private readonly choice = signal<LiveDeviceChoice>({});
   // Which opening of the camera is the latest. The browser takes a while.
   private attempt = 0;
   private readonly heard = new Map<number, MediaStream | null>();
@@ -109,7 +112,7 @@ export class HwHostRoomComponent {
     this.opening.set(true);
     this.problem.set('');
     const attempt = ++this.attempt;
-    const isOpen = await this.useDevices(this.choice, attempt);
+    const isOpen = await this.useDevices(this.choice(), attempt);
     if (attempt !== this.attempt) {
       return;
     }
@@ -144,15 +147,15 @@ export class HwHostRoomComponent {
   }
 
   protected chooseCamera(list: EventTarget | null): void {
-    void this.change({ cameraId: (list as HTMLSelectElement).value });
+    this.choose({ cameraId: (list as HTMLSelectElement).value });
   }
 
   protected chooseMicrophone(list: EventTarget | null): void {
-    void this.change({ microphoneId: (list as HTMLSelectElement).value });
+    this.choose({ microphoneId: (list as HTMLSelectElement).value });
   }
 
-  protected isUsing(kind: 'video' | 'audio', deviceId: string): boolean {
-    return this.stream()?.getTracks().find((track) => track.kind === kind)?.getSettings().deviceId === deviceId;
+  protected isShown(kind: 'video' | 'audio', deviceId: string): boolean {
+    return isShownDevice(this.stream(), this.choice(), kind, deviceId);
   }
 
   protected tryAgain(guestId: number): void {
@@ -162,11 +165,20 @@ export class HwHostRoomComponent {
   /** Turns on what was chosen again, after it stopped or wouldn't open. */
   protected async change(change: LiveDeviceChoice = {}): Promise<void> {
     this.problem.set('');
-    await this.useDevices({ ...this.choice, ...change }, ++this.attempt);
+    await this.useDevices({ ...this.choice(), ...change }, ++this.attempt);
+  }
+
+  private choose(change: LiveDeviceChoice): void {
+    if (this.state() === 'open') {
+      void this.change(change);
+    } else {
+      // For when the room opens. Nothing is turned on before that.
+      this.choice.update((choice) => ({ ...choice, ...change }));
+    }
   }
 
   private async useDevices(choice: LiveDeviceChoice, attempt: number): Promise<boolean> {
-    this.choice = choice;
+    this.choice.set(choice);
     // First, as many cameras can only be open once.
     this.takeStream(null);
     let stream: MediaStream | null = null;
@@ -195,6 +207,12 @@ export class HwHostRoomComponent {
       stopTracks(stream);
       if (attempt === this.attempt) {
         this.problem.set(mediaProblem(error));
+        // So that the lists have one that does open.
+        const found = await devicesAfterFailure(this.media);
+        if (found && attempt === this.attempt) {
+          this.devices.set(found);
+          this.choice.update((latest) => choiceAmong(latest, found));
+        }
       }
       return false;
     }

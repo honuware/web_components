@@ -108,6 +108,70 @@ describe('HwGuestStageComponent', () => {
     fixture.destroy();
   }));
 
+  const pickers = () => Array.from(page.querySelectorAll('select'));
+  const shown = () => pickers().map((picker) => picker.selectedOptions[0]?.textContent);
+  const choose = (picker: HTMLSelectElement, id: string) => {
+    picker.value = id;
+    picker.dispatchEvent(new Event('change'));
+    wait();
+  };
+  const lastOpened = () => media.opened[media.opened.length - 1];
+
+  for (const place of ['in the check', 'on stage']) {
+    it(`goes back to a camera that works when the chosen one will not open, ${place}`, fakeAsync(() => {
+      open();
+      click('Turn on camera and microphone');
+      if (place === 'on stage') {
+        choose(pickers()[0], 'camera-2');
+        click('Go on stage');
+        expect(pickers()).withContext('while the camera is on').toEqual([]);
+        media.streams[1].getVideoTracks()[0].dispatchEvent(new Event('ended'));
+        fixture.detectChanges();
+        media.failNextWith = 'NotReadableError';
+        click('Turn on camera and microphone');
+      } else {
+        media.failNextWith = 'NotReadableError';
+        choose(pickers()[0], 'camera-2');
+      }
+      expect(problem()).toContain('Another program');
+      expect(shown()).withContext('what the button would open').toEqual(['OBS Virtual Camera', 'Any microphone']);
+      choose(pickers()[0], 'camera-1');
+      expect(lastOpened().cameraId).toBe('camera-1');
+      expect(problem()).toBe('');
+      expect(media.tracksOn).toBe(2);
+      fixture.destroy();
+    }));
+  }
+
+  it('leaves the camera to the browser again when they choose any', fakeAsync(() => {
+    open();
+    click('Turn on camera and microphone');
+    media.failNextWith = 'NotReadableError';
+    choose(pickers()[0], 'camera-2');
+    choose(pickers()[0], '');
+    expect(lastOpened().cameraId).toBeFalsy();
+    expect(shown()).toEqual(['Webcam', 'Headset']);
+    fixture.destroy();
+  }));
+
+  it('forgets a chosen camera that was unplugged, and keeps the chosen microphone', fakeAsync(() => {
+    open();
+    click('Turn on camera and microphone');
+    choose(pickers()[1], 'microphone-2');
+    choose(pickers()[0], 'camera-2');
+    media.available = { ...media.available, cameras: [{ id: 'camera-1', label: 'Webcam' }] };
+    media.streams[2].getVideoTracks()[0].dispatchEvent(new Event('ended'));
+    fixture.detectChanges();
+    media.failNextWith = 'OverconstrainedError';
+    click('Turn on camera and microphone');
+    expect(problem()).toContain('No camera or microphone was found.');
+    expect(shown()).toEqual(['Any camera', 'Desk microphone']);
+    click('Turn on camera and microphone');
+    expect(lastOpened()).toEqual({ cameraId: undefined, microphoneId: 'microphone-2' });
+    expect(problem()).toBe('');
+    fixture.destroy();
+  }));
+
   it('sends the picture once, to the view, and the sound to the view and the host', fakeAsync(() => {
     open();
     goOnStage();

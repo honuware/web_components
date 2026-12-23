@@ -34,26 +34,35 @@
     } @else if (problem()) {
       <button mat-stroked-button type="button" (click)="change()">Turn on camera and microphone</button>
     }
-    @if (devices().cameras.length > 0) {
-      <label class="host-room__device">
-        <span>Camera your guests see</span>
-        <select (change)="chooseCamera($event.target)">
-          @for (camera of devices().cameras; track camera.id) {
-            <option [value]="camera.id" [selected]="isUsing('video', camera.id)">{{ camera.label }}</option>
-          }
-        </select>
-      </label>
-      <p class="host-room__hint">Choose OBS's virtual camera to show them the finished picture.</p>
-      <label class="host-room__device">
-        <span>Microphone</span>
-        <select (change)="chooseMicrophone($event.target)">
-          @for (microphone of devices().microphones; track microphone.id) {
-            <option [value]="microphone.id" [selected]="isUsing('audio', microphone.id)">{{ microphone.label }}</option>
-          }
-        </select>
-      </label>
-    }
+  }
 
+  @if ((state() === 'closed' || state() === 'open') && devices().cameras.length > 0) {
+    <label class="host-room__device">
+      <span>Camera your guests see</span>
+      <select [disabled]="opening()" (change)="chooseCamera($event.target)">
+        @if (!stream()) {
+          <option value="" [selected]="isShown('video', '')">Any camera</option>
+        }
+        @for (camera of devices().cameras; track camera.id) {
+          <option [value]="camera.id" [selected]="isShown('video', camera.id)">{{ camera.label }}</option>
+        }
+      </select>
+    </label>
+    <p class="host-room__hint">Choose OBS's virtual camera to show them the finished picture.</p>
+    <label class="host-room__device">
+      <span>Microphone</span>
+      <select [disabled]="opening()" (change)="chooseMicrophone($event.target)">
+        @if (!stream()) {
+          <option value="" [selected]="isShown('audio', '')">Any microphone</option>
+        }
+        @for (microphone of devices().microphones; track microphone.id) {
+          <option [value]="microphone.id" [selected]="isShown('audio', microphone.id)">{{ microphone.label }}</option>
+        }
+      </select>
+    </label>
+  }
+
+  @if (state() === 'open') {
     <h2 class="host-room__title">In the room</h2>
     @if (rows().length === 0) {
       <p class="host-room__hint">No guests yet. They come in when you bring them on.</p>

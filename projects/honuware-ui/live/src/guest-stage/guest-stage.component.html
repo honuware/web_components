@@ -41,19 +41,27 @@
         <span>Microphone level: speak, and it should move</span>
         <meter min="0" max="1" [value]="level()"></meter>
       </label>
+    }
+    @if (offersDevices()) {
       <label class="guest-stage__device">
         <span>Camera</span>
         <select (change)="chooseCamera($event.target)">
+          @if (!stream()) {
+            <option value="" [selected]="isShown('video', '')">Any camera</option>
+          }
           @for (camera of devices().cameras; track camera.id) {
-            <option [value]="camera.id" [selected]="isUsing('video', camera.id)">{{ camera.label }}</option>
+            <option [value]="camera.id" [selected]="isShown('video', camera.id)">{{ camera.label }}</option>
           }
         </select>
       </label>
       <label class="guest-stage__device">
         <span>Microphone</span>
         <select (change)="chooseMicrophone($event.target)">
+          @if (!stream()) {
+            <option value="" [selected]="isShown('audio', '')">Any microphone</option>
+          }
           @for (microphone of devices().microphones; track microphone.id) {
-            <option [value]="microphone.id" [selected]="isUsing('audio', microphone.id)">{{ microphone.label }}</option>
+            <option [value]="microphone.id" [selected]="isShown('audio', microphone.id)">{{ microphone.label }}</option>
           }
         </select>
       </label>

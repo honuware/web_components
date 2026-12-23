@@ -152,6 +152,38 @@ export function stopTracks(stream: MediaStream | null): void {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
+/**
+ * What there is to choose from after an opening failed, or null when the browser
+ * won't say. It gives no IDs to a page that was never allowed to open anything.
+ */
+export async function devicesAfterFailure(media: LiveMedia): Promise<LiveDevices | null> {
+  try {
+    const { cameras, microphones } = await media.devices();
+    const found = { cameras: cameras.filter(({ id }) => id), microphones: microphones.filter(({ id }) => id) };
+    return found.cameras.length + found.microphones.length > 0 ? found : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The choice without a device that isn't there any more, which could never open. */
+export function choiceAmong({ cameraId, microphoneId }: LiveDeviceChoice, devices: LiveDevices): LiveDeviceChoice {
+  return {
+    cameraId: devices.cameras.some(({ id }) => id === cameraId) ? cameraId : undefined,
+    microphoneId: devices.microphones.some(({ id }) => id === microphoneId) ? microphoneId : undefined,
+  };
+}
+
+/** Whether a list shows this device: the one that is on or, with nothing on, the one that would be. Any is ''. */
+export function isShownDevice(
+  stream: MediaStream | null, choice: LiveDeviceChoice, kind: 'video' | 'audio', deviceId: string,
+): boolean {
+  if (stream) {
+    return stream.getTracks().find((track) => track.kind === kind)?.getSettings().deviceId === deviceId;
+  }
+  return ((kind === 'video' ? choice.cameraId : choice.microphoneId) ?? '') === deviceId;
+}
+
 /** What to say when the camera and microphone wouldn't open. */
 export function mediaProblem(error: unknown): string {
   switch ((error as { name?: string } | null)?.name) {
