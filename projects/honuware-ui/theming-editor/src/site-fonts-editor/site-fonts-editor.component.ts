@@ -199,7 +199,8 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
 
   /** The server knows a family by its name, so a new name is a new family. */
   losesFiles(row: FamilyRow): boolean {
-    return !!row.savedName && row.faces.length > 0 && row.family.family.trim() !== row.savedName;
+    const name = row.family.family.trim();
+    return !!row.savedName && row.faces.length > 0 && !!name && name !== row.savedName;
   }
 
   /** The usual fallbacks, and the family's own if it's another. */
@@ -310,6 +311,12 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
     if (this.saving) return;
     this.error = '';
     this.saved = false;
+    // Left out of the save, a font that's on the server would be removed.
+    const cleared = this.rows.find((row) => row.savedName && !row.family.family.trim());
+    if (cleared) {
+      this.error = `"${cleared.savedName}" needs a name. To take it off your site, use "Remove this font".`;
+      return;
+    }
     const rows = this.rows.filter(({ family }) => family.family.trim());
     const names = rows.map(({ family }) => family.family.trim());
     const twice = names.find((name, i) => names.indexOf(name) !== i);

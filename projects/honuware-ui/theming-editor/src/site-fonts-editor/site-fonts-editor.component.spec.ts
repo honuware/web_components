@@ -346,6 +346,23 @@ describe('SiteFontsEditorComponent', () => {
     expect(component.saving).toBeFalse();
   });
 
+  it('asks for a name rather than removing a saved font whose name was cleared', () => {
+    const save = spyOn(access, 'saveFonts').and.callThrough();
+    const { click, type, get } = render();
+    for (const [row, name] of [[0, 'Roboto'], [1, 'House Sans']] as const) {
+      type(`family-name-${row}`, ' ');
+      expect(get(`renamed-${row}`)).withContext(name).toBeNull();
+      click('save');
+      expect(get('error')!.textContent).withContext(name).toContain(`"${name}" needs a name`);
+      expect(get('saved')).withContext(name).toBeNull();
+      type(`family-name-${row}`, name);
+    }
+    expect(save).not.toHaveBeenCalled();
+    click('save');
+    expect(get('error')).toBeNull();
+    expect(access.fonts.families.map((f) => f.family)).toEqual(['Roboto', 'House Sans']);
+  });
+
   it('stops saying "Saved." once something changes', () => {
     const { click, type, get } = render();
     const changes = [
