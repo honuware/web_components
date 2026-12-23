@@ -1,0 +1,94 @@
+<section class="host-queue" aria-label="Guests">
+  <p class="host-queue__status" role="status">{{ status() }}</p>
+  @if (problem()) {
+    <p class="host-queue__problem" role="alert">{{ problem() }}</p>
+  }
+  @if (loadProblem()) {
+    <p class="host-queue__problem" role="alert">{{ loadProblem() }}</p>
+  }
+
+  @if (list(); as list) {
+    <h2 class="host-queue__title" tabindex="-1">Asking to join</h2>
+    @if (asking().length === 0) {
+      <p class="host-queue__empty">Nobody is asking right now.</p>
+    } @else {
+      @if (isFull()) {
+        <p id="host-queue-full">The stage is full. Take somebody off to bring another on.</p>
+      }
+      <ul class="host-queue__people" aria-label="Asking to join">
+        @for (person of asking(); track person.id) {
+          <li>
+            <div class="host-queue__about">
+              <span class="host-queue__name">{{ person.name }}</span>
+              <span class="host-queue__state">{{ waitingText(person) }}</span>
+            </div>
+            <div class="host-queue__actions">
+              <button
+                mat-raised-button
+                color="primary"
+                type="button"
+                [attr.aria-label]="'Bring on ' + person.name"
+                [attr.aria-describedby]="isFull() ? 'host-queue-full' : null"
+                [disabled]="busy() || isFull()"
+                disabledInteractive
+                (click)="bringOn(person)"
+              >
+                Bring on
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Decline ' + person.name"
+                [disabled]="busy()"
+                disabledInteractive
+                (click)="decline(person)"
+              >
+                Decline
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
+    <h2 class="host-queue__title">On stage ({{ withHost().length }} of {{ list.stage_limit }})</h2>
+    @if (withHost().length === 0) {
+      <p class="host-queue__empty">Nobody is on stage.</p>
+    } @else {
+      <ul class="host-queue__people" aria-label="On stage">
+        @for (person of withHost(); track person.id) {
+          <li>
+            <div class="host-queue__about">
+              <span class="host-queue__name">{{ person.name }}</span>
+              <span class="host-queue__state">{{ person.status === 'on_stage' ? 'On stage' : 'Getting ready' }}</span>
+            </div>
+            <div class="host-queue__actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Back to watching: ' + person.name"
+                [disabled]="busy()"
+                disabledInteractive
+                (click)="sendBack(person)"
+              >
+                Back to watching
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Remove ' + person.name"
+                [disabled]="busy()"
+                disabledInteractive
+                (click)="askToRemove(person)"
+              >
+                Remove
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  } @else if (!loadProblem()) {
+    <mat-spinner diameter="32" aria-label="Loading the guests"></mat-spinner>
+  }
+</section>

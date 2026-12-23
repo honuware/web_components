@@ -1,0 +1,59 @@
+<div class="raise-hand">
+  <!-- Always here, so that a change in it is read out. -->
+  <p class="raise-hand__status" role="status">
+    @switch (status()) {
+      @case ('requested') { Waiting for the host }
+      @case ('invited') { The host is bringing you on. }
+      @case ('on_stage') { The host is bringing you on. }
+      @case ('declined') { The host can't bring you on right now. }
+      @case ('removed') { The host has closed this session to you. }
+      @case ('signed-out') { Sign in to ask to join on camera. }
+    }
+  </p>
+
+  @if (mayAsk() && !isConsenting()) {
+    <button mat-stroked-button type="button" class="raise-hand__ask" (click)="openConsent()">Ask to join</button>
+  }
+
+  @if (mayAsk() && isConsenting()) {
+    @if (consent(); as consent) {
+      <div class="raise-hand__consent" role="group" aria-label="What you agree to" tabindex="-1">
+        <p class="raise-hand__wording">{{ consent.text }}</p>
+        <mat-checkbox [checked]="agreesToRecording()" (change)="agreesToRecording.set($event.checked)">
+          I agree to being recorded
+        </mat-checkbox>
+        <mat-checkbox [checked]="agreesToBeingShown()" (change)="agreesToBeingShown.set($event.checked)">
+          I agree to being shown
+        </mat-checkbox>
+        @if (consent.asks_to_confirm_adult) {
+          <mat-checkbox [checked]="confirmsAdult()" (change)="confirmsAdult.set($event.checked)">
+            I am 18 or older
+          </mat-checkbox>
+        }
+        <div class="raise-hand__actions">
+          <button mat-raised-button color="primary" type="button" [disabled]="busy()" disabledInteractive (click)="ask()">
+            Agree and ask to join
+          </button>
+          <button mat-button type="button" [disabled]="busy()" (click)="backFromConsent()">Cancel</button>
+        </div>
+      </div>
+    }
+  }
+
+  @if (status() === 'requested') {
+    <button
+      mat-stroked-button
+      type="button"
+      class="raise-hand__cancel"
+      [disabled]="busy()"
+      disabledInteractive
+      (click)="cancel()"
+    >
+      Cancel
+    </button>
+  }
+
+  @if (problem()) {
+    <p class="raise-hand__problem" role="alert">{{ problem() }}</p>
+  }
+</div>

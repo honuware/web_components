@@ -52,11 +52,34 @@ hw-video-player {
   }
 }
 
+.hw-video-player__text-button {
+  @include controls.control-button;
+}
+
 .hw-video-player__slider {
   width: 100%;
   height: 24px;
   margin: 0;
   accent-color: var(--theme-primary, #3f51b5);
+}
+
+.hw-video-player__position {
+  position: relative;
+  display: flex;
+}
+
+// The slider's handle is about 16px wide, and its middle is the position. So the
+// ends of what it covers are 8px in from the ends of the slider.
+.hw-video-player__mark {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(8px + (100% - 16px) * var(--mark));
+  width: 2px;
+  margin-left: -1px;
+  background: var(--theme-text, #1f2937);
+  // The slider under it is what's dragged.
+  pointer-events: none;
 }
 
 .hw-video-player__time {

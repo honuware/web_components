@@ -108,6 +108,23 @@ describe('VideoHttpAccess', () => {
     expectRequest('POST', '/api/video_share_link_revoke', { id: 5 }).flush({ id: 5 });
     expect(done).toBeTrue();
   });
+
+  it('saveVideoChapters POSTs the whole list, and an empty one', () => {
+    const chapters = [{ start_ms: 0, title: 'Hello', kind_id: null }, { start_ms: 65000, title: 'Breakdown', kind_id: 2 }];
+    let done = 0;
+    access.saveVideoChapters(12, chapters).subscribe(() => done++);
+    expectRequest('POST', '/api/video_chapters_save', { video_id: 12, chapters }).flush({ id: 12 });
+    access.saveVideoChapters(12, []).subscribe(() => done++);
+    expectRequest('POST', '/api/video_chapters_save', { video_id: 12, chapters: [] }).flush({ id: 12 });
+    expect(done).toBe(2);
+  });
+
+  it('listVideoChapterKinds unwraps the items', () => {
+    let names: string[] | undefined;
+    access.listVideoChapterKinds().subscribe((kinds) => (names = kinds.map((kind) => kind.name)));
+    expectRequest('GET', '/api/video_chapter_kinds').flush({ items: [{ id: 1, name: 'Demo' }] });
+    expect(names).toEqual(['Demo']);
+  });
 });
 
 describe('HONUWARE_VIDEO_ACCESS', () => {

@@ -5,6 +5,7 @@ import { PhotoAccess } from './photo-access';
 import { ImageUploadSettingsAccess } from './image-upload-settings-access';
 import { ImageUploadSettingsHttpAccess } from './image-upload-settings-http-access';
 import { VideoAccess } from './video-access';
+import { LiveAccess } from './live-access';
 import { HonuwareAccessProxy } from './honuware-access-proxy';
 
 // Narrow injection seams over the server-access layer. Framework-generic
@@ -47,6 +48,12 @@ export const HONUWARE_VIDEO_ACCESS = new InjectionToken<VideoAccess>(
   { providedIn: 'root', factory: () => inject(HonuwareAccessProxy) }
 );
 
+// Live sessions and their guests (see live-access.ts), for a server that has opted into them.
+export const HONUWARE_LIVE_ACCESS = new InjectionToken<LiveAccess>(
+  'HONUWARE_LIVE_ACCESS',
+  { providedIn: 'root', factory: () => inject(HonuwareAccessProxy) }
+);
+
 export interface HonuwareAccessConfig {
   /**
    * 'http' (default): wire the tokens to the serializing proxy over the
@@ -61,6 +68,8 @@ export interface HonuwareAccessConfig {
   imageUploadSettings?: ImageUploadSettingsAccess;
   /** Mock mode only, and optional: the video catalog's implementation. */
   video?: VideoAccess;
+  /** Mock mode only, and optional: the live sessions' implementation. */
+  live?: LiveAccess;
 }
 
 // Convenience wiring for a consumer's app config. `mode: 'http'` (default) is
@@ -80,6 +89,7 @@ export function provideHonuwareAccess(config: HonuwareAccessConfig = {}): Provid
         ? [{ provide: HONUWARE_IMAGE_UPLOAD_SETTINGS_ACCESS, useValue: config.imageUploadSettings }]
         : []),
       ...(config.video ? [{ provide: HONUWARE_VIDEO_ACCESS, useValue: config.video }] : []),
+      ...(config.live ? [{ provide: HONUWARE_LIVE_ACCESS, useValue: config.live }] : []),
     ];
   }
   return [
@@ -87,5 +97,6 @@ export function provideHonuwareAccess(config: HonuwareAccessConfig = {}): Provid
     { provide: HONUWARE_AUTH_ACCESS, useExisting: HonuwareAccessProxy },
     { provide: HONUWARE_PHOTO_ACCESS, useExisting: HonuwareAccessProxy },
     { provide: HONUWARE_VIDEO_ACCESS, useExisting: HonuwareAccessProxy },
+    { provide: HONUWARE_LIVE_ACCESS, useExisting: HonuwareAccessProxy },
   ];
 }

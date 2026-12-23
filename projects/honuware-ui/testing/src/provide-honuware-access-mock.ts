@@ -4,6 +4,7 @@ import { MockCrudAccess, MockCrudAccessOptions } from './mock-crud-access';
 import { MockAuthAccess, MockAuthAccessOptions } from './mock-auth-access';
 import { MockPhotoAccess } from './mock-photo-access';
 import { MockImageUploadSettingsAccess } from './mock-image-upload-settings-access';
+import { MockLiveAccess, MockLiveAccessOptions } from './mock-live-access';
 import { MockVideoAccess, MockVideoAccessOptions } from './mock-video-access';
 
 export interface HonuwareAccessMocks {
@@ -12,12 +13,14 @@ export interface HonuwareAccessMocks {
   photo: MockPhotoAccess;
   imageUploadSettings: MockImageUploadSettingsAccess;
   video: MockVideoAccess;
+  live: MockLiveAccess;
 }
 
 export interface ProvideHonuwareAccessMockOptions {
   crud?: MockCrudAccessOptions;
   auth?: MockAuthAccessOptions;
   video?: MockVideoAccessOptions;
+  live?: MockLiveAccessOptions;
 }
 
 /**
@@ -35,12 +38,15 @@ export function provideHonuwareAccessMock(
   options: ProvideHonuwareAccessMockOptions = {},
   capture?: (mocks: HonuwareAccessMocks) => void,
 ): Provider[] {
+  const video = new MockVideoAccess(options.video);
   const mocks: HonuwareAccessMocks = {
     crud: new MockCrudAccess(options.crud),
     auth: new MockAuthAccess(options.auth),
     photo: new MockPhotoAccess(),
     imageUploadSettings: new MockImageUploadSettingsAccess(),
-    video: new MockVideoAccess(options.video),
+    video,
+    // A session's recording is one of the catalog's videos.
+    live: new MockLiveAccess({ recordingOf: (videoId) => video.playbackOf(videoId), ...options.live }),
   };
   capture?.(mocks);
   return provideHonuwareAccess({
@@ -50,5 +56,6 @@ export function provideHonuwareAccessMock(
     photo: mocks.photo,
     imageUploadSettings: mocks.imageUploadSettings,
     video: mocks.video,
+    live: mocks.live,
   });
 }

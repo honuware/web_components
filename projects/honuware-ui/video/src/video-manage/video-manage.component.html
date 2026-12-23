@@ -1,6 +1,9 @@
 @if (editing(); as form) {
   <h2 class="video-manage__form-title" tabindex="-1">{{ form.video ? 'Edit video' : 'Add video' }}</h2>
   <hw-video-form [video]="form.video" (saved)="onSaved()" (cancelled)="closeForm()" />
+} @else if (editingChapters(); as video) {
+  <h2 class="video-manage__form-title" tabindex="-1">Chapters of {{ video.title }}</h2>
+  <hw-video-chapter-editor [video]="video" (saved)="onSaved()" (cancelled)="closeForm()" />
 } @else {
   <div class="video-manage">
     <button mat-raised-button color="primary" type="button" class="video-manage__add" (click)="open(null)">
@@ -29,6 +32,14 @@
               <div class="video-manage__actions">
                 <button mat-stroked-button type="button" [attr.aria-label]="'Edit ' + video.title" (click)="open(video)">
                   Edit
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [attr.aria-label]="'Chapters of ' + video.title"
+                  (click)="openChapters(video)"
+                >
+                  Chapters
                 </button>
                 <button
                   mat-stroked-button

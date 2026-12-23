@@ -2,7 +2,7 @@
 
 Reusable, brand-free Angular UI + server-access framework — the shared component library behind the Knotty Yoga app, packaged for reuse by other Angular apps that talk to a compatible ("honuware") backend.
 
-Published as **twelve secondary entry points** under `@honuware/ui/*`; import only what you need — each is independently tree-shakeable (`sideEffects: false`).
+Published as **thirteen secondary entry points** under `@honuware/ui/*`; import only what you need — each is independently tree-shakeable (`sideEffects: false`).
 
 ## Install
 
@@ -17,19 +17,20 @@ Peer dependencies (Angular 21 — install if you don't already have them): `@ang
 | Entry | What's in it |
 |---|---|
 | `@honuware/ui/foundation` | `ToastService`, `hw-confirm-dialog`, fuse animations, microsecond date-formatting utils, `sanitizeReturnUrl`, and the start/end entry rules (`endDateForStartDate`, `endAfterStartTimeMove`, `findStartEndColumns`). No internal deps. |
-| `@honuware/ui/access` | The narrow `CrudAccess` / `AuthAccess` / `PhotoAccess` / `ImageUploadSettingsAccess` / `VideoAccess` interfaces + `HONUWARE_*_ACCESS` tokens; framework DTOs (`DatabaseSchema`, `DataResults`, `ColumnDataInfo`, admin/photo types, `UserInfo`/`LoginInfo`…); the RFC 7807 stack (`ProblemDetails`, `ErrorService`); `CsrfInterceptor`; `PhotoUrlBuilder`; the request-serializing proxy + default HTTP implementations; and `provideHonuwareAccess()`. |
+| `@honuware/ui/access` | The narrow `CrudAccess` / `AuthAccess` / `PhotoAccess` / `ImageUploadSettingsAccess` / `VideoAccess` / `LiveAccess` interfaces + `HONUWARE_*_ACCESS` tokens; framework DTOs (`DatabaseSchema`, `DataResults`, `ColumnDataInfo`, admin/photo types, `UserInfo`/`LoginInfo`…); the RFC 7807 stack (`ProblemDetails`, `ErrorService`); `CsrfInterceptor`; `PhotoUrlBuilder`; the request-serializing proxy + default HTTP implementations; and `provideHonuwareAccess()`. |
 | `@honuware/ui/controls` | Schema-driven field controls (`hw-simple-text` / `-long-text` / `-simple-bool` / `-simple-enum` / `-simple-date`), `hw-date-time-pair` (a start and an end entered together), the `hw-composite-control` type dispatcher, and `hw-fk-picker`. |
 | `@honuware/ui/photos` | `hw-photo-upload` — drag-drop, client-side resize/re-encode to JPEG, deferred-upload mode, `userMode` avatar path; it says before sending when an image is still over the server's upload limit. `prepareImageForUpload()`, the same shrink step, for an app that sends a file itself. `hw-image-upload-settings`, a card for an admin settings page that sets the upload limit (1–50 MB, 10 MB by default). |
 | `@honuware/ui/auth` | `AuthService` + `AuthData`/permission helpers (`hasManageData` among them), the six route guards (`ManageDataGuard` takes the `manage_data` permission, which admin alone doesn't give), `ErrorInterceptor`, the login/register/check-email/verify pages (`hw-login` / `-register` / `-check-email` / `-verify`), the forgot-password pair (`hw-forgot-password` / `-reset-password`), `hw-external-sign-in-buttons` (**Continue with Google** and **Continue with Microsoft**, in each provider's button style, as plain links to the app's shared sign-in address; `externalSignInProvidersFor` turns a studio's `external_sign_in` setting into the buttons to show), the `AUTH_ROUTES` config token, and the `tryTokenLoginInitializer` bootstrap factory. |
 | `@honuware/ui/crud` | The generic table editor: `DatabaseSchemaService`, table-binding utils, the `hw-table-view-control` / `hw-composite-row-control` containers (a row's start and end date columns, such as `starts_at_us` and `ends_at_us`, are entered together with `hw-date-time-pair`), the TableView/Edit/New pages, the `CRUD_EDITOR_ROUTES` token, and `hw-developer-tool-banner` (the "edits the raw data, with no undo" warning for the editor's page). |
 | `@honuware/ui/assistant` | The AI helpdesk's panel, for a server with honuware's assistant routes: `hw-assistant-dock` (docked beside the page, floating over it, or a full-screen sheet on phones), the conversation in it with its confirm cards, and the runner that opens pages, fills forms, points at buttons and adds to the cart through the app's adapters. `provideAssistant()` wires it. Depends on nothing internal. |
-| `@honuware/ui/video` | The video catalog's components, for a server that has opted into honuware's video routes. Watching: `hw-video-player` (a YouTube video or a file, from the server's playback descriptor, with the same controls for both, including `hw-video-practice-controls` for speed, loop and mirror; `[controls]="false"` is the plain player), `hw-video-list` and `hw-video-watch`. Managing: `hw-video-manage`, with `hw-video-form` and `hw-video-share-dialog`. Also `parseVideoUrl` and `youtubeEmbedUrl`. |
+| `@honuware/ui/video` | The video catalog's components, for a server that has opted into honuware's video routes. Watching: `hw-video-player` (a YouTube video or a file, from the server's playback descriptor, with the same controls for both, including `hw-video-practice-controls` for speed, loop and mirror, and `hw-video-chapters` when the video has any; `[controls]="false"` is the plain player), `hw-video-list` and `hw-video-watch`. Managing: `hw-video-manage`, with `hw-video-form`, `hw-video-chapter-editor` and `hw-video-share-dialog`. Also `parseVideoUrl` and `youtubeEmbedUrl`. |
+| `@honuware/ui/live` | Live sessions, for a server that has opted into honuware's live routes. Watching: `hw-live-list` (what is on and coming up, in the visitor's time zone) and `hw-live-player` (the countdown, the broadcast, then the recording, without a reload). Joining on camera: `hw-raise-hand` and `hw-guest-stage`, which `hw-live-player` shows with `joining`, and `hw-guest-view`, one guest's picture for OBS. Hosting: `hw-host-queue` (who asks, who is on stage) and `hw-host-room` (the page the host keeps open, which sends each guest the host's camera and a sound mix without themselves). `PeerLink` is one direct connection, on the browser's own `RTCPeerConnection`. |
 | `@honuware/ui/square` | `SquarePaymentService` (Web Payments SDK loader + card tokenizer) behind the `SQUARE_CONFIG` token. Depends on nothing internal. |
 | `@honuware/ui/theming` | A site's look on the page: `provideHonuwareTheming()`, and `SiteBrandingService`, which applies the colors, fonts, icon and tab title an administrator chose and gives the app the site's name, words and images. No Angular Material, as every visitor downloads it. See [Theming](#theming). |
 | `@honuware/ui/theming-editor` | The pages that change it: `hw-site-theme-editor` (words, colors with their contrast, fonts, and the whole look as a file) and `hw-site-fonts-editor` (font services, families and uploaded font files), with `hw-color-picker`. |
-| `@honuware/ui/testing` | In-memory mocks for tests — `MockCrudAccess` (schema-driven store), `MockAuthAccess` (session simulator), `MockPhotoAccess`, `MockImageUploadSettingsAccess`, `MockSiteThemeAccess` (a site's look), `MockVideoAccess`, and `provideHonuwareAccessMock()`. `FakeVideoMedia` is video players that load nothing: provide it for `HONUWARE_VIDEO_MEDIA` in any spec that shows a video. |
+| `@honuware/ui/testing` | In-memory mocks for tests — `MockCrudAccess` (schema-driven store), `MockAuthAccess` (session simulator), `MockPhotoAccess`, `MockImageUploadSettingsAccess`, `MockSiteThemeAccess` (a site's look), `MockVideoAccess`, `MockLiveAccess`, and `provideHonuwareAccessMock()`. `FakeVideoMedia` is video players that load nothing: provide it for `HONUWARE_VIDEO_MEDIA` in any spec that shows a video. `FakeLiveMedia` (a camera and microphone that aren't there) and `FakePeerLinks` (connections that connect nothing) do the same for `HONUWARE_LIVE_MEDIA` and `HONUWARE_PEER_LINKS` in any spec where somebody joins or hosts. |
 
-**Layering** (an entry may import only the entries below it): foundation → access → {controls, photos, auth} → crud; access → theming → theming-editor (which also uses controls and photos); `video` is on foundation + access + controls; `assistant` and `square` are standalone; `testing` depends on access + auth + theming, and on video for types.
+**Layering** (an entry may import only the entries below it): foundation → access → {controls, photos, auth} → crud; access → theming → theming-editor (which also uses controls and photos); `video` is on foundation + access + controls; `live` is on foundation + access + video; `assistant` and `square` are standalone; `testing` depends on access + auth + theming, and on video and live for types.
 
 ## Configuring the framework
 
@@ -47,7 +48,7 @@ providers: [
 ]
 ```
 
-Or point the `HONUWARE_{CRUD,AUTH,PHOTO,VIDEO}_ACCESS` tokens at your own client. For tests, use mock mode:
+Or point the `HONUWARE_{CRUD,AUTH,PHOTO,VIDEO,LIVE}_ACCESS` tokens at your own client. For tests, use mock mode:
 
 ```ts
 import { provideHonuwareAccessMock } from '@honuware/ui/testing';
@@ -183,6 +184,14 @@ They need `provideRouter()` for their links, and the Material Icons font.
 Give `hw-video-list` the page a card opens (`watchPage`, default `/videos`), `hw-video-watch` a `videoId` or a `shareToken`, and `hw-video-manage` the page that opens a share link (`sharePage`, default `/videos/shared`; the token goes after it as one more path segment).
 
 YouTube plays in a `https://www.youtube-nocookie.com` frame, controlled by messages, and no YouTube script is loaded. A site's security policy needs that host in `frame-src` and nothing in `script-src`; a video file needs its host in `media-src`.
+
+### Live sessions
+
+Give `hw-live-list` the page a session opens, and `hw-live-player` a `sessionId`; with `joining` it also lets a signed-in viewer ask to join. `hw-guest-view` goes on a bare page that OBS opens as a browser source, with the guest's `viewKey` (`createLiveGuestViewKey` in `LiveAccess` makes one).
+
+The host needs `hw-host-queue` and, while guests are on, `hw-host-room` in a window that stays open. One window at a time can have a session's room. That is checked within one browser, and not between two computers.
+
+Cameras need https (or `localhost`), and a site's `Permissions-Policy` header, if it has one, must allow `camera` and `microphone`. The connections between guests and host are direct, over the STUN or TURN servers the server names, so some networks block them; the components say so.
 
 ## Styling
 

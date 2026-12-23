@@ -17,6 +17,7 @@
 
 .video-manage__form-title {
   margin: 0 0 16px;
+  overflow-wrap: anywhere;
 
   &:focus {
     outline: none;

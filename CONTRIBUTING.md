@@ -23,8 +23,9 @@ foundation → access → { controls, photos, auth } → crud
                     → theming → theming-editor (also uses controls + photos)
 assistant   (standalone — depends on nothing internal)
 video       (on foundation + access + controls)
+live        (on foundation + access + video)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth + theming, and on video for types)
+testing     (depends on access + auth + theming, video and live)
 ```
 
 - **Library code must never import from a consuming app** (no `@core`, `@shared`,

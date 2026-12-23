@@ -196,6 +196,57 @@ describe('HwVideoPlayerComponent', () => {
         expect(media.youTube.address).toContain('/embed/aqz-KE-bpKQ?');
       });
 
+      it('offers Go to live for a broadcast, and the practice controls once it is over, in the same player', () => {
+        const player = showReady(200);
+        const goToLive = () =>
+          Array.from(page.querySelectorAll('button')).find((one) => one.textContent!.trim() === 'Go to live');
+        expect(goToLive()).toBeUndefined();
+
+        fixture.componentRef.setInput('live', true);
+        fixture.detectChanges();
+        expect(page.querySelector('hw-video-practice-controls')).toBeNull();
+        player.playTo(30);
+        goToLive()!.click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.adapter()!.currentTime).toBe(200);
+        expect(button('Pause')).not.toBeNull();
+
+        fixture.componentRef.setInput('live', false);
+        fixture.detectChanges();
+        expect(goToLive()).toBeUndefined();
+        expect(page.querySelector('hw-video-practice-controls')).not.toBeNull();
+        expect(media.youTubeFrames.length + media.videoElements.length).toBe(1);
+      });
+
+      it('keeps the speed a broadcast played at once it is over, and gives the next video the remembered one', () => {
+        localStorage.setItem('hw.video.speed', '0.5');
+        show(playback, { live: true });
+        const load = () => {
+          const player = made(media);
+          if (player instanceof FakeYouTubeFrame) {
+            player.load();
+          } else {
+            player.load();
+          }
+          fixture.detectChanges();
+        };
+        load();
+        click('Play');
+        fixture.componentRef.setInput('live', false);
+        fixture.detectChanges();
+        made(media).playTo(31);
+        fixture.detectChanges();
+        expect(page.querySelector('hw-video-practice-controls')).not.toBeNull();
+        expect(fixture.componentInstance.adapter()!.rate).toBe(1);
+
+        fixture.componentRef.setInput('playback', playback.kind === 'youtube'
+          ? { ...playback, youtube_id: 'aqz-KE-bpKQ' } : { ...playback, url: 'https://cdn.example.com/recording.mp4' });
+        fixture.detectChanges();
+        load();
+        expect(fixture.componentInstance.adapter()!.rate).toBe(0.5);
+        localStorage.removeItem('hw.video.speed');
+      });
+
       it('lets go of the player when it leaves the page', () => {
         showReady();
         const adapter = fixture.componentInstance.adapter()!;

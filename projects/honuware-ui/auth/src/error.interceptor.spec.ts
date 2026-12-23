@@ -14,7 +14,7 @@ import { Router } from '@angular/router';
 
 import { ErrorInterceptor, ParsedHttpErrorResponse } from './error.interceptor';
 import { AuthService } from './auth.service';
-import { ErrorTypes, HONUWARE_AUTH_ACCESS, ProblemDetails, UserInfo } from '@honuware/ui/access';
+import { ErrorTypes, HONUWARE_AUTH_ACCESS, LiveHttpAccess, ProblemDetails, UserInfo } from '@honuware/ui/access';
 import { AUTH_ROUTES, AuthRoutes, DEFAULT_AUTH_ROUTES } from './auth-routes';
 
 describe('ErrorInterceptor', () => {
@@ -259,6 +259,39 @@ describe('ErrorInterceptor', () => {
     httpMock.expectNone('/api/remember');
     expect(routerSpy.navigate).not.toHaveBeenCalled();
     expect(authService.authData.isAuth).toBeTrue();
+  });
+
+  // --- A request that asks whether anybody is signed in ------------------
+
+  it('signs out but goes nowhere for a request that takes signed out as an answer', () => {
+    configure('/live/3');
+    let error: ParsedHttpErrorResponse | undefined;
+    TestBed.inject(LiveHttpAccess).getLiveParticipation(3).subscribe({ error: (e) => (error = e) });
+    flushError('/api/live_participation/3', signedOut, 401);
+    answerRemember(false);
+    expect(error?.status).toBe(401);
+    expect(authService.authData.isAuth).toBeFalse();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+  });
+
+  it('still starts a new session for one, and goes nowhere if that does not help', () => {
+    configure('/live/3');
+    let answers = 0;
+    let errors = 0;
+    const ask = () => TestBed.inject(LiveHttpAccess).getLiveParticipation(3)
+      .subscribe({ next: () => answers++, error: () => errors++ });
+    ask();
+    flushError('/api/live_participation/3', signedOut, 401);
+    answerRemember(true);
+    httpMock.expectOne('/api/live_participation/3').flush({ participation: null });
+    expect(answers).toBe(1);
+
+    ask();
+    flushError('/api/live_participation/3', signedOut, 401);
+    answerRemember(true);
+    flushError('/api/live_participation/3', signedOut, 401);
+    expect(errors).toBe(1);
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 
   // --- Everything else passes straight through --------------------------

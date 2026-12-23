@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ManagedVideo, WatchableVideo } from '@honuware/ui/access';
 import { FakeVideoMedia, MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
 import { HwVideoWatchComponent } from './video-watch.component';
@@ -39,6 +39,20 @@ describe('HwVideoWatchComponent', () => {
     expect(page.querySelector('.video-watch__description')!.textContent).toBe('Two ways in.\nOne way out.');
     expect(media.youTube.title).toBe('Foot Locks');
     expect(media.youTubeFrames.length).toBe(1);
+  });
+
+  it("shows the video's chapters, and does without from a server that has none", () => {
+    setUp([{ id: 7 }, { id: 8 }]);
+    access.saveVideoChapters(7, [{ start_ms: 0, title: 'Hello', kind_id: null }]);
+    show({ videoId: 7 });
+    expect(page.querySelector('section[aria-label=Chapters]')!.textContent).toContain('Hello');
+
+    const { chapters, ...older } = access.videos[1] as unknown as WatchableVideo;
+    expect(chapters).toBeUndefined();
+    spyOn(access, 'getVideo').and.returnValue(of({ ...older, playback: access.playbackOf(8) } as WatchableVideo));
+    show({ videoId: 8 });
+    expect(page.querySelector('hw-video-player')).not.toBeNull();
+    expect(page.querySelector('section[aria-label=Chapters]')).toBeNull();
   });
 
   it('starts with captions only when the site asks for them', () => {

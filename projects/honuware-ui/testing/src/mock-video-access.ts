@@ -4,6 +4,9 @@ import {
   ManagedVideo,
   PlaybackDescriptor,
   VideoAccess,
+  VideoChapter,
+  VideoChapterInput,
+  VideoChapterKind,
   VideoInput,
   VideoPage,
   VideoShareLink,
@@ -19,7 +22,16 @@ export interface MockVideoAccessOptions {
   videos?: Partial<ManagedVideo>[];
   /** The videos the viewer may watch. By default every `ready` one but `private` and `link` ones. */
   canWatch?: (video: ManagedVideo) => boolean;
+  /** Whether the viewer manages videos, and so may open every one of them. Off by default. */
+  isManager?: boolean;
+  /** Each video's chapters, by its ID. */
+  chapters?: Readonly<Record<number, Partial<VideoChapter>[]>>;
+  /** By default the five the server starts with. */
+  chapterKinds?: VideoChapterKind[];
 }
+
+const CHAPTER_KINDS: readonly VideoChapterKind[] = ['Explanation', 'Breakdown', 'Demo', 'Practice', 'Q&A']
+  .map((name, index) => ({ id: index + 1, name, icon: '', sort_order: index + 1 }));
 
 /**
  * In-memory {@link VideoAccess} simulator: a catalog with the server's checks
@@ -27,7 +39,7 @@ export interface MockVideoAccessOptions {
  * HttpErrorResponse carries). Share links work as the server's do: the token is
  * answered once, a list never holds it, and a link that is unknown, expired,
  * turned off, or to a video that isn't shared all answer the same 404. Who is
- * signed in and the `manage_videos` permission aren't simulated.
+ * signed in isn't simulated, and `isManager` changes only which videos open.
  */
 export class MockVideoAccess implements VideoAccess {
   /** The catalog, newest first. Tests may change it directly. */
@@ -35,6 +47,10 @@ export class MockVideoAccess implements VideoAccess {
   /** The next call to any method fails with this, once. */
   failNextWith: { status: number; error?: unknown } | null = null;
 
+  chapterKinds: VideoChapterKind[];
+
+  private readonly isManager: boolean;
+  private readonly chapters = new Map<number, VideoChapterInput[]>();
   private readonly canWatch: (video: ManagedVideo) => boolean;
   private readonly shareLinks: { link: VideoShareLink; token: string }[] = [];
   private nextVideoId = 1;
@@ -42,6 +58,12 @@ export class MockVideoAccess implements VideoAccess {
 
   constructor(options: MockVideoAccessOptions = {}) {
     this.canWatch = options.canWatch ?? ((video) => video.visibility !== 'private' && video.visibility !== 'link');
+    this.isManager = options.isManager ?? false;
+    this.chapterKinds = options.chapterKinds ?? CHAPTER_KINDS.map((kind) => ({ ...kind }));
+    for (const [videoId, chapters] of Object.entries(options.chapters ?? {})) {
+      this.chapters.set(Number(videoId), chapters.map(
+        ({ start_ms = 0, title = 'Chapter', kind_id = null }) => ({ start_ms, title, kind_id })));
+    }
     for (const given of options.videos ?? []) {
       this.add(given);
     }
@@ -64,7 +86,8 @@ export class MockVideoAccess implements VideoAccess {
   getVideo(videoId: number): Observable<WatchableVideo> {
     return this.answer(() => {
       const video = this.find(videoId);
-      return video && video.status === 'ready' && this.canWatch(video) ? of(watchableOf(video)) : notFound();
+      return video && (this.isManager || (video.status === 'ready' && this.canWatch(video)))
+        ? of(this.watchableOf(video)) : notFound();
     });
   }
 
@@ -76,7 +99,7 @@ export class MockVideoAccess implements VideoAccess {
         && shared.revoked_at === null
         && (shared.expires_at === null || shared.expires_at > nowInMicroseconds())
         && video.status === 'ready' && video.visibility !== 'private';
-      return works ? of(watchableOf(video)) : notFound();
+      return works ? of(this.watchableOf(video)) : notFound();
     });
   }
 
@@ -156,6 +179,54 @@ export class MockVideoAccess implements VideoAccess {
     });
   }
 
+  saveVideoChapters(videoId: number, chapters: VideoChapterInput[]): Observable<void> {
+    return this.answer(() => {
+      const video = this.find(videoId);
+      if (!video) {
+        return notFound();
+      }
+      let previousStart = -1;
+      for (const [index, { start_ms, title, kind_id }] of chapters.entries()) {
+        if (start_ms < 0) {
+          return refused(`chapters[${index}].start_ms`, "A chapter can't start before the video.");
+        }
+        if (start_ms <= previousStart) {
+          return refused(`chapters[${index}].start_ms`, 'Each chapter must start later than the one before it.');
+        }
+        if (video.duration_ms !== null && start_ms >= video.duration_ms) {
+          return refused(`chapters[${index}].start_ms`, "A chapter can't start after the video ends.");
+        }
+        if (!title.trim()) {
+          return refused(`chapters[${index}].title`, 'Give every chapter a title.');
+        }
+        if (kind_id !== null && !this.chapterKinds.some((kind) => kind.id === kind_id)) {
+          return refused('chapters', "One of the chapter kinds doesn't exist.");
+        }
+        previousStart = start_ms;
+      }
+      this.chapters.set(videoId, chapters.map((chapter) => ({ ...chapter, title: chapter.title.trim() })));
+      return of(void 0);
+    });
+  }
+
+  listVideoChapterKinds(): Observable<VideoChapterKind[]> {
+    return this.answer(() => of(this.chapterKinds.map((kind) => ({ ...kind }))));
+  }
+
+  /** How one of the videos plays, whoever may watch it, or null when there is no such video. */
+  playbackOf(videoId: number): PlaybackDescriptor | null {
+    const video = this.find(videoId);
+    return video ? playbackOf(video.source_url) : null;
+  }
+
+  private watchableOf(video: ManagedVideo): WatchableVideo {
+    const chapters = (this.chapters.get(video.id) ?? []).map((chapter) => {
+      const kind = this.chapterKinds.find(({ id }) => id === chapter.kind_id);
+      return { ...chapter, kind: kind?.name ?? null, icon: kind?.icon ?? null };
+    });
+    return { ...summaryOf(video), playback: playbackOf(video.source_url), chapters };
+  }
+
   private add(given: Partial<ManagedVideo>): ManagedVideo {
     const id = given.id ?? this.nextVideoId;
     this.nextVideoId = Math.max(this.nextVideoId, id) + 1;
@@ -202,12 +273,8 @@ function summaryOf(video: ManagedVideo): VideoSummary {
   return { id, title, description, duration_ms, poster_photo_id, visibility };
 }
 
-function watchableOf(video: ManagedVideo): WatchableVideo {
-  return { ...summaryOf(video), playback: playbackOf(video.source_url) };
-}
-
 // The form reads an address by the server's rules, so this does as well.
-function playbackOf(sourceUrl: string): PlaybackDescriptor {
+export function playbackOf(sourceUrl: string): PlaybackDescriptor {
   const video = parseVideoUrl(sourceUrl);
   switch (video.kind) {
     case 'youtube':

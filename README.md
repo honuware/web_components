@@ -22,34 +22,35 @@ Its consumer-facing documentation (entry points, tokens, styling) is in the
 
 ```bash
 npm install            # install the workspace toolchain + framework deps
-npm run build          # ng build honuware-ui  -> dist/honuware-ui (all 12 entry points)
+npm run build          # ng build honuware-ui  -> dist/honuware-ui (all 13 entry points)
 npm test               # ng test honuware-ui (headless Chrome, single run)
 npm run lint           # ng lint honuware-ui (boundary rules enforced)
 npm run pack           # npm pack ./dist/honuware-ui (inspect the tarball)
 ```
 
-`npm run build` emits partial-Ivy FESM2022 bundles + typings for all twelve
+`npm run build` emits partial-Ivy FESM2022 bundles + typings for all thirteen
 secondary entry points into `dist/honuware-ui`.
 
 ## Entry points
 
-`@honuware/ui` is published as **twelve secondary entry points**; import only
+`@honuware/ui` is published as **thirteen secondary entry points**; import only
 what you need (each is independently tree-shakeable, `sideEffects: false`):
 
 | Entry | Summary |
 |---|---|
 | `@honuware/ui/foundation` | Toast, confirm-dialog, animations, date utils, `sanitizeReturnUrl` |
-| `@honuware/ui/access` | `CrudAccess`/`AuthAccess`/`PhotoAccess`/`ImageUploadSettingsAccess`/`VideoAccess` seams + tokens, DTOs, error stack, `CsrfInterceptor`, `PhotoUrlBuilder`, HTTP impls, `provideHonuwareAccess()` |
+| `@honuware/ui/access` | `CrudAccess`/`AuthAccess`/`PhotoAccess`/`ImageUploadSettingsAccess`/`VideoAccess`/`LiveAccess` seams + tokens, DTOs, error stack, `CsrfInterceptor`, `PhotoUrlBuilder`, HTTP impls, `provideHonuwareAccess()` |
 | `@honuware/ui/controls` | Schema-driven field controls, `hw-composite-control`, `hw-fk-picker` |
 | `@honuware/ui/photos` | `hw-photo-upload` (drag-drop, client resize, deferred/avatar modes, upload-limit check), `prepareImageForUpload()`, `hw-image-upload-settings` |
 | `@honuware/ui/auth` | `AuthService`, route guards, `ErrorInterceptor`, login/register/verify pages, `AUTH_ROUTES` |
 | `@honuware/ui/crud` | The generic table editor: `DatabaseSchemaService`, containers, pages, `CRUD_EDITOR_ROUTES` |
 | `@honuware/ui/assistant` | The AI helpdesk's panel: `hw-assistant-dock`, `provideAssistant()` and the adapters' tokens (no internal deps) |
-| `@honuware/ui/video` | `hw-video-player` (YouTube or a file, with speed, loop and mirror), `hw-video-list`, `hw-video-watch`, `hw-video-manage` with its form and share links |
+| `@honuware/ui/video` | `hw-video-player` (YouTube or a file, with speed, loop, mirror and chapters), `hw-video-list`, `hw-video-watch`, `hw-video-manage` with its form, chapters and share links |
+| `@honuware/ui/live` | `hw-live-list`, `hw-live-player` (countdown, broadcast, recording), joining on camera (`hw-raise-hand`, `hw-guest-stage`, `hw-guest-view` for OBS), `hw-host-queue` and `hw-host-room` |
 | `@honuware/ui/square` | `SquarePaymentService` + `SQUARE_CONFIG` (no internal deps) |
 | `@honuware/ui/theming` | `provideHonuwareTheming()`, `SiteBrandingService`: a site's colors, fonts, icon and words on the page (no Angular Material) |
 | `@honuware/ui/theming-editor` | `hw-site-theme-editor`, `hw-site-fonts-editor`, `hw-color-picker`: the admin pages that change them |
-| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess`/`MockSiteThemeAccess`/`MockVideoAccess` + `FakeVideoMedia` + `provideHonuwareAccessMock()` |
+| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess`/`MockSiteThemeAccess`/`MockVideoAccess`/`MockLiveAccess` + `FakeVideoMedia`/`FakeLiveMedia`/`FakePeerLinks` + `provideHonuwareAccessMock()` |
 
 ## Layering
 
@@ -62,8 +63,9 @@ foundation → access → { controls, photos, auth } → crud
                     → theming → theming-editor (also uses controls + photos)
 assistant   (standalone — depends on nothing internal)
 video       (on foundation + access + controls)
+live        (on foundation + access + video)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth + theming, and on video for types)
+testing     (depends on access + auth + theming, and on video and live for types)
 ```
 
 Library code may never import from a consuming app.

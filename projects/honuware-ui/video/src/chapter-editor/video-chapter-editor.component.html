@@ -1,0 +1,89 @@
+@if (watchable(); as video) {
+  <div class="chapter-editor">
+    <hw-video-player [playback]="video.playback" [title]="video.title" />
+
+    <button
+      mat-stroked-button
+      type="button"
+      class="chapter-editor__add"
+      [disabled]="!canAdd()"
+      (click)="add()"
+    >
+      Add chapter here
+    </button>
+
+    @if (rows().length === 0) {
+      <p class="chapter-editor__empty">No chapters yet. Play the video to where one starts, then add it.</p>
+    } @else {
+      <ol class="chapter-editor__rows" aria-label="Chapters">
+        @for (row of rows(); track row.key; let index = $index) {
+          <li [attr.data-chapter]="row.key" [class.chapter-editor__row--problem]="problemRow() === row.key">
+            <div class="chapter-editor__start">
+              <button
+                type="button"
+                [attr.aria-label]="'Start the chapter a second earlier than ' + timeOf(row)"
+                (click)="nudge(index, -1)"
+              >
+                −1 s
+              </button>
+              <button type="button" [attr.aria-label]="'Go to ' + timeOf(row)" (click)="goTo(row)">{{ timeOf(row) }}</button>
+              <button
+                type="button"
+                [attr.aria-label]="'Start the chapter a second later than ' + timeOf(row)"
+                (click)="nudge(index, 1)"
+              >
+                +1 s
+              </button>
+            </div>
+            <label class="chapter-editor__title">
+              <span>Title</span>
+              <input
+                type="text"
+                maxlength="200"
+                autocomplete="off"
+                [value]="row.title"
+                [attr.aria-invalid]="problemRow() === row.key ? 'true' : null"
+                (input)="setTitle(index, $event.target)"
+              />
+            </label>
+            <label class="chapter-editor__kind">
+              <span>Kind</span>
+              <select (change)="setKind(index, $event.target)">
+                <option value="" [selected]="row.kind_id === null">None</option>
+                @for (kind of kinds(); track kind.id) {
+                  <option [value]="kind.id" [selected]="row.kind_id === kind.id">{{ kind.name }}</option>
+                }
+              </select>
+            </label>
+            <button
+              type="button"
+              [attr.aria-label]="'Remove the chapter at ' + timeOf(row)"
+              (click)="remove(index)"
+            >
+              Remove
+            </button>
+          </li>
+        }
+      </ol>
+    }
+
+    @if (problem()) {
+      <p class="chapter-editor__problem" role="alert">{{ problem() }}</p>
+    }
+
+    <div class="chapter-editor__actions">
+      <button mat-raised-button color="primary" type="button" [disabled]="saving()" disabledInteractive (click)="save()">
+        Save
+      </button>
+      <button mat-button type="button" [disabled]="saving()" (click)="cancelled.emit()">Cancel</button>
+    </div>
+  </div>
+} @else if (loadFailed()) {
+  <p class="chapter-editor__problem" role="alert">The chapters couldn't be loaded.</p>
+  <div class="chapter-editor__actions">
+    <button mat-stroked-button type="button" (click)="tryAgain()">Try again</button>
+    <button mat-button type="button" (click)="cancelled.emit()">Cancel</button>
+  </div>
+} @else {
+  <mat-spinner diameter="32" aria-label="Loading the chapters"></mat-spinner>
+}

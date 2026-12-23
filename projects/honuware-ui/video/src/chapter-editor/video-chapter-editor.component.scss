@@ -1,0 +1,97 @@
+@use '../controls' as controls;
+
+:host {
+  display: block;
+  min-width: 0;
+  color: var(--theme-text, #1f2937);
+}
+
+.chapter-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 800px;
+
+  hw-video-player {
+    width: 100%;
+  }
+}
+
+.chapter-editor__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 12px;
+    padding: 12px;
+    border: 1px solid var(--theme-border, #d1d5db);
+    border-radius: var(--radius-card, 8px);
+    background: var(--theme-surface, #ffffff);
+  }
+
+  li.chapter-editor__row--problem {
+    border-color: var(--theme-danger-strong, #b91c1c);
+  }
+
+  button,
+  input,
+  select {
+    @include controls.control-button;
+  }
+
+  input,
+  select {
+    width: 100%;
+    cursor: auto;
+  }
+}
+
+.chapter-editor__start {
+  display: flex;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-editor__title,
+.chapter-editor__kind {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chapter-editor__title {
+  flex: 1 1 200px;
+}
+
+.chapter-editor__kind {
+  flex: 0 1 140px;
+}
+
+.chapter-editor__empty,
+.chapter-editor__problem {
+  margin: 0;
+}
+
+.chapter-editor__empty {
+  color: var(--theme-text-muted, #4b5563);
+}
+
+.chapter-editor__problem {
+  color: var(--theme-danger-strong, #b91c1c);
+}
+
+.chapter-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

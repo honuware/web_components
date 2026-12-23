@@ -2,6 +2,8 @@ import { Observable } from 'rxjs';
 import {
   CreatedVideoShareLink,
   ManagedVideo,
+  VideoChapterInput,
+  VideoChapterKind,
   VideoInput,
   VideoPage,
   VideoShareLink,
@@ -31,4 +33,12 @@ export interface VideoAccess {
   /** `expiresInDays` is up to 3650, and 0 makes a link that always works. */
   createVideoShareLink(videoId: number, expiresInDays: number): Observable<CreatedVideoShareLink>;
   revokeVideoShareLink(shareLinkId: number): Observable<void>;
+
+  /**
+   * Puts these in place of all the video's chapters; each has to start later than
+   * the one before it, and inside the video. A watched video comes with its own.
+   */
+  saveVideoChapters(videoId: number, chapters: VideoChapterInput[]): Observable<void>;
+  /** The kinds a chapter can be, in the order to offer them. */
+  listVideoChapterKinds(): Observable<VideoChapterKind[]>;
 }

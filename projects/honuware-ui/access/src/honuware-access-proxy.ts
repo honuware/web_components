@@ -13,10 +13,26 @@ import { AuthHttpAccess } from './auth-http-access';
 import { PhotoHttpAccess } from './photo-http-access';
 import { VideoAccess } from './video-access';
 import { VideoHttpAccess } from './video-http-access';
+import { LiveAccess } from './live-access';
+import { LiveHttpAccess } from './live-http-access';
+import {
+  LiveJoinRequest,
+  LiveParticipantList,
+  LiveParticipation,
+  LiveParticipationInfo,
+  LiveSessionInput,
+  LiveSessionSummary,
+  LiveSignal,
+  LiveSignalInput,
+  ManagedLiveSession,
+  WatchableLiveSession,
+} from './live.types';
 import {
   CreatedVideoShareLink,
   ManagedVideo,
   VideoInput,
+  VideoChapterInput,
+  VideoChapterKind,
   VideoPage,
   VideoShareLink,
   WatchableVideo,
@@ -28,7 +44,7 @@ import {
 // ServerAccessProxy). This is the default a new consumer gets via
 // provideHonuwareAccess({ mode: 'http' }); knottyyoga wires its own proxy.
 @Injectable({ providedIn: 'root' })
-export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess, VideoAccess {
+export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess, VideoAccess, LiveAccess {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private queue: { factory: () => Observable<any>; subscriber: Subscriber<any> }[] = [];
   private busy = false;
@@ -38,6 +54,7 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess,
     private auth: AuthHttpAccess,
     private photo: PhotoHttpAccess,
     private video: VideoHttpAccess,
+    private live: LiveHttpAccess,
   ) {}
 
   private serialize<T>(factory: () => Observable<T>): Observable<T> {
@@ -111,4 +128,36 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess,
   listVideoShareLinks(videoId: number): Observable<VideoShareLink[]> { return this.serialize(() => this.video.listVideoShareLinks(videoId)); }
   createVideoShareLink(videoId: number, days: number): Observable<CreatedVideoShareLink> { return this.serialize(() => this.video.createVideoShareLink(videoId, days)); }
   revokeVideoShareLink(id: number): Observable<void> { return this.serialize(() => this.video.revokeVideoShareLink(id)); }
+  saveVideoChapters(videoId: number, chapters: VideoChapterInput[]): Observable<void> { return this.serialize(() => this.video.saveVideoChapters(videoId, chapters)); }
+  listVideoChapterKinds(): Observable<VideoChapterKind[]> { return this.serialize(() => this.video.listVideoChapterKinds()); }
+
+  // --- LiveAccess ---
+  listLiveSessions(): Observable<LiveSessionSummary[]> { return this.serialize(() => this.live.listLiveSessions()); }
+  getLiveSession(id: number): Observable<WatchableLiveSession> { return this.serialize(() => this.live.getLiveSession(id)); }
+  listManagedLiveSessions(): Observable<ManagedLiveSession[]> { return this.serialize(() => this.live.listManagedLiveSessions()); }
+  createLiveSession(session: LiveSessionInput): Observable<number> { return this.serialize(() => this.live.createLiveSession(session)); }
+  updateLiveSession(id: number, session: LiveSessionInput): Observable<void> { return this.serialize(() => this.live.updateLiveSession(id, session)); }
+  startLiveSession(id: number): Observable<void> { return this.serialize(() => this.live.startLiveSession(id)); }
+  endLiveSession(id: number): Observable<void> { return this.serialize(() => this.live.endLiveSession(id)); }
+  cancelLiveSession(id: number): Observable<void> { return this.serialize(() => this.live.cancelLiveSession(id)); }
+  attachLiveRecording(id: number, videoId: number | null): Observable<void> { return this.serialize(() => this.live.attachLiveRecording(id, videoId)); }
+  getLiveParticipation(sessionId: number): Observable<LiveParticipationInfo> { return this.serialize(() => this.live.getLiveParticipation(sessionId)); }
+  requestToJoinLive(sessionId: number, request: LiveJoinRequest): Observable<LiveParticipation> { return this.serialize(() => this.live.requestToJoinLive(sessionId, request)); }
+  cancelJoiningLive(sessionId: number): Observable<LiveParticipation> { return this.serialize(() => this.live.cancelJoiningLive(sessionId)); }
+  enterLiveStage(sessionId: number): Observable<LiveParticipation> { return this.serialize(() => this.live.enterLiveStage(sessionId)); }
+  leaveLiveStage(sessionId: number): Observable<LiveParticipation> { return this.serialize(() => this.live.leaveLiveStage(sessionId)); }
+  listLiveParticipants(sessionId: number): Observable<LiveParticipantList> { return this.serialize(() => this.live.listLiveParticipants(sessionId)); }
+  inviteLiveParticipant(id: number): Observable<void> { return this.serialize(() => this.live.inviteLiveParticipant(id)); }
+  declineLiveParticipant(id: number): Observable<void> { return this.serialize(() => this.live.declineLiveParticipant(id)); }
+  sendBackLiveParticipant(id: number): Observable<void> { return this.serialize(() => this.live.sendBackLiveParticipant(id)); }
+  removeLiveParticipant(id: number): Observable<void> { return this.serialize(() => this.live.removeLiveParticipant(id)); }
+  sendLiveSignalAsGuest(sessionId: number, to: 'host' | 'view', signal: LiveSignalInput): Observable<void> { return this.serialize(() => this.live.sendLiveSignalAsGuest(sessionId, to, signal)); }
+  sendLiveSignalAsHost(participantId: number, signal: LiveSignalInput): Observable<void> { return this.serialize(() => this.live.sendLiveSignalAsHost(participantId, signal)); }
+  readLiveSignalsAsGuest(sessionId: number, after: number): Observable<LiveSignal[]> { return this.serialize(() => this.live.readLiveSignalsAsGuest(sessionId, after)); }
+  readLiveSignalsAsHost(sessionId: number, after: number): Observable<LiveSignal[]> { return this.serialize(() => this.live.readLiveSignalsAsHost(sessionId, after)); }
+  getLiveIceServers(): Observable<RTCIceServer[]> { return this.serialize(() => this.live.getLiveIceServers()); }
+  createLiveGuestViewKey(participantId: number): Observable<string> { return this.serialize(() => this.live.createLiveGuestViewKey(participantId)); }
+  sendLiveSignalAsView(key: string, signal: LiveSignalInput): Observable<void> { return this.serialize(() => this.live.sendLiveSignalAsView(key, signal)); }
+  readLiveSignalsAsView(key: string, after: number): Observable<LiveSignal[]> { return this.serialize(() => this.live.readLiveSignalsAsView(key, after)); }
+  getLiveIceServersForView(key: string): Observable<RTCIceServer[]> { return this.serialize(() => this.live.getLiveIceServersForView(key)); }
 }

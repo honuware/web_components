@@ -28,10 +28,11 @@ const ALLOWED_BELOW = {
   crud: ['foundation', 'access', 'controls', 'photos', 'auth'],
   assistant: [],
   video: ['foundation', 'access', 'controls'],
+  live: ['foundation', 'access', 'video'],
   square: [],
   theming: ['foundation', 'access'],
   'theming-editor': ['foundation', 'access', 'controls', 'photos', 'theming'],
-  testing: ['foundation', 'access', 'auth', 'theming', 'video'],
+  testing: ['foundation', 'access', 'auth', 'theming', 'video', 'live'],
 };
 const ALL_ENTRIES = Object.keys(ALLOWED_BELOW);
 

@@ -1,0 +1,85 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: var(--theme-text, #1f2937);
+}
+
+.guest-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  // Pressed is on, and says so without leaning on colour alone: the label stays.
+  button[aria-pressed='true'] {
+    background: var(--theme-primary, #3f51b5);
+    color: var(--theme-on-primary, #ffffff);
+  }
+}
+
+.guest-stage__title {
+  margin: 0;
+}
+
+.guest-stage__host,
+.guest-stage__own {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-card, 8px);
+  // Black in every theme: it is the edge of the picture, not of the page.
+  background: #000000;
+  object-fit: contain;
+}
+
+.guest-stage__own {
+  max-width: 480px;
+  transform: scaleX(-1);
+}
+
+.guest-stage__own--small {
+  max-width: 200px;
+}
+
+.guest-stage__status:empty {
+  display: none;
+}
+
+.guest-stage__problem {
+  color: var(--theme-danger-strong, #b91c1c);
+}
+
+.guest-stage__level,
+.guest-stage__device {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 480px;
+}
+
+.guest-stage__level meter {
+  width: 100%;
+}
+
+.guest-stage__device select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-control, 6px);
+  background: var(--theme-surface, #ffffff);
+  color: var(--theme-text, #1f2937);
+  font: inherit;
+}
+
+.guest-stage__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

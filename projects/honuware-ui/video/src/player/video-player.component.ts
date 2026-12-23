@@ -13,8 +13,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { PlaybackDescriptor } from '@honuware/ui/access';
+import { PlaybackDescriptor, VideoChapter } from '@honuware/ui/access';
 
+import { HwVideoChaptersComponent } from '../chapters/video-chapters.component';
 import { HwVideoPracticeControlsComponent } from '../practice-controls/practice-controls.component';
 import { formatVideoTime } from '../video-time';
 import { isYouTubeVideoId, parseVideoUrl, youtubeEmbedUrl } from '../video-url';
@@ -43,7 +44,7 @@ const ARROW_KEY_SECONDS = 5;
   selector: 'hw-video-player',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HwVideoPracticeControlsComponent],
+  imports: [HwVideoChaptersComponent, HwVideoPracticeControlsComponent],
   // Not encapsulated: the frame and the video are made in code, and wouldn't
   // carry the attribute the styles need. Every rule is under .hw-video-player.
   encapsulation: ViewEncapsulation.None,
@@ -62,6 +63,17 @@ export class HwVideoPlayerComponent {
   /** YouTube only: starts with captions on, for the next video to be shown. Off leaves it to the viewer's own YouTube setting. */
   readonly showCaptions = input(false, { transform: booleanAttribute });
   readonly controls = input(true, { transform: booleanAttribute });
+  /** The video's named parts, in order: a list under the controls, and marks on the position. */
+  readonly chapters = input([], {
+    // A server from before chapters sends none.
+    transform: (chapters: readonly VideoChapter[] | null | undefined): readonly VideoChapter[] => chapters ?? [],
+  });
+  /**
+   * This is a broadcast going on now: **Go to live** is offered in place of the
+   * practice controls, as there is nothing yet to repeat or speed through. It may
+   * change while the video plays, without restarting it.
+   */
+  readonly live = input(false, { transform: booleanAttribute });
 
   // Compared by what it plays, so a page that asks the server again and gets an
   // equal descriptor doesn't restart the video.
@@ -74,6 +86,9 @@ export class HwVideoPlayerComponent {
 
   /** What controls the video now showing, or null when it uses its own controls. */
   readonly adapter = signal<VideoPlayerAdapter | null>(null);
+
+  /** The latest that has shown a broadcast. It keeps its speed when that ends, as people are still watching. */
+  protected readonly broadcast = signal<VideoPlayerAdapter | null>(null);
 
   protected readonly ready = signal(false);
   protected readonly state = signal<VideoPlayerState>('unstarted');
@@ -88,6 +103,14 @@ export class HwVideoPlayerComponent {
   protected readonly timeText = computed(() => formatVideoTime(this.shownTime()));
   protected readonly durationText = computed(() => formatVideoTime(this.duration()));
 
+  /** Where each chapter starts, as a part of the whole length. The first needs no mark at the very start. */
+  protected readonly chapterMarks = computed(() => {
+    const milliseconds = this.duration() * 1000;
+    return this.live() ? [] : this.chapters()
+      .filter(({ start_ms }) => start_ms > 0 && start_ms < milliseconds)
+      .map(({ start_ms }) => start_ms / milliseconds);
+  });
+
   /** The picture is shown as in a mirror. */
   readonly mirrored = signal(false);
   protected readonly fullScreen = signal(false);
@@ -99,6 +122,13 @@ export class HwVideoPlayerComponent {
   private readonly picture = viewChild<ElementRef<HTMLElement>>('picture');
 
   constructor() {
+    effect(() => {
+      const adapter = this.adapter();
+      if (this.live() && adapter) {
+        this.broadcast.set(adapter);
+      }
+    });
+
     effect((onCleanup) => {
       const host = this.picture()?.nativeElement;
       const source = this.playable();
@@ -128,6 +158,12 @@ export class HwVideoPlayerComponent {
     if (this.ready()) {
       this.togglePlay();
     }
+  }
+
+  // A broadcast's length is how far it has got.
+  protected goToLive(): void {
+    this.seek(this.duration());
+    this.adapter()?.play();
   }
 
   protected toggleMuted(): void {
