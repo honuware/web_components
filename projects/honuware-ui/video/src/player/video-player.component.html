@@ -8,10 +8,29 @@
     (keydown)="onKeydown($event)"
   >
     <div class="hw-video-player__frame">
-      <div #picture class="hw-video-player__picture" (click)="onPictureClick()"></div>
+      <div
+        #picture
+        class="hw-video-player__picture"
+        [class.hw-video-player__picture--mirrored]="mirrored()"
+        (click)="onPictureClick()"
+      ></div>
     </div>
 
-    @if (adapter()) {
+    @if (adapter(); as adapter) {
+      <input
+        type="range"
+        class="hw-video-player__slider"
+        aria-label="Position"
+        min="0"
+        step="1"
+        [max]="duration()"
+        [value]="shownTime()"
+        [attr.aria-valuetext]="timeText() + ' of ' + durationText()"
+        [disabled]="!ready() || duration() === 0"
+        (input)="onDrag($event.target)"
+        (change)="onSeek($event.target)"
+      />
+
       <div class="hw-video-player__bar">
         <button
           type="button"
@@ -29,20 +48,6 @@
             }
           </svg>
         </button>
-
-        <input
-          type="range"
-          class="hw-video-player__slider"
-          aria-label="Position"
-          min="0"
-          step="1"
-          [max]="duration()"
-          [value]="shownTime()"
-          [attr.aria-valuetext]="timeText() + ' of ' + durationText()"
-          [disabled]="!ready() || duration() === 0"
-          (input)="onDrag($event.target)"
-          (change)="onSeek($event.target)"
-        />
 
         <span class="hw-video-player__time">{{ timeText() }} / {{ durationText() }}</span>
 
@@ -79,6 +84,8 @@
           </svg>
         </button>
       </div>
+
+      <hw-video-practice-controls [adapter]="adapter" [(mirrored)]="mirrored" />
     }
   </div>
 } @else {

@@ -82,6 +82,15 @@ describe('HwVideoShareDialogComponent', () => {
     expect(page.textContent).toContain('Copied.');
   });
 
+  it('goes to the new address, with all of it selected', async () => {
+    open();
+    document.body.appendChild(page);
+    click('Create link');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(address());
+    expect(address()!.selectionEnd! - address()!.selectionStart!).toBe(address()!.value.length);
+  });
+
   it('says so when it cannot copy', () => {
     open();
     clipboard.copy.and.returnValue(false);
@@ -186,8 +195,11 @@ describe('HwVideoShareDialogComponent', () => {
 
   it('fits a 320 px page with no sideways scrolling', () => {
     open({ video: { title: 'x'.repeat(200), status: 'draft' } });
-    page.style.width = '256px';
+    // What a dialog is given there: the window less 16 px each side.
+    page.style.width = '288px';
     click('Create link');
-    expect(page.scrollWidth).toBeLessThanOrEqual(256);
+    // A theme places the select's arrow, and this page has none.
+    page.querySelectorAll('.mat-mdc-select-arrow').forEach((arrow) => arrow.remove());
+    expect(page.scrollWidth).toBeLessThanOrEqual(288);
   });
 });

@@ -130,6 +130,42 @@ describe('HwVideoPlayerComponent', () => {
         expect(fixture.componentInstance.adapter()!.currentTime).toBe(0);
       });
 
+      it('steps the speed from the keyboard', () => {
+        showReady();
+        const adapter = fixture.componentInstance.adapter()!;
+        press('>');
+        expect(adapter.rate).toBe(1.25);
+        press('<');
+        press('<');
+        expect(adapter.rate).toBe(0.75);
+        localStorage.removeItem('hw.video.speed');
+      });
+
+      it('mirrors the picture and nothing else', () => {
+        showReady();
+        const mirror = Array.from(page.querySelectorAll('button')).find((one) => one.textContent!.trim() === 'Mirror')!;
+        const video = page.querySelector('.hw-video-player__picture')!.firstElementChild!;
+        mirror.click();
+        fixture.detectChanges();
+
+        const flipped = Array.from(page.querySelectorAll('*'))
+          .filter((element) => getComputedStyle(element).transform.startsWith('matrix(-1,'));
+        expect(flipped.map((element) => element.className))
+          .toEqual(['hw-video-player__picture hw-video-player__picture--mirrored']);
+        // The video is inside it, not made again; no control is, nor any of YouTube's.
+        expect(flipped[0].firstElementChild).toBe(video);
+        expect(flipped[0].querySelector('button, input, select, [aria-label="Practice"]')).toBeNull();
+        if (name === 'YouTube') {
+          expect(media.youTube.address).toContain('&controls=0');
+        } else {
+          expect(media.file.element.controls).toBeFalse();
+        }
+
+        mirror.click();
+        fixture.detectChanges();
+        expect(getComputedStyle(flipped[0]).transform).toBe('none');
+      });
+
       it('says so when the video cannot be played', () => {
         showReady().fail();
         fixture.detectChanges();

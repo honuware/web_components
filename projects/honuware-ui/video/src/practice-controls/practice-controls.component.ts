@@ -1,0 +1,184 @@
+import { ChangeDetectionStrategy, Component, computed, effect, input, model, signal, untracked } from '@angular/core';
+
+import { VideoPlayerAdapter } from '../player/video-player-adapter';
+import { formatVideoTime } from '../video-time';
+
+const SLOWEST = 0.25;
+const FASTEST = 2;
+// Shorter than this, a loop would only stutter.
+const SHORTEST_LOOP_SECONDS = 0.5;
+// A player lands a little before where it was sent, and YouTube goes on reporting
+// the old position for a moment. Neither may start another jump.
+const LANDING_SECONDS = 1;
+const SETTLING_MS = 500;
+const SPEED_KEY = 'hw.video.speed';
+
+/**
+ * What helps somebody learn from a video: its speed, a part of it that repeats,
+ * and a mirrored picture. It works on any VideoPlayerAdapter. The picture isn't
+ * its own, so `mirrored` tells whoever shows it to flip it.
+ */
+@Component({
+  selector: 'hw-video-practice-controls',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './practice-controls.component.html',
+  styleUrls: ['./practice-controls.component.scss'],
+})
+export class HwVideoPracticeControlsComponent {
+  readonly adapter = input.required<VideoPlayerAdapter>();
+  readonly mirrored = model(false);
+
+  protected readonly ready = signal(false);
+  protected readonly rate = signal(1);
+  private readonly rates = signal<readonly number[]>([]);
+  /** The player's own speeds, within the range that is any use for practice. */
+  protected readonly speeds = computed(() => {
+    const offered = [...new Set([...this.rates(), this.rate()])];
+    return offered.filter((rate) => rate >= SLOWEST && rate <= FASTEST).sort((a, b) => a - b);
+  });
+
+  protected readonly looping = signal(false);
+  /** Null is the video's own start or end. */
+  protected readonly loopStart = signal<number | null>(null);
+  protected readonly loopEnd = signal<number | null>(null);
+  protected readonly loopText = computed(() => {
+    const [start, end] = [this.loopStart(), this.loopEnd()];
+    if (start === null && end === null) {
+      return 'The whole video';
+    }
+    return `${formatVideoTime(start ?? 0)} to ${end === null ? 'the end' : formatVideoTime(end)}`;
+  });
+
+  // The remembered speed, until the player has been given it once. A video that
+  // hasn't got it plays at its normal speed.
+  private speedToRestore: number | null = null;
+  private jumpedAt = 0;
+
+  constructor() {
+    effect((onCleanup) => {
+      const adapter = this.adapter();
+      untracked(() => {
+        // Another video: its loop would be somewhere else, but how the viewer
+        // likes to watch stays.
+        this.looping.set(false);
+        this.loopStart.set(null);
+        this.loopEnd.set(null);
+        this.speedToRestore = rememberedSpeed();
+        this.jumpedAt = 0;
+        this.read(adapter);
+      });
+      const subscription = adapter.events.subscribe((event) => {
+        this.read(adapter);
+        if (event === 'time' || event === 'state') {
+          this.keepInLoop(adapter);
+        }
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
+  }
+
+  protected speedLabel(rate: number): string {
+    return `${rate}×`;
+  }
+
+  protected chooseSpeed(list: EventTarget | null): void {
+    const rate = Number((list as HTMLSelectElement).value);
+    this.speedToRestore = null;
+    this.adapter().setRate(rate);
+    rememberSpeed(rate);
+  }
+
+  /** The next speed up or down, for the player's `>` and `<` keys. */
+  stepSpeed(direction: 1 | -1): void {
+    const speeds = this.speeds();
+    const next = speeds[speeds.indexOf(this.rate()) + direction];
+    if (next !== undefined) {
+      this.speedToRestore = null;
+      this.adapter().setRate(next);
+      rememberSpeed(next);
+    }
+  }
+
+  protected toggleLoop(): void {
+    this.looping.update((looping) => !looping);
+    this.keepInLoop(this.adapter());
+  }
+
+  protected setStart(): void {
+    const time = this.adapter().currentTime;
+    this.loopStart.set(time);
+    const end = this.loopEnd();
+    if (end !== null && end - time < SHORTEST_LOOP_SECONDS) {
+      this.loopEnd.set(null);
+    }
+  }
+
+  protected setEnd(): void {
+    const time = this.adapter().currentTime;
+    if (time < SHORTEST_LOOP_SECONDS) {
+      return;
+    }
+    this.loopEnd.set(time);
+    const start = this.loopStart();
+    if (start !== null && time - start < SHORTEST_LOOP_SECONDS) {
+      this.loopStart.set(null);
+    }
+  }
+
+  protected clearLoop(): void {
+    this.loopStart.set(null);
+    this.loopEnd.set(null);
+  }
+
+  private read(adapter: VideoPlayerAdapter): void {
+    this.ready.set(adapter.ready);
+    this.rate.set(adapter.rate);
+    this.rates.set(adapter.rates);
+    const wanted = this.speedToRestore;
+    if (adapter.ready && wanted !== null && adapter.rates.includes(wanted)) {
+      // Before the call: the player may answer at once.
+      this.speedToRestore = null;
+      if (adapter.rate !== wanted) {
+        adapter.setRate(wanted);
+      }
+    }
+  }
+
+  private keepInLoop(adapter: VideoPlayerAdapter): void {
+    if (!this.looping() || Date.now() - this.jumpedAt < SETTLING_MS) {
+      return;
+    }
+    const start = this.loopStart() ?? 0;
+    const end = this.loopEnd();
+    const time = adapter.currentTime;
+    const ended = adapter.state === 'ended';
+    const outside = time < start - LANDING_SECONDS || (end !== null && time >= end);
+    if (ended || (adapter.state === 'playing' && outside)) {
+      // Before the calls: the player may answer at once.
+      this.jumpedAt = Date.now();
+      adapter.seek(start);
+      if (ended) {
+        adapter.play();
+      }
+    }
+  }
+}
+
+// Storage can be switched off in a browser. Then the speed just isn't remembered.
+function rememberedSpeed(): number | null {
+  try {
+    const rate = Number(localStorage.getItem(SPEED_KEY));
+    return rate >= SLOWEST && rate <= FASTEST ? rate : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberSpeed(rate: number): void {
+  try {
+    localStorage.setItem(SPEED_KEY, String(rate));
+  } catch {
+    // As above.
+  }
+}

@@ -53,14 +53,15 @@ hw-video-player {
 }
 
 .hw-video-player__slider {
-  flex: 1 1 96px;
-  min-width: 0;
-  height: 44px;
+  width: 100%;
+  height: 24px;
   margin: 0;
   accent-color: var(--theme-primary, #3f51b5);
 }
 
 .hw-video-player__time {
+  // Play and the time at one end, the sound and full screen at the other.
+  margin-right: auto;
   color: var(--theme-text-muted, #4b5563);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -74,6 +75,11 @@ hw-video-player {
   background: var(--theme-surface-subtle, #f9fafb);
   color: var(--theme-text-muted, #4b5563);
   text-align: center;
+}
+
+// Only the picture. The controls are beside it, and YouTube's own are off.
+.hw-video-player__picture--mirrored {
+  transform: scaleX(-1);
 }
 
 // The browser's full screen, or the window where that isn't allowed.

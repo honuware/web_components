@@ -1,0 +1,29 @@
+@use '../controls' as controls;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.practice,
+.practice__loop,
+.practice__speed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.practice {
+  color: var(--theme-text, #1f2937);
+}
+
+.practice button,
+.practice select {
+  @include controls.control-button;
+}
+
+.practice__points {
+  color: var(--theme-text-muted, #4b5563);
+  font-variant-numeric: tabular-nums;
+}

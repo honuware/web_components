@@ -19,7 +19,7 @@
   font: inherit;
   cursor: pointer;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-pressed='true']) {
     background: var(--theme-surface-tint, #f3f4f6);
   }
 

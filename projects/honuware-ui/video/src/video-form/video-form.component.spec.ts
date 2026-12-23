@@ -252,7 +252,7 @@ describe('HwVideoFormComponent', () => {
       choosePermission('4');
       choosePermission('9');
       choosePermission('9');
-      const chosen = () => Array.from(page.querySelectorAll('.video-form__chosen span:first-child')).map((name) => name.textContent);
+      const chosen = () => Array.from(page.querySelectorAll('.video-form__chosen li > span')).map((name) => name.textContent);
       expect(chosen()).toEqual(['gold', 'staff_access']);
       page.querySelector<HTMLButtonElement>('button[aria-label="Remove gold"]')!.click();
       fixture.detectChanges();
@@ -304,6 +304,8 @@ describe('HwVideoFormComponent', () => {
     document.body.appendChild(page);
     page.style.width = '320px';
     type('link', 'https://example.com/video');
+    // A theme places the select's arrow, and this page has none.
+    page.querySelectorAll('.mat-mdc-select-arrow').forEach((arrow) => arrow.remove());
     expect(page.scrollWidth).toBeLessThanOrEqual(320);
   });
 });

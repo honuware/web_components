@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { PlaybackDescriptor } from '@honuware/ui/access';
 
+import { HwVideoPracticeControlsComponent } from '../practice-controls/practice-controls.component';
 import { formatVideoTime } from '../video-time';
 import { isYouTubeVideoId, parseVideoUrl, youtubeEmbedUrl } from '../video-url';
 import { Html5PlayerAdapter } from './html5-player-adapter';
@@ -30,7 +31,8 @@ const ARROW_KEY_SECONDS = 5;
 
 /**
  * Plays a video from the server's playback descriptor, YouTube or a file, with
- * the same controls for both. The descriptor is checked again here, so nothing
+ * the same controls for both: play, seek and sound, and the practice controls
+ * for speed, loop and mirror. The descriptor is checked again here, so nothing
  * but a YouTube ID or an https video file can reach the page.
  *
  * The controls are this component's own, below the picture. With
@@ -41,6 +43,7 @@ const ARROW_KEY_SECONDS = 5;
   selector: 'hw-video-player',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [HwVideoPracticeControlsComponent],
   // Not encapsulated: the frame and the video are made in code, and wouldn't
   // carry the attribute the styles need. Every rule is under .hw-video-player.
   encapsulation: ViewEncapsulation.None,
@@ -85,11 +88,14 @@ export class HwVideoPlayerComponent {
   protected readonly timeText = computed(() => formatVideoTime(this.shownTime()));
   protected readonly durationText = computed(() => formatVideoTime(this.duration()));
 
+  /** The picture is shown as in a mirror. */
+  readonly mirrored = signal(false);
   protected readonly fullScreen = signal(false);
 
   private readonly media = inject(HONUWARE_VIDEO_MEDIA);
   private readonly zone = inject(NgZone);
   private readonly root = viewChild<ElementRef<HTMLElement>>('root');
+  private readonly practice = viewChild(HwVideoPracticeControlsComponent);
   private readonly picture = viewChild<ElementRef<HTMLElement>>('picture');
 
   constructor() {
@@ -160,6 +166,12 @@ export class HwVideoPlayerComponent {
         break;
       case 'f':
         this.toggleFullScreen();
+        break;
+      case '<':
+        this.practice()?.stepSpeed(-1);
+        break;
+      case '>':
+        this.practice()?.stepSpeed(1);
         break;
       case 'ArrowLeft':
         this.seek(this.currentTime() - ARROW_KEY_SECONDS);

@@ -1,5 +1,15 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -63,6 +73,8 @@ export class HwVideoShareDialogComponent {
   private readonly access = inject(HONUWARE_VIDEO_ACCESS);
   private readonly clipboard = inject(Clipboard);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly address = viewChild<ElementRef<HTMLInputElement>>('address');
 
   constructor() {
     this.load();
@@ -85,6 +97,8 @@ export class HwVideoShareDialogComponent {
           this.busy.set(false);
           this.created.set({ id, address: shareAddress(this.data.sharePage, token) });
           this.load();
+          // It may be below the fold on a phone, and it's shown only this once.
+          afterNextRender(() => this.address()?.nativeElement.focus(), { injector: this.injector });
         },
         error: () => {
           this.busy.set(false);

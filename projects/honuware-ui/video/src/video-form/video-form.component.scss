@@ -29,7 +29,7 @@
     border-radius: var(--radius-control, 6px);
   }
 
-  span {
+  li > span {
     min-width: 0;
     overflow-wrap: anywhere;
   }
