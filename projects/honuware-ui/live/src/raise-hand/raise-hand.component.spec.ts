@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { ErrorTypes, HONUWARE_AUTH_ACCESS, HONUWARE_LIVE_ACCESS, LiveHttpAccess } from '@honuware/ui/access';
 import { ErrorInterceptor } from '@honuware/ui/auth';
 import { MockLiveAccess, MockLiveAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { Subject } from 'rxjs';
 
 import { HwRaiseHandComponent } from './raise-hand.component';
 
@@ -194,6 +195,31 @@ describe('HwRaiseHandComponent', () => {
     expect(failing.nativeElement.querySelector('[role=alert]').textContent).toBe("Joining isn't available right now.");
     failing.destroy();
   }));
+
+  for (const [name, method] of [['Agree and ask to join', 'requestToJoinLive'], ['Cancel', 'cancelJoiningLive']] as const) {
+    for (const works of [true, false]) {
+      it(`asks nothing more when they leave the page before ${name} ${works ? 'is answered' : 'fails'}`, fakeAsync(() => {
+        open(method === 'cancelJoiningLive' ? { participants: [{ person_id: 1 }] } : {});
+        if (method === 'requestToJoinLive') {
+          click('Ask to join');
+          tickAll();
+        }
+        const answer = new Subject<never>();
+        spyOn(access, method).and.returnValue(answer);
+        click(name);
+        fixture.destroy();
+        const check = spyOn(access, 'getLiveParticipation').and.callThrough();
+        if (works) {
+          answer.next({ status: 'requested' } as never);
+          answer.complete();
+        } else {
+          answer.error({ status: 500 });
+        }
+        tick(20_000);
+        expect(check).not.toHaveBeenCalled();
+      }));
+    }
+  }
 
   it('leaves a visitor who is not signed in on the page, in a site that sends lost sessions to Log In', () => {
     const router = jasmine.createSpyObj<Router>('Router', ['navigate'], { url: '/live/1' });

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   NgZone,
@@ -55,6 +56,7 @@ export class HwRaiseHandComponent {
   private readonly zone = inject(NgZone);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private check: RepeatedRequest<LiveParticipationInfo> | undefined;
 
   constructor() {
@@ -73,7 +75,7 @@ export class HwRaiseHandComponent {
         this.closeConsent();
         check.now();
       });
-      onCleanup(() => check.stop());
+      onCleanup(() => check.close());
     });
   }
 
@@ -172,6 +174,10 @@ export class HwRaiseHandComponent {
   }
 
   private focusAfterRender(selector: string): void {
+    if (this.destroyRef.destroyed) {
+      // The answer came after they went to another page.
+      return;
+    }
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },

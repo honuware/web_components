@@ -79,7 +79,7 @@ export class HwHostQueueComponent {
       this.refresh = refresh;
       this.list.set(null);
       untracked(() => refresh.now());
-      onCleanup(() => refresh.stop());
+      onCleanup(() => refresh.close());
     });
   }
 

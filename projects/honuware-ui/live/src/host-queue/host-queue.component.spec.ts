@@ -163,6 +163,25 @@ describe('HwHostQueueComponent', () => {
     fixture.destroy();
   }));
 
+  for (const works of [true, false]) {
+    it(`asks nothing more when the host leaves the page before an action ${works ? 'is answered' : 'fails'}`, fakeAsync(() => {
+      open([{ id: 1, name: 'Ada' }]);
+      const answer = new Subject<void>();
+      spyOn(access, 'inviteLiveParticipant').and.returnValue(answer);
+      click('Bring on Ada');
+      fixture.destroy();
+      const list = spyOn(access, 'listLiveParticipants').and.callThrough();
+      if (works) {
+        answer.next();
+        answer.complete();
+      } else {
+        answer.error({ status: 500 });
+      }
+      tick(20_000);
+      expect(list).not.toHaveBeenCalled();
+    }));
+  }
+
   it('keeps the list when it cannot be read again, says so, and recovers', fakeAsync(() => {
     open([{ id: 1, name: 'Ada' }]);
     access.failNextWith = { status: 500 };

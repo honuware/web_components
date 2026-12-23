@@ -18,11 +18,15 @@ export class RepeatedRequest<T> {
   private request: Subscription | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = true;
+  private closed = false;
 
   constructor(private readonly zone: NgZone, private readonly options: RepeatedRequestOptions<T>) {}
 
   /** Asks now. An answer still on its way is dropped, so an old one never replaces a newer. */
   now(): void {
+    if (this.closed) {
+      return;
+    }
     this.stop();
     this.stopped = false;
     this.request = this.options.request().subscribe({
@@ -35,10 +39,20 @@ export class RepeatedRequest<T> {
     });
   }
 
+  /** Asks no more, until told to ask now. */
   stop(): void {
     this.stopped = true;
     clearTimeout(this.timer);
     this.request?.unsubscribe();
+  }
+
+  /**
+   * Stops for good. For a component that is gone, where the answer to something
+   * else may still come, and ask for this now.
+   */
+  close(): void {
+    this.closed = true;
+    this.stop();
   }
 
   private askLater(): void {

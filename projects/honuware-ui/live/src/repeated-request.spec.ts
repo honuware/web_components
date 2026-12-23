@@ -69,4 +69,13 @@ describe('RepeatedRequest', () => {
     tick(5000);
     expect(asked.length).toBe(2);
   }));
+
+  it('never asks again once closed, even when told to', fakeAsync(() => {
+    repeated.now();
+    repeated.close();
+    repeated.now();
+    tick(5000);
+    expect(asked.length).toBe(1);
+    expect(asked[0].observed).toBeFalse();
+  }));
 });
