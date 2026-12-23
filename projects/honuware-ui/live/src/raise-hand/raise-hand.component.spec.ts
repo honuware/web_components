@@ -196,6 +196,27 @@ describe('HwRaiseHandComponent', () => {
     failing.destroy();
   }));
 
+  it('goes on asking after a failed first check, and offers to join once there is an answer', fakeAsync(() => {
+    open();
+    fixture.destroy();
+    fixture = TestBed.createComponent(HwRaiseHandComponent);
+    page = fixture.nativeElement;
+    fixture.componentRef.setInput('sessionId', 1);
+    access.failNextWith = { status: 500 };
+    fixture.detectChanges();
+    expect(problem()).toBe("Joining isn't available right now.");
+    access.failNextWith = { status: 500 };
+    wait(15_000);
+    expect(problem()).withContext('failed again').toBe("Joining isn't available right now.");
+    wait(15_000);
+    expect(problem()).toBe('');
+    expect(button('Ask to join')).toBeDefined();
+    const asked = access.calls.length;
+    wait(60_000);
+    expect(access.calls.length).withContext('once answered').toBe(asked);
+    fixture.destroy();
+  }));
+
   for (const [name, method] of [['Agree and ask to join', 'requestToJoinLive'], ['Cancel', 'cancelJoiningLive']] as const) {
     for (const works of [true, false]) {
       it(`asks nothing more when they leave the page before ${name} ${works ? 'is answered' : 'fails'}`, fakeAsync(() => {

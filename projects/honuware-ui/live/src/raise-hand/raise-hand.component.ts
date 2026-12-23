@@ -21,6 +21,8 @@ import { HONUWARE_LIVE_ACCESS, LiveConsent, LiveParticipantStatus, LiveParticipa
 import { RepeatedRequest } from '../repeated-request';
 
 const CHECK_EVERY_MS = 5000;
+/** After a first check that failed. Every viewer has one, so not as often. */
+const TRY_AGAIN_MS = 15_000;
 
 /**
  * How a viewer asks to come on camera: **Ask to join**, what they agree to in
@@ -58,6 +60,8 @@ export class HwRaiseHandComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private check: RepeatedRequest<LiveParticipationInfo> | undefined;
+  /** The first check failed, and so has every one since. */
+  private isUnanswered = false;
 
   constructor() {
     effect((onCleanup) => {
@@ -66,12 +70,13 @@ export class HwRaiseHandComponent {
         request: () => this.access.getLiveParticipation(sessionId),
         next: (info) => this.take(info),
         error: (error) => this.onCheckFailed(error),
-        // Only the host's answer is waited for.
-        delay: () => this.status() === 'requested' ? CHECK_EVERY_MS : null,
+        // Once there was an answer, only the host's is waited for.
+        delay: () => this.status() === 'requested' ? CHECK_EVERY_MS : this.isUnanswered ? TRY_AGAIN_MS : null,
       });
       this.check = check;
       untracked(() => {
         this.status.set(null);
+        this.isUnanswered = false;
         this.closeConsent();
         check.now();
       });
@@ -143,6 +148,7 @@ export class HwRaiseHandComponent {
   }
 
   private take(info: LiveParticipationInfo): void {
+    this.onAnswered();
     const status = info.participation?.status ?? 'none';
     const before = this.consent();
     this.consent.set(info.consent);
@@ -158,11 +164,21 @@ export class HwRaiseHandComponent {
 
   private onCheckFailed(error: { status?: number } | null): void {
     if (error?.status === 401) {
+      this.onAnswered();
       this.status.set('signed-out');
     } else if (error?.status === 404) {
+      this.onAnswered();
       this.status.set(null);
     } else if (this.status() === null) {
+      this.isUnanswered = true;
       this.problem.set("Joining isn't available right now.");
+    }
+  }
+
+  private onAnswered(): void {
+    if (this.isUnanswered) {
+      this.isUnanswered = false;
+      this.problem.set('');
     }
   }
 
