@@ -324,6 +324,7 @@ describe('AssistantPanelComponent', () => {
       [{ messages_left: 6 }, ''],
       [{ messages_left: 5 }, '5 messages left.'],
       [{ messages_left: 1 }, '1 message left.'],
+      [{ messages_left: 0 }, 'That was your last message for now.'],
       [{ limit: { limit: 'budget', message: 'The helpdesk is resting. More on the 1st.' } }, 'The helpdesk is resting. More on the 1st.'],
       [{ limit: { limit: 'still_answering', message: 'Still answering.' } }, ''],
     ];
@@ -331,6 +332,13 @@ describe('AssistantPanelComponent', () => {
       TestBed.inject(AssistantService).reset();
       expect(render({ messages_left: undefined, ...status }).words('limit')).toBe(words);
     }
+  });
+
+  it('says so under the answer to their last message', () => {
+    api.reply = of(fakeReply({ messages_left: 0 }));
+    const { words, ask } = render({ messages_left: 1 });
+    ask('Hi');
+    expect(words('limit')).toBe('That was your last message for now.');
   });
 
   it('says when it could not be loaded, and tries again', () => {
