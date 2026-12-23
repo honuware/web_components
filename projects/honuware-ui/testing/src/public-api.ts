@@ -1,7 +1,8 @@
 /*
  * @honuware/ui/testing — fresh, minimal in-memory framework mocks for
  * library/consumer tests: a schema-driven CrudAccess store, an AuthAccess
- * session simulator, a PhotoAccess simulator, an image upload limit store, and
+ * session simulator, a PhotoAccess simulator, an image upload limit store, a
+ * site's look (for provideHonuwareTheming's `access`), and
  * provideHonuwareAccessMock() wiring for mock mode. Depends on
  * @honuware/ui/access only.
  */
@@ -14,6 +15,9 @@ export type { MockAuthAccessOptions, StoredUser } from './mock-auth-access';
 export { MockPhotoAccess } from './mock-photo-access';
 
 export { MockImageUploadSettingsAccess } from './mock-image-upload-settings-access';
+
+export { MockSiteThemeAccess } from './mock-site-theme-access';
+export type { MockSiteThemeAccessOptions, MockSiteThemeUser } from './mock-site-theme-access';
 
 export { provideHonuwareAccessMock } from './provide-honuware-access-mock';
 export type { HonuwareAccessMocks, ProvideHonuwareAccessMockOptions } from './provide-honuware-access-mock';
