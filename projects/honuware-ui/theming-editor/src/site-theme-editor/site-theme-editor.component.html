@@ -1,0 +1,261 @@
+@if (loading) {
+  <div class="loading"><mat-spinner diameter="32" aria-label="Loading the site's look"></mat-spinner></div>
+} @else if (problem) {
+  <hw-theming-load-problem what="The site's look" [problem]="problem" (retry)="load()" />
+} @else {
+  <mat-tab-group [selectedIndex]="tabIndex" (selectedIndexChange)="onTabChange($event)">
+
+    <mat-tab label="Brand">
+      <div class="tab-body">
+        @for (field of brandFields; track field.key) {
+          <ng-container [ngTemplateOutlet]="contentRow" [ngTemplateOutletContext]="{ field: field }"></ng-container>
+        }
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Copy">
+      <div class="tab-body">
+        @for (field of copyFields; track field.key) {
+          <ng-container [ngTemplateOutlet]="contentRow" [ngTemplateOutletContext]="{ field: field }"></ng-container>
+        }
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Colors">
+      <div class="tab-body">
+        <p class="hint">
+          Each of these has a default, which the site uses while the box is empty.
+        </p>
+        @for (group of colorGroups; track group.id) {
+          @if (inGroup(group.id).length) {
+            <section class="group" [attr.data-test]="'group-' + group.id">
+              <h2>{{ group.label }}</h2>
+              <p class="hint">{{ group.about }}</p>
+              <div class="sample" [ngStyle]="sampleStyle" [attr.data-test]="'sample-' + group.id">
+                @switch (group.id) {
+                  @case ('brand') {
+                    <span class="sample__button">Button</span>
+                    <span class="sample__button sample__button--accent">Highlight</span>
+                    <span class="sample__link">A link</span>
+                  }
+                  @case ('surface') {
+                    <div class="sample__card">
+                      <span class="sample__card-heading">A card heading</span>
+                      <span>Text on a card.</span>
+                      <span class="sample__muted">A quieter second line.</span>
+                    </div>
+                  }
+                  @case ('status') {
+                    <span class="sample__badge sample__badge--success">Done</span>
+                    <span class="sample__badge sample__badge--warn">Check this</span>
+                    <span class="sample__badge sample__badge--danger">Stopped</span>
+                    <span class="sample__badge sample__badge--info">Note</span>
+                  }
+                  @case ('shell') {
+                    <div class="sample__band">{{ previewText }}</div>
+                  }
+                  @case ('palette') {
+                    @for (field of inGroup('palette'); track field.key) {
+                      <span class="sample__step" [style.background-color]="colorOf(field)"
+                            [title]="tokenName(field)"></span>
+                    }
+                  }
+                }
+              </div>
+              @for (field of inGroup(group.id); track field.key) {
+                <ng-container [ngTemplateOutlet]="themeRow" [ngTemplateOutletContext]="{ field: field }"></ng-container>
+              }
+            </section>
+          }
+        }
+        @if (inGroup('radius').length) {
+          <section class="group" data-test="group-radius">
+            <h2>Corners</h2>
+            <p class="hint">How rounded buttons, panels and cards are.</p>
+            <div class="sample" [ngStyle]="sampleStyle">
+              <span class="sample__corner sample__corner--control">Control</span>
+              <span class="sample__corner sample__corner--panel">Panel</span>
+              <span class="sample__corner sample__corner--card">Card</span>
+            </div>
+            @for (field of inGroup('radius'); track field.key) {
+              <ng-container [ngTemplateOutlet]="themeRow" [ngTemplateOutletContext]="{ field: field }"></ng-container>
+            }
+          </section>
+        }
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Fonts">
+      <div class="tab-body">
+        <p class="hint">
+          Which font does what, and how big text is.
+          @if (fontsLink) {
+            To add a font, go to <a [routerLink]="fontsLink" data-test="to-fonts">Fonts</a>.
+          }
+        </p>
+
+        <label class="preview-text">
+          Preview text
+          <input data-test="preview-text" [(ngModel)]="previewText">
+        </label>
+
+        <section class="group" data-test="font-roles">
+          <h2>Which font does what</h2>
+          @if (!fontFamilies.length) {
+            <p class="hint" data-test="no-fonts">The site has no fonts of its own yet, so it uses the defaults.</p>
+          }
+          @for (field of inGroup('font_role'); track field.key) {
+            <div class="field">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ tokenName(field) }}</mat-label>
+                <mat-select [attr.data-test]="'font-' + field.key" [ngModel]="values[field.key]"
+                            (ngModelChange)="set(field, $event)">
+                  <mat-option value="">{{ defaultFontLabel(field) }}</mat-option>
+                  @for (family of fontFamilies; track family.family) {
+                    <mat-option [value]="family.family" [style.font-family]="stackOf(family)">
+                      {{ family.family }}
+                    </mat-option>
+                  }
+                  @if (values[field.key] && !isListedFamily(values[field.key])) {
+                    <mat-option [value]="values[field.key]">{{ values[field.key] }} (not one of the site's fonts)</mat-option>
+                  }
+                </mat-select>
+                @if (field.description) { <mat-hint>{{ field.description }}</mat-hint> }
+              </mat-form-field>
+              <ng-container [ngTemplateOutlet]="resetButton" [ngTemplateOutletContext]="{ field: field, name: tokenName(field) }"></ng-container>
+            </div>
+            <p class="font-sample" [style.font-family]="roleStack(field)"
+               [attr.data-test]="'font-sample-' + field.key">{{ previewText }}</p>
+          }
+        </section>
+
+        <section class="group" data-test="group-type_scale">
+          <div class="group__head">
+            <h2>How text looks</h2>
+            <mat-button-toggle-group aria-label="Size unit" data-test="size-unit" [(ngModel)]="sizeUnit">
+              <mat-button-toggle value="rem">rem</mat-button-toggle>
+              <mat-button-toggle value="px">px</mat-button-toggle>
+              <mat-button-toggle value="pt">pt</mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
+          <div class="sample sample--text" [ngStyle]="sampleStyle" data-test="sample-text">
+            <span class="sample__display">{{ previewText }}</span>
+            <span class="sample__heading">A section heading</span>
+            <span class="sample__menu">Home · About · Contact</span>
+            <span class="sample__body">Body text in the reading font. Aa Bb Cc 0123456789</span>
+            <span class="sample__small">Small print and captions.</span>
+          </div>
+          @for (field of inGroup('type_scale'); track field.key) {
+            <ng-container [ngTemplateOutlet]="themeRow" [ngTemplateOutletContext]="{ field: field }"></ng-container>
+          }
+        </section>
+      </div>
+    </mat-tab>
+
+    @for (tab of extraTabs; track tab) {
+      <mat-tab [label]="tab.label">
+        <ng-template matTabContent>
+          <div class="tab-body"><ng-container [ngTemplateOutlet]="tab.template"></ng-container></div>
+        </ng-template>
+      </mat-tab>
+    }
+
+    <mat-tab label="Theme file">
+      <hw-theme-file (applied)="onFileApplied()" />
+    </mat-tab>
+  </mat-tab-group>
+
+  @if (error) { <p class="message message--error" role="alert" data-test="error">{{ error }}</p> }
+  @if (saved) {
+    <p class="message message--saved" role="status" data-test="saved">Saved. Your site is using these changes now.</p>
+  }
+
+  @if (section !== 'other' && section !== 'file') {
+    <div class="actions">
+      <button mat-raised-button color="primary" type="button" data-test="save"
+              [disabled]="saving || !changed.length" (click)="save()">Save these changes</button>
+      @if (saving) { <mat-spinner diameter="20" aria-label="Saving"></mat-spinner> }
+      @if (changed.length; as count) {
+        <span class="hint" data-test="unsaved">{{ count }} unsaved {{ count === 1 ? 'change' : 'changes' }}</span>
+      }
+    </div>
+  }
+}
+
+<ng-template #contentRow let-field="field">
+  <div class="field" [attr.data-test]="'field-' + field.key">
+    <!-- dynamic: a hint can wrap, and a fixed line for it would run over the next field. -->
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ label(field.key) }}</mat-label>
+      @if (field.type === 'lines' || field.type === 'markdown') {
+        <textarea matInput [rows]="field.type === 'markdown' ? 10 : 3" [attr.data-test]="'input-' + field.key"
+                  [ngModel]="values[field.key]" (ngModelChange)="set(field, $event)"></textarea>
+      } @else {
+        <input matInput [attr.data-test]="'input-' + field.key"
+               [ngModel]="values[field.key]" (ngModelChange)="set(field, $event)">
+      }
+      @if (hint(field.key)) { <mat-hint>{{ hint(field.key) }}</mat-hint> }
+    </mat-form-field>
+    <ng-container [ngTemplateOutlet]="resetButton" [ngTemplateOutletContext]="{ field: field, name: label(field.key) }"></ng-container>
+  </div>
+</ng-template>
+
+<ng-template #themeRow let-field="field">
+  <div class="row" [attr.data-test]="'row-' + field.key">
+    <div class="row__text">
+      <span class="row__name">{{ tokenName(field) }}</span>
+      @if (field.description) { <span class="hint">{{ field.description }}</span> }
+      @if (contrasts[field.key]; as contrast) {
+        @if (contrast.readable) {
+          <span class="hint" [attr.data-test]="'contrast-' + field.key">
+            {{ contrast.ratio }} to 1 with {{ contrast.against }}
+          </span>
+        } @else {
+          <span class="row__warning" role="status" [attr.data-test]="'contrast-' + field.key">
+            Hard to read: {{ contrast.ratio }} to 1, needs {{ neededContrast }} (with {{ contrast.against }})
+          </span>
+        }
+      }
+    </div>
+
+    @if (field.type === 'color') {
+      <hw-color-picker [value]="values[field.key]" [placeholder]="effectiveValue(field)"
+                       [ariaLabel]="tokenName(field)" [attr.data-test]="'color-' + field.key"
+                       (valueChange)="set(field, $event)" />
+    } @else if (field.type === 'weight') {
+      <mat-form-field class="row__select" appearance="outline" subscriptSizing="dynamic">
+        <mat-select [aria-label]="tokenName(field)" [attr.data-test]="'weight-' + field.key"
+                    [ngModel]="values[field.key]" (ngModelChange)="set(field, $event)">
+          <mat-option value="">{{ defaultWeightLabel(field) }}</mat-option>
+          @for (weight of weights; track weight.value) {
+            <mat-option [value]="weight.value">{{ weight.label }}</mat-option>
+          }
+          @if (values[field.key] && !isListedWeight(values[field.key])) {
+            <mat-option [value]="values[field.key]">{{ values[field.key] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    } @else if (field.group === 'type_scale') {
+      <span class="row__size">
+        <input class="row__input" [attr.aria-label]="tokenName(field) + ', in ' + sizeUnit"
+               [attr.data-test]="'input-' + field.key" [placeholder]="sizePlaceholder(field)"
+               [ngModel]="sizeShown(field)" (ngModelChange)="setSize(field, $event)"
+               (blur)="sizeBeingTyped = null">
+        {{ sizeUnit }}
+      </span>
+    } @else {
+      <input class="row__input" [attr.aria-label]="tokenName(field)" [attr.data-test]="'input-' + field.key"
+             [placeholder]="effectiveValue(field)"
+             [ngModel]="values[field.key]" (ngModelChange)="set(field, $event)">
+    }
+    <ng-container [ngTemplateOutlet]="resetButton" [ngTemplateOutletContext]="{ field: field, name: tokenName(field) }"></ng-container>
+  </div>
+</ng-template>
+
+<ng-template #resetButton let-field="field" let-name="name">
+  <button mat-icon-button type="button" class="reset" [attr.data-test]="'reset-' + field.key"
+          [disabled]="!values[field.key]" [attr.aria-label]="'Use the default for ' + name"
+          (click)="reset(field)">
+    <mat-icon>restart_alt</mat-icon>
+  </button>
+</ng-template>

@@ -22,18 +22,18 @@ Its consumer-facing documentation (entry points, tokens, styling) is in the
 
 ```bash
 npm install            # install the workspace toolchain + framework deps
-npm run build          # ng build honuware-ui  -> dist/honuware-ui (all 9 entry points)
+npm run build          # ng build honuware-ui  -> dist/honuware-ui (all 11 entry points)
 npm test               # ng test honuware-ui (headless Chrome, single run)
 npm run lint           # ng lint honuware-ui (boundary rules enforced)
 npm run pack           # npm pack ./dist/honuware-ui (inspect the tarball)
 ```
 
-`npm run build` emits partial-Ivy FESM2022 bundles + typings for all nine
+`npm run build` emits partial-Ivy FESM2022 bundles + typings for all eleven
 secondary entry points into `dist/honuware-ui`.
 
 ## Entry points
 
-`@honuware/ui` is published as **nine secondary entry points**; import only
+`@honuware/ui` is published as **eleven secondary entry points**; import only
 what you need (each is independently tree-shakeable, `sideEffects: false`):
 
 | Entry | Summary |
@@ -46,7 +46,9 @@ what you need (each is independently tree-shakeable, `sideEffects: false`):
 | `@honuware/ui/crud` | The generic table editor: `DatabaseSchemaService`, containers, pages, `CRUD_EDITOR_ROUTES` |
 | `@honuware/ui/assistant` | The AI helpdesk's panel: `hw-assistant-dock`, `provideAssistant()` and the adapters' tokens (no internal deps) |
 | `@honuware/ui/square` | `SquarePaymentService` + `SQUARE_CONFIG` (no internal deps) |
-| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess` + `provideHonuwareAccessMock()` |
+| `@honuware/ui/theming` | `provideHonuwareTheming()`, `SiteBrandingService`: a site's colors, fonts, icon and words on the page (no Angular Material) |
+| `@honuware/ui/theming-editor` | `hw-site-theme-editor`, `hw-site-fonts-editor`, `hw-color-picker`: the admin pages that change them |
+| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess`/`MockSiteThemeAccess` + `provideHonuwareAccessMock()` |
 
 ## Layering
 
@@ -56,9 +58,10 @@ ng-packagr's build-time cycle detection **and** by ESLint `no-restricted-imports
 
 ```
 foundation → access → { controls, photos, auth } → crud
+                    → theming → theming-editor (also uses controls + photos)
 assistant   (standalone — depends on nothing internal)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth)
+testing     (depends on access + auth + theming)
 ```
 
 Library code may never import from a consuming app.

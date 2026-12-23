@@ -28,9 +28,14 @@ const ALLOWED_BELOW = {
   crud: ['foundation', 'access', 'controls', 'photos', 'auth'],
   assistant: [],
   square: [],
-  testing: ['foundation', 'access', 'auth'],
+  theming: ['foundation', 'access'],
+  'theming-editor': ['foundation', 'access', 'controls', 'photos', 'theming'],
+  testing: ['foundation', 'access', 'auth', 'theming'],
 };
 const ALL_ENTRIES = Object.keys(ALLOWED_BELOW);
+
+// Entries every visitor downloads: Material stays out of them.
+const NO_MATERIAL = ['theming'];
 
 function libraryRestrictedImports(entry) {
   const forbiddenEntries = ALL_ENTRIES.filter(
@@ -43,6 +48,14 @@ function libraryRestrictedImports(entry) {
       message:
         `@honuware/ui/${entry} may import only the entry points below it ` +
         `(${ALLOWED_BELOW[entry].join(', ') || 'none'}) — not a sibling or higher entry.`,
+    });
+  }
+  if (NO_MATERIAL.includes(entry)) {
+    patterns.push({
+      group: ['@angular/material', '@angular/material/*'],
+      message:
+        `@honuware/ui/${entry} is in every visitor's first download, so it must not import ` +
+        'Angular Material. Put what needs it in @honuware/ui/theming-editor.',
     });
   }
   return /** @type {const} */ (['error', { patterns }]);

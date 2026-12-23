@@ -1,0 +1,16 @@
+@use '../editor';
+
+@include editor.shared;
+
+.card {
+  @include editor.card;
+}
+
+.report {
+  @include editor.stack(12px);
+
+  ul {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+}

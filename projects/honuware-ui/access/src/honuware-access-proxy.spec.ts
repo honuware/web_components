@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 
 import { HonuwareAccessProxy } from './honuware-access-proxy';
 
@@ -55,5 +56,19 @@ describe('HonuwareAccessProxy', () => {
     const reset = http.expectOne('/api/reset_password');
     expect(reset.request.body).toEqual({ email: 'a@b.c', secret: 's', new_password: 'pw' });
     reset.flush(null);
+  });
+
+  it('enqueue runs a call from outside in the same queue', () => {
+    let started = false;
+    let answer = '';
+    proxy.getDbSchema().subscribe();
+    proxy.enqueue(() => {
+      started = true;
+      return of('done');
+    }).subscribe((value) => (answer = value));
+
+    expect(started).toBeFalse();
+    http.expectOne('/api/get_db_schema').flush(emptySchema);
+    expect(answer).toBe('done');
   });
 });

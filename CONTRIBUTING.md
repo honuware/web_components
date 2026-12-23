@@ -20,9 +20,10 @@ Each secondary entry point may import **only the entries below it**:
 
 ```
 foundation → access → { controls, photos, auth } → crud
+                    → theming → theming-editor (also uses controls + photos)
 assistant   (standalone — depends on nothing internal)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth)
+testing     (depends on access + auth + theming)
 ```
 
 - **Library code must never import from a consuming app** (no `@core`, `@shared`,
@@ -36,6 +37,9 @@ This is enforced two ways, so a violation fails CI, not just review:
 2. **ESLint** `no-restricted-imports` (`eslint.config.mjs`, `ALLOWED_BELOW`) bars
    app paths and non-downward entry imports. Spec files keep the app-path ban but
    may import `@honuware/ui/testing`.
+
+`theming` is in every visitor's first download, so ESLint also bars Angular
+Material from it. Whatever needs Material goes in `theming-editor`.
 
 If you need something from a higher layer, invert it: depend on a **narrow
 injected seam** (a token/interface) that the higher layer provides, rather than
