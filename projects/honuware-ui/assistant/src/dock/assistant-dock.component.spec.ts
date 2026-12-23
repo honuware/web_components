@@ -336,6 +336,28 @@ describe('AssistantDockComponent', () => {
     });
   });
 
+  it('keeps the focus when a message is refused and the input goes', () => {
+    const { fixture, host, input } = render(1440);
+    const assistant = TestBed.inject(AssistantService);
+    const send = () => {
+      input()!.focus();
+      assistant.draft.set('Hi');
+      assistant.sendDraft();
+      fixture.detectChanges();
+    };
+    api.reply = httpError(409, 'assistant_notice_required');
+    api.status = of(fakeStatus({ notice: { needed: true, version: 21, text: 'New.' } }));
+    send();
+    expect(document.activeElement?.textContent?.trim()).toBe('Before you start');
+    assistant.acknowledgeNotice();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(input());
+    api.reply = httpError(403, 'assistant_unavailable');
+    send();
+    expect(host.textContent).toContain("isn't available to you");
+    expect(host.contains(document.activeElement)).toBeTrue();
+  });
+
   it('closes at sign-out, and loads for whoever signs in next', () => {
     const { fixture, dock, launcher, input } = render(1440);
     const assistant = TestBed.inject(AssistantService);

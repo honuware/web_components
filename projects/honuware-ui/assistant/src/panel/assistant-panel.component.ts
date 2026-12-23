@@ -88,6 +88,7 @@ export class AssistantPanelComponent implements OnInit {
     effect(() => {
       // What the keyboard is on goes when one of these changes, so it moves to what comes instead.
       this.assistant.phase();
+      this.assistant.needsNotice();
       if (this.host.nativeElement.contains(document.activeElement)) untracked(() => this.focus());
     });
     effect(() => {
