@@ -5,9 +5,10 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { FkPickerComponent } from '@honuware/ui/controls';
-import { ManagedVideo, VideoInput, VideoVisibility } from '@honuware/ui/access';
+import { HONUWARE_CRUD_ACCESS, ManagedVideo, VideoInput, VideoVisibility } from '@honuware/ui/access';
 import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { By } from '@angular/platform-browser';
+import { Subject, throwError } from 'rxjs';
 
 import { VIDEO_URL_HELP } from '../video-url';
 import { HwVideoFormComponent } from './video-form.component';
@@ -201,6 +202,26 @@ describe('HwVideoFormComponent', () => {
     expect(saved.length).toBe(1);
   });
 
+  it('saves once, however often Save is pressed while it waits', () => {
+    open();
+    type('title', 'Foot Locks');
+    type('link', LINK);
+    const answer = new Subject<number>();
+    const create = spyOn(access, 'createVideo').and.returnValue(answer);
+    save();
+    expect([button('Save').disabled, button('Cancel').disabled]).toEqual([true, true]);
+    // Enter in a field submits without the button.
+    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(create).toHaveBeenCalledTimes(1);
+
+    answer.next(7);
+    answer.complete();
+    fixture.detectChanges();
+    expect(saved).toEqual([7]);
+    expect([button('Save').disabled, button('Cancel').disabled]).toEqual([false, false]);
+  });
+
   it('shows the video it is given, and sends back what it does not show', () => {
     open({
       id: 7, title: 'Foot Locks', source_url: LINK, description: 'Two ways in.',
@@ -257,6 +278,30 @@ describe('HwVideoFormComponent', () => {
       page.querySelector<HTMLButtonElement>('button[aria-label="Remove gold"]')!.click();
       fixture.detectChanges();
       expect(chosen()).toEqual(['staff_access']);
+      save();
+      expect(access.videos[0].permission_ids).toEqual([9]);
+    });
+
+    it('keeps the focus beside the picker as permissions come and go', async () => {
+      open({ visibility: 'permission', permission_ids: [4] });
+      document.body.appendChild(page);
+      choosePermission('9');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(page.querySelector('button[aria-label="Remove staff_access"]'));
+      page.querySelector<HTMLButtonElement>('button[aria-label="Remove staff_access"]')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(page.querySelector('hw-fk-picker input'));
+    });
+
+    it('shows and saves their numbers when their names cannot be loaded', async () => {
+      open();
+      spyOn(TestBed.inject(HONUWARE_CRUD_ACCESS), 'resolveFkDisplay').and.returnValue(throwError(() => ({ status: 403 })));
+      type('title', 'Foot Locks');
+      type('link', LINK);
+      await chooseWhoCanWatch('People with a permission');
+      choosePermission('9');
+      expect(page.querySelector('.video-form__chosen li > span')!.textContent).toBe('Permission 9');
       save();
       expect(access.videos[0].permission_ids).toEqual([9]);
     });

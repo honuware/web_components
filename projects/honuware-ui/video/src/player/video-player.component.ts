@@ -59,7 +59,7 @@ export class HwVideoPlayerComponent {
   readonly posterUrl = input('');
   /** Always muted: browsers don't start a video with sound by itself. */
   readonly autoplay = input(false, { transform: booleanAttribute });
-  /** YouTube only: starts with captions on. Off leaves it to the viewer's own YouTube setting. */
+  /** YouTube only: starts with captions on, for the next video to be shown. Off leaves it to the viewer's own YouTube setting. */
   readonly showCaptions = input(false, { transform: booleanAttribute });
   readonly controls = input(true, { transform: booleanAttribute });
 

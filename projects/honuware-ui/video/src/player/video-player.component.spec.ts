@@ -283,6 +283,46 @@ describe('HwVideoPlayerComponent', () => {
       expect(request).toHaveBeenCalled();
     });
 
+    // The browser's side of it: what is full screen now, and the news that it changed.
+    function browserShows(element: Element | null): void {
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => element });
+      document.dispatchEvent(new Event('fullscreenchange'));
+      fixture.detectChanges();
+    }
+    const pressed = () => button('Full screen').getAttribute('aria-pressed');
+    const fillsWindow = () => player().classList.contains('hw-video-player--full');
+
+    // Uncovers the browser's own property again.
+    afterEach(() => delete (document as { fullscreenElement?: Element | null }).fullscreenElement);
+
+    it('follows the browser in and out, however it was asked', () => {
+      browserShows(player());
+      expect([pressed(), fillsWindow()]).toEqual(['true', true]);
+      browserShows(null);
+      expect([pressed(), fillsWindow()]).toEqual(['false', false]);
+      browserShows(document.body);
+      expect([pressed(), fillsWindow()]).withContext('something else is full screen').toEqual(['false', false]);
+    });
+
+    it("leaves the browser's full screen when pressed again", () => {
+      const exit = spyOn(document, 'exitFullscreen').and.resolveTo();
+      browserShows(player());
+      click('Full screen');
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(pressed()).withContext('until the browser says it has left').toBe('true');
+      browserShows(null);
+      expect(pressed()).toBe('false');
+    });
+
+    it('fills the window when the browser refuses', async () => {
+      player().requestFullscreen = () => Promise.reject(new TypeError('not allowed'));
+      click('Full screen');
+      expect(fillsWindow()).toBeFalse();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect([pressed(), fillsWindow()]).toEqual(['true', true]);
+    });
+
     it('fills the window where the browser has no full screen, until pressed again or Escape', () => {
       Object.defineProperty(player(), 'requestFullscreen', { value: undefined });
       const full = () => player().classList.contains('hw-video-player--full');

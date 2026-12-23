@@ -98,6 +98,25 @@ describe('HwVideoManageComponent', () => {
     expect(page.textContent).not.toContain('Saved.');
   });
 
+  it('moves the focus to the form, and back to Add video when it closes', async () => {
+    open([{ id: 7 }]);
+    document.body.appendChild(page);
+    click('Edit');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(page.querySelector('h2'));
+    click('Cancel');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button('Add video'));
+
+    click('Add video');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(page.querySelector('h2'));
+    form().saved.emit(7);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button('Add video'));
+  });
+
   it("opens the share links with the site's own page for them", () => {
     open([{ id: 7 }]);
     fixture.componentRef.setInput('sharePage', '/shared');
@@ -132,6 +151,16 @@ describe('HwVideoManageComponent', () => {
       click('Delete');
       expect(page.textContent).toContain('No videos yet. Add one from a YouTube link.');
       expect(page.textContent).toContain('Deleted.');
+    });
+
+    it('moves the focus to Add video, as the button it was on is gone', async () => {
+      open([{ title: 'Foot Locks' }]);
+      document.body.appendChild(page);
+      answerDialog(true);
+      button('Delete').focus();
+      click('Delete');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button('Add video'));
     });
 
     it('keeps the row and says so when it fails', () => {

@@ -41,6 +41,15 @@ describe('HwVideoWatchComponent', () => {
     expect(media.youTubeFrames.length).toBe(1);
   });
 
+  it('starts with captions only when the site asks for them', () => {
+    setUp([{ id: 7 }, { id: 8, source_url: 'https://youtu.be/aqz-KE-bpKQ' }]);
+    show({ videoId: 7 });
+    expect(media.youTube.address).not.toContain('cc_load_policy');
+    fixture.componentRef.setInput('showCaptions', true);
+    show({ videoId: 8 });
+    expect(media.youTube.address).toContain('&cc_load_policy=1');
+  });
+
   it('shows a file with its poster', () => {
     setUp([{ id: 7, source_url: 'https://cdn.example.com/tour.mp4', poster_photo_id: 31 }]);
     show({ videoId: 7 });
