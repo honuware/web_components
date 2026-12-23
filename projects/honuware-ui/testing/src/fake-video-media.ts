@@ -103,7 +103,7 @@ export class FakeVideoElement {
     this.element = document.createElement('video');
     const held = this.held;
     const announce = (name: string) => this.element.dispatchEvent(new Event(name));
-    Object.defineProperties(this.element, {
+    const properties: PropertyDescriptorMap = {
       src: { get: () => held.src, set: (address: string) => (held.src = address) },
       poster: { value: '', writable: true },
       paused: { get: () => held.paused },
@@ -152,7 +152,11 @@ export class FakeVideoElement {
           }
         },
       },
-    });
+    };
+    for (const [name, property] of Object.entries(properties)) {
+      // Configurable, so a spec can make one of them misbehave.
+      Object.defineProperty(this.element, name, { ...property, configurable: true });
+    }
   }
 
   load(duration = 120): void {

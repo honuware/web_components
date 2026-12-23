@@ -1,0 +1,27 @@
+@if (video(); as video) {
+  <article class="video-watch">
+    <h1 class="video-watch__title">{{ video.title }}</h1>
+    <hw-video-player
+      [playback]="video.playback"
+      [title]="video.title"
+      [posterUrl]="posterUrl()"
+      [showCaptions]="showCaptions()"
+    />
+    @if (video.description) {
+      <p class="video-watch__description">{{ video.description }}</p>
+    }
+  </article>
+} @else if (problem() === 'missing') {
+  <p class="video-watch__message" role="status">This video isn't available.</p>
+} @else if (problem()) {
+  <p class="video-watch__message" role="alert">
+    @if (problem() === 'too-many-tries') {
+      Too many tries. Wait a few minutes, then try again.
+    } @else {
+      The video couldn't be loaded.
+    }
+  </p>
+  <button mat-stroked-button type="button" (click)="tryAgain()">Try again</button>
+} @else {
+  <mat-spinner diameter="32" aria-label="Loading the video"></mat-spinner>
+}
