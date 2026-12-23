@@ -286,7 +286,7 @@ describe('SiteBrandingService', () => {
       ],
       stylesheets: ['https://fonts.example/css?family=A:wght@400;700'],
       faces: [{
-        family: 'Studio Sans', weight: 400, style: 'normal', format: 'woff2',
+        family: 'Example Sans', weight: 400, style: 'normal', format: 'woff2',
         url: '/api/site_font_face/9',
       }],
     };
@@ -311,7 +311,7 @@ describe('SiteBrandingService', () => {
       expect(added('link[rel="preconnect"]').map((l) => l.getAttribute('crossorigin')))
         .toEqual([null, 'anonymous']);
       expect(hrefs('stylesheet')).toEqual(FONTS.stylesheets);
-      expect(rules()).toContain("font-family:'Studio Sans'");
+      expect(rules()).toContain("font-family:'Example Sans'");
 
       answer = () => of(siteInfo());
       branding.refresh().subscribe();
@@ -355,7 +355,7 @@ describe('SiteBrandingService', () => {
 
       branding.applyFonts({ ...FONTS, preconnects: [] });
       expect(hrefs('stylesheet')).toEqual(FONTS.stylesheets);
-      expect(rules()).toContain('Studio Sans');
+      expect(rules()).toContain('Example Sans');
 
       branding.applyFonts({ ...NONE, stylesheets: ['https://fonts.example/css?family=B'] });
       expect(hrefs('stylesheet')).toEqual([...FONTS.stylesheets, 'https://fonts.example/css?family=B']);

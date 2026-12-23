@@ -47,7 +47,7 @@ describe('theme-safety', () => {
 
   it('allows every kind of value the server sends', () => {
     for (const value of [
-      '#5e2a8c', '8px', '0.875rem', '0', '700', "'Studio Sans', Georgia, serif", '"Inter", system-ui',
+      '#5e2a8c', '8px', '0.875rem', '0', '700', "'Example Sans', Georgia, serif", '"Inter", system-ui',
     ]) {
       expect(isSafeThemeValue(value)).withContext(value).toBeTrue();
     }
@@ -71,13 +71,13 @@ describe('theme-safety', () => {
 
   describe('fontFaceRule', () => {
     const face = {
-      family: 'Studio Sans', weight: 600, style: 'italic', format: 'woff2',
+      family: 'Example Sans', weight: 600, style: 'italic', format: 'woff2',
       url: '/api/site_font_face/9',
     };
 
     it('writes the rule', () => {
       expect(fontFaceRule(face)).toBe(
-        "@font-face{font-family:'Studio Sans';src:url('/api/site_font_face/9') format('woff2');"
+        "@font-face{font-family:'Example Sans';src:url('/api/site_font_face/9') format('woff2');"
         + 'font-weight:600;font-style:italic;font-display:swap;}');
     });
 
