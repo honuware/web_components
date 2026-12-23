@@ -25,7 +25,7 @@ import {
   SiteThemeFontFamily,
   SiteThemeGroup,
 } from '@honuware/ui/access';
-import { SiteBrandingService, isSafeThemeValue } from '@honuware/ui/theming';
+import { SiteBrandingService, isSafeThemeValue, isThemeProperty } from '@honuware/ui/theming';
 
 import { ColorPickerComponent } from '../color-picker/color-picker.component';
 import { resolveCssColor } from '../color-picker/css-color-names';
@@ -156,7 +156,9 @@ export class SiteThemeEditorComponent implements OnInit {
   private show(admin: SiteThemeAdmin): void {
     this.admin = admin;
     this.fontFamilies = admin.font_families;
-    this.themeFields = admin.theme;
+    // The names go into the samples' styles, so one that isn't a custom property
+    // would restyle the page itself. The editor leaves that field out.
+    this.themeFields = admin.theme.filter((field) => isThemeProperty(field.css_variable ?? ''));
     this.stored = Object.fromEntries([...admin.content, ...admin.theme].map((f) => [f.key, f.value]));
     this.values = { ...this.stored };
     this.arrange();

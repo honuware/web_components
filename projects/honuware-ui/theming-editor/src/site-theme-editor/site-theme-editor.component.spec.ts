@@ -226,6 +226,27 @@ describe('SiteThemeEditorComponent', () => {
     expect(get('sample-palette')!.innerHTML).not.toContain('evil');
   });
 
+  it('leaves out a field whose name is a real CSS property, and never sets it', async () => {
+    access.getTheme().subscribe((admin) => {
+      const primary = admin.theme.find((f) => f.key === 'site_theme_primary')!;
+      spyOn(access, 'getTheme').and.returnValue(of({
+        ...admin,
+        theme: [...admin.theme, { ...primary, key: 'site_theme_bad', value: 'fixed', css_variable: 'position' }],
+      }));
+    });
+    const setProperty = spyOn(CSSStyleDeclaration.prototype, 'setProperty').and.callThrough();
+    const { component, tab, get, element } = render();
+    await tab('Colors');
+    expect(component.themeFields.length).toBeGreaterThan(0);
+    expect(component.themeFields.map((f) => f.key)).not.toContain('site_theme_bad');
+    expect(get('color-site_theme_primary')).not.toBeNull();
+    expect(get('color-site_theme_bad')).toBeNull();
+    const samples = Array.from(element.querySelectorAll<HTMLElement>('.sample'));
+    expect(samples.length).toBeGreaterThan(0);
+    for (const sample of samples) expect(sample.style.position).toBe('');
+    expect(setProperty.calls.allArgs().filter(([name]) => name === 'position')).toEqual([]);
+  });
+
   it('shows the contrast of each color with the one it is paired with', async () => {
     Object.assign(access.values, { site_theme_primary: '#5e2a8c', site_theme_background: '#fbf7f2' });
     const { tab, text, get } = render();
