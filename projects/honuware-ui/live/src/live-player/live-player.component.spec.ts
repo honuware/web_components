@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { ManagedLiveSession } from '@honuware/ui/access';
-import { FakeVideoMedia, MockLiveAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { FakeLiveMedia, FakePeerLinks, FakeVideoMedia, MockLiveAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { HONUWARE_VIDEO_MEDIA } from '@honuware/ui/video';
 
+import { HONUWARE_PEER_LINKS } from '../connection/peer-link';
+import { HONUWARE_LIVE_MEDIA } from '../media/live-media';
 import { HwLivePlayerComponent } from './live-player.component';
 
 const HOUR_IN_MICROSECONDS = 3_600_000_000;
@@ -25,6 +27,8 @@ describe('HwLivePlayerComponent', () => {
           video: { videos: [{ id: 7, source_url: `https://youtu.be/${RECORDING}` }, { id: 8, source_url: `https://youtu.be/${BROADCAST}` }] },
         }, (mocks) => (access = mocks.live)),
         { provide: HONUWARE_VIDEO_MEDIA, useValue: media },
+        { provide: HONUWARE_LIVE_MEDIA, useValue: new FakeLiveMedia() },
+        { provide: HONUWARE_PEER_LINKS, useValue: new FakePeerLinks() },
       ],
     });
     access.failNextWith = options.failure ?? null;
@@ -241,6 +245,37 @@ describe('HwLivePlayerComponent', () => {
     fixture.detectChanges();
     expect(page.querySelector('h1')!.textContent).toBe('Sunday Q&A');
     expect(page.querySelector('hw-video-player')).toBeNull();
+    leave();
+  }));
+
+  it('offers joining only when the site does, and only until the session is over', fakeAsync(() => {
+    open({ status: 'live' });
+    expect(page.querySelector('hw-raise-hand')).toBeNull();
+    fixture.componentRef.setInput('joining', true);
+    fixture.detectChanges();
+    expect(button('Ask to join')).toBeDefined();
+    access.endLiveSession(1);
+    wait(15_000);
+    expect(page.querySelector('hw-raise-hand')).toBeNull();
+    leave();
+  }));
+
+  it('gives an invited guest the stage in place of the player, and the player back when they leave', fakeAsync(() => {
+    open({ status: 'live' });
+    access.participants.push({
+      id: 5, session_id: 1, person_id: 1, name: 'Ada', status: 'invited', requested_at: 1, invited_at: 1,
+      on_stage_at: null, closed_at: null, agreed_to_recording: true, agreed_to_being_shown: true,
+      confirmed_adult: true, consented_at: 1, consent_version: 'v1',
+    });
+    fixture.componentRef.setInput('joining', true);
+    fixture.detectChanges();
+    expect(page.querySelector('hw-guest-stage')).not.toBeNull();
+    expect(page.querySelector('hw-video-player')).toBeNull();
+    button('Leave')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('hw-guest-stage')).toBeNull();
+    expect(page.querySelector('hw-video-player')).not.toBeNull();
+    expect(button('Ask to join')).toBeDefined();
     leave();
   }));
 

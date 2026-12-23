@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   NgZone,
+  booleanAttribute,
   computed,
   effect,
   inject,
@@ -15,6 +16,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { HONUWARE_LIVE_ACCESS, PlaybackDescriptor, WatchableLiveSession } from '@honuware/ui/access';
 import { HwVideoPlayerComponent } from '@honuware/ui/video';
 
+import { HwGuestStageComponent } from '../guest-stage/guest-stage.component';
+import { HwRaiseHandComponent } from '../raise-hand/raise-hand.component';
 import { RepeatedRequest } from '../repeated-request';
 import { formatSessionStart, formatTimeLeft, millisecondsUntil } from '../session-time';
 
@@ -32,7 +35,7 @@ const CHECK_EVERY_MS_HIDDEN = 60_000;
   selector: 'hw-live-player',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HwVideoPlayerComponent, MatButtonModule, MatProgressSpinnerModule],
+  imports: [HwGuestStageComponent, HwRaiseHandComponent, HwVideoPlayerComponent, MatButtonModule, MatProgressSpinnerModule],
   templateUrl: './live-player.component.html',
   styleUrls: ['./live-player.component.scss'],
   host: { '(document:visibilitychange)': 'onVisibilityChange()' },
@@ -41,12 +44,20 @@ export class HwLivePlayerComponent {
   /** A number, or the text of one as a route gives it. */
   readonly sessionId = input.required<number | string | null | undefined>();
 
+  /**
+   * Whether viewers may ask to come on camera. While they are on, hw-guest-stage
+   * takes the player's place: the broadcast is some seconds behind what they hear.
+   */
+  readonly joining = input(false, { transform: booleanAttribute });
+
   protected readonly session = signal<WatchableLiveSession | null>(null);
   protected readonly problem = signal<'missing' | 'failed' | null>(null);
   /** What the player has, or null for no player. */
   protected readonly playback = signal<PlaybackDescriptor | null>(null);
   /** There is a recording, and the end of the broadcast is still playing. */
   protected readonly recordingWaits = signal(false);
+
+  protected readonly onStage = signal(false);
 
   private readonly now = signal(Date.now());
   protected readonly timeLeft = computed(() => {
@@ -70,6 +81,7 @@ export class HwLivePlayerComponent {
       this.session.set(null);
       this.playback.set(null);
       this.recordingWaits.set(false);
+      this.onStage.set(false);
       this.problem.set(null);
       if (!/^[1-9]\d{0,14}$/.test(id)) {
         // Not an ID at all, so there's nothing to ask the server.

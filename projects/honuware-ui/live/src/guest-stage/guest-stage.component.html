@@ -1,0 +1,75 @@
+<section class="guest-stage" aria-label="On camera">
+  @if (step() === 'loading') {
+    <mat-spinner diameter="32" aria-label="Loading"></mat-spinner>
+  } @else {
+    @if (step() === 'stage') {
+      <video class="guest-stage__host" [hwMediaStream]="hostStream()" autoplay playsinline aria-label="The host"></video>
+      <p class="guest-stage__status" role="status">{{ connectionText() }}</p>
+      @if (blocked()) {
+        <p class="guest-stage__problem" role="alert">{{ blockedText }}</p>
+        <button mat-stroked-button type="button" (click)="tryAgain()">Try again</button>
+      }
+      @if (others().length > 0) {
+        <p>On stage with you: {{ others().join(', ') }}</p>
+      }
+    } @else {
+      <h2 class="guest-stage__title">Check your camera and microphone</h2>
+      <p>Nobody else sees or hears you yet.</p>
+    }
+
+    @if (stream(); as stream) {
+      <!-- As in a mirror, which is how people know themselves. Others see them the right way round. -->
+      <video
+        class="guest-stage__own"
+        [class.guest-stage__own--small]="step() === 'stage'"
+        [hwMediaStream]="stream"
+        [muted]="true"
+        autoplay
+        playsinline
+        aria-label="Your own picture"
+      ></video>
+    } @else {
+      <button mat-raised-button color="primary" type="button" (click)="open()">Turn on camera and microphone</button>
+    }
+
+    @if (problem()) {
+      <p class="guest-stage__problem" role="alert">{{ problem() }}</p>
+    }
+
+    @if (step() === 'check' && stream()) {
+      <label class="guest-stage__level">
+        <span>Microphone level: speak, and it should move</span>
+        <meter min="0" max="1" [value]="level()"></meter>
+      </label>
+      <label class="guest-stage__device">
+        <span>Camera</span>
+        <select (change)="chooseCamera($event.target)">
+          @for (camera of devices().cameras; track camera.id) {
+            <option [value]="camera.id" [selected]="isUsing('video', camera.id)">{{ camera.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="guest-stage__device">
+        <span>Microphone</span>
+        <select (change)="chooseMicrophone($event.target)">
+          @for (microphone of devices().microphones; track microphone.id) {
+            <option [value]="microphone.id" [selected]="isUsing('audio', microphone.id)">{{ microphone.label }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    <div class="guest-stage__actions">
+      @if (step() === 'check' && stream()) {
+        <button mat-raised-button color="primary" type="button" [disabled]="busy()" disabledInteractive (click)="goOnStage()">
+          Go on stage
+        </button>
+      }
+      @if (step() === 'stage') {
+        <button mat-stroked-button type="button" [attr.aria-pressed]="muted()" (click)="toggleMuted()">Mute</button>
+        <button mat-stroked-button type="button" [attr.aria-pressed]="cameraOff()" (click)="toggleCamera()">Camera off</button>
+      }
+      <button mat-stroked-button type="button" [disabled]="busy()" disabledInteractive (click)="leave()">Leave</button>
+    </div>
+  }
+</section>

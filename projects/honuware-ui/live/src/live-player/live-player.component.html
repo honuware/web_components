@@ -2,7 +2,9 @@
   <article class="live-player">
     <h1 class="live-player__title">{{ session.title }}</h1>
 
-    @if (playback(); as playback) {
+    @if (onStage()) {
+      <hw-guest-stage [sessionId]="session.id" (left)="onStage.set(false)" />
+    } @else if (playback(); as playback) {
       <hw-video-player [playback]="playback" [title]="session.title" [live]="session.status === 'live'" />
     }
 
@@ -38,6 +40,10 @@
     }
     @if (recordingWaits()) {
       <button mat-stroked-button type="button" (click)="watchRecording()">Watch the recording</button>
+    }
+
+    @if (joining() && !onStage() && (session.status === 'scheduled' || session.status === 'live')) {
+      <hw-raise-hand [sessionId]="session.id" (invited)="onStage.set(true)" />
     }
 
     @if (session.description) {

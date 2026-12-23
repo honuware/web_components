@@ -31,7 +31,13 @@ module.exports = function (config) {
     customLaunchers: {
       ChromeHeadlessNoSandbox: {
         base: 'ChromeHeadless',
-        flags: ['--no-sandbox', '--disable-gpu'],
+        flags: [
+          '--no-sandbox',
+          '--disable-gpu',
+          // Two connections in one page find each other by this machine's own
+          // address. Chrome hides that behind a name only a network can look up.
+          '--disable-features=WebRtcHideLocalIpsWithMdns',
+        ],
       },
     },
     restartOnFileChange: true,
