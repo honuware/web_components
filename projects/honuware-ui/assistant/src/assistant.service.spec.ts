@@ -332,6 +332,27 @@ describe('AssistantService', () => {
       expect(api.named('sendMessage')[1][3]).toEqual(adapters.page);
     }));
 
+    it("that failed in an earlier conversation aren't told in a new one", fakeAsync(() => {
+      adapters.instead.open = () => Promise.reject(new AssistantActionError('No such page.'));
+      api.reply = of(fakeReply({ actions: [OPEN] }));
+      send('Open it');
+      flush();
+      assistant.newConversation();
+      // And one that only fails once the new conversation has begun.
+      let fail = () => undefined as void;
+      adapters.instead.open = () => new Promise<void>((_, reject) => { fail = () => reject(new Error()); });
+      send('Open it');
+      tick();
+      assistant.newConversation();
+      api.started = of({ conversation_id: 8 });
+      api.reply = of(fakeReply({ conversation_id: 8 }));
+      send('Hi');
+      fail();
+      flush();
+      send('Again');
+      expect(api.named('sendMessage').map((call) => call[3])).toEqual(Array(4).fill(adapters.page));
+    }));
+
     it('still to run at sign-out are dropped', fakeAsync(() => {
       let opened = () => undefined as void;
       adapters.instead.open = () => new Promise<void>((resolve) => { opened = resolve; });

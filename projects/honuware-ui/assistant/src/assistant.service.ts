@@ -176,7 +176,6 @@ export class AssistantService {
     this.acknowledgingNow.set(false);
     this.messagesLeftNow.set(null);
     this.draft.set('');
-    this.failures = [];
     this.forgetConversation();
   }
 
@@ -384,10 +383,9 @@ export class AssistantService {
     if (reply.conversation_over) this.addNotice('Your next message starts a new conversation.');
     this.messagesLeftNow.set(reply.messages_left ?? this.messagesLeftNow());
     this.statusNow.update((status) => status && { ...status, limit: null });
-    const requests = this.requests;
     void this.runner.run(reply.actions).then((failures) => {
-      // Someone else may have signed in meanwhile.
-      if (this.requests === requests) {
+      // They may have started a new conversation meanwhile, or someone else may have signed in.
+      if (this.conversationId === reply.conversation_id) {
         this.failures = [...this.failures, ...failures].slice(-MOST_FAILURES);
       }
     });
@@ -543,6 +541,7 @@ export class AssistantService {
     this.cardTimers.forEach((timer) => clearTimeout(timer));
     this.cardTimers.clear();
     this.rememberConversation(null);
+    this.failures = [];
     this.entriesNow.set([]);
     this.anchorNow.set(null);
     this.problemNow.set('');
