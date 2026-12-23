@@ -4,7 +4,7 @@ import { Subject, of } from 'rxjs';
 
 import { FakeAdapters, FakeAssistantApi, NOTICE_TEXT, fakeReply, fakeStatus, httpError } from '../assistant-fakes';
 import { ASSISTANT_API, ASSISTANT_NAVIGATION } from '../assistant-tokens';
-import { AssistantService } from '../assistant.service';
+import { ASSISTANT_CARD_LIFE_MS, AssistantService } from '../assistant.service';
 import { AssistantReply, AssistantStatus } from '../assistant.types';
 import { AssistantPanelComponent } from './assistant-panel.component';
 
@@ -177,6 +177,73 @@ describe('AssistantPanelComponent', () => {
     ask('Hi');
     element.querySelector<HTMLButtonElement>('[aria-label="Good answer"]')!.click();
     expect(api.named('sendFeedback')).toEqual([['sendFeedback', 100, 'up', '']]);
+  });
+
+  describe('keeps the focus in the conversation', () => {
+    function writeNote({ element, find, button, fixture, ask }: ReturnType<typeof render>) {
+      ask('Hi');
+      element.querySelector<HTMLButtonElement>('[aria-label="Bad answer"]')!.click();
+      fixture.detectChanges();
+      const note = find<HTMLTextAreaElement>('hw-assistant-feedback textarea')!;
+      note.value = 'Wrong price';
+      note.focus();
+      return { note, send: button('Send feedback')! };
+    }
+
+    it('when a note has been sent and its form goes', async () => {
+      const rendered = render();
+      const { fixture, element, find } = rendered;
+      const { send } = writeNote(rendered);
+      const held = new Subject<unknown>();
+      api.rated = held;
+      send.focus();
+      send.click();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(send);
+      held.next({});
+      await fixture.whenStable();
+      expect(element.textContent).toContain("Thanks, that's been sent.");
+      expect(document.activeElement).toBe(find('[role=log]'));
+    });
+
+    it("when a thumbs down couldn't be saved and the note's form goes", async () => {
+      const held = new Subject<unknown>();
+      api.rated = held;
+      const rendered = render();
+      const { fixture, find } = rendered;
+      const { note } = writeNote(rendered);
+      expect(document.activeElement).toBe(note);
+      held.error({ status: 500 });
+      await fixture.whenStable();
+      expect(find('hw-assistant-feedback textarea')).toBeNull();
+      expect(document.activeElement).toBe(find('[role=log]'));
+    });
+
+    it('when a card expires and its buttons go', fakeAsync(() => {
+      api.reply = of(fakeReply({ text: '', card: { action_id: 5, card: { title: 'Change it' }, expires_us: 0 } }));
+      const { fixture, find, button, words, ask } = render();
+      ask('Change it');
+      button('Confirm')!.focus();
+      tick(ASSISTANT_CARD_LIFE_MS);
+      fixture.detectChanges();
+      expect(words('card-status')).toContain('This has expired.');
+      expect(document.activeElement).toBe(find('[role=log]'));
+      TestBed.inject(AssistantService).reset();
+      flush();
+    }));
+
+    it("but doesn't take it from the input", async () => {
+      const rendered = render();
+      const { fixture, input } = rendered;
+      const { send } = writeNote(rendered);
+      const held = new Subject<unknown>();
+      api.rated = held;
+      send.click();
+      input().focus();
+      held.next({});
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(input());
+    });
   });
 
   describe('the input', () => {

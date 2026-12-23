@@ -97,6 +97,14 @@ export class AssistantPanelComponent implements OnInit {
       // Once it's drawn: the input is still off until then.
       afterNextRender(() => this.focusTarget()?.nativeElement.focus(), { injector: this.injector });
     });
+    effect(() => {
+      // A note that's been sent takes its form with it, and a card that expires its buttons.
+      this.assistant.entries();
+      if (!untracked(this.log)?.nativeElement.contains(document.activeElement)) return;
+      afterNextRender(() => {
+        if (!document.activeElement || document.activeElement === document.body) this.focusLog();
+      }, { injector: this.injector });
+    });
   }
 
   ngOnInit(): void {
