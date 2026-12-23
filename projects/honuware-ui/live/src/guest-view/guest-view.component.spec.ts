@@ -106,6 +106,17 @@ describe('HwGuestViewComponent', () => {
     fixture.destroy();
   }));
 
+  it('hangs up on one guest when given the key of another', fakeAsync(() => {
+    open();
+    let other = '';
+    access.participants.push({ ...access.participants[0], id: 6, person_id: 2 });
+    access.createLiveGuestViewKey(6).subscribe((made) => (other = made));
+    fixture.componentRef.setInput('viewKey', other);
+    fixture.detectChanges();
+    expect(peers.links.map((link) => link.state())).toEqual(['closed', 'connecting']);
+    fixture.destroy();
+  }));
+
   it('hangs up when its page is closed', fakeAsync(() => {
     open();
     window.dispatchEvent(new Event('pagehide'));

@@ -174,6 +174,22 @@ describe('HwRaiseHandComponent', () => {
     fixture.destroy();
   }));
 
+  it('says when joining is not available, and goes when the session does', fakeAsync(() => {
+    open({ participants: [{ person_id: 1 }] });
+    access.sessions = [];
+    access.participants = [];
+    wait(5000);
+    expect(page.textContent!.trim()).toBe('');
+    fixture.destroy();
+
+    const failing = TestBed.createComponent(HwRaiseHandComponent);
+    failing.componentRef.setInput('sessionId', 1);
+    access.failNextWith = { status: 500 };
+    failing.detectChanges();
+    expect(failing.nativeElement.querySelector('[role=alert]').textContent).toBe("Joining isn't available right now.");
+    failing.destroy();
+  }));
+
   it('fits a 320 px page with no sideways scrolling', () => {
     open({ consent: { text: 'x'.repeat(200) } });
     click('Ask to join');

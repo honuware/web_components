@@ -209,6 +209,18 @@ describe('HwVideoChapterEditorComponent', () => {
     expect(rows().length).toBe(1);
   });
 
+  it('saves nothing on Cancel, also when it could not be loaded', () => {
+    for (const failure of [null, { status: 500 }]) {
+      TestBed.resetTestingModule();
+      open([{ start_ms: 0, title: 'Hello' }], {}, failure);
+      let cancelled = 0;
+      fixture.componentInstance.cancelled.subscribe(() => cancelled++);
+      click('Cancel');
+      expect(cancelled).toBe(1);
+      expect(saved).toBe(0);
+    }
+  });
+
   it('fits a 320 px page with no sideways scrolling, whatever the title', () => {
     open([{ start_ms: 0, title: 'x'.repeat(200) }]);
     page.style.width = '320px';

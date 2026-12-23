@@ -183,6 +183,30 @@ describe('HwHostQueueComponent', () => {
     fixture.destroy();
   }));
 
+  it('says when the guests could not be loaded, and keeps trying', fakeAsync(() => {
+    open([{ id: 1, name: 'Ada' }]);
+    const again = TestBed.createComponent(HwHostQueueComponent);
+    again.componentRef.setInput('sessionId', 1);
+    access.failNextWith = { status: 500 };
+    again.detectChanges();
+    const text = () => (again.nativeElement as HTMLElement).textContent;
+    expect(text()).toContain("The guests couldn't be loaded.");
+    tick(5000);
+    again.detectChanges();
+    expect(text()).toContain('Ada');
+    expect(text()).not.toContain("couldn't be loaded");
+    again.destroy();
+    fixture.destroy();
+  }));
+
+  it('shows the guests of another session when given one', fakeAsync(() => {
+    open([{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo', session_id: 2 }], { sessions: [{ id: 1 }, { id: 2 }] });
+    fixture.componentRef.setInput('sessionId', 2);
+    fixture.detectChanges();
+    expect(names('Asking to join')).toEqual(['Bo']);
+    fixture.destroy();
+  }));
+
   it('fits a 320 px page with no sideways scrolling, whatever the name', fakeAsync(() => {
     open([{ id: 1, name: 'A'.repeat(80) }, { id: 2, name: 'B'.repeat(80), status: 'on_stage' }]);
     page.style.width = '320px';

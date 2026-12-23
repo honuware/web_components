@@ -233,4 +233,12 @@ describe('HwVideoManageComponent', () => {
     page.style.width = '320px';
     expect(page.scrollWidth).toBeLessThanOrEqual(320);
   });
+
+  it('fits a 320 px page with the chapters of a video open, whatever its title', () => {
+    open([{ title: 'x'.repeat(200) }]);
+    page.style.width = '320px';
+    click('Chapters');
+    expect(page.querySelector('h2')!.textContent).toBe(`Chapters of ${'x'.repeat(200)}`);
+    expect(page.scrollWidth).toBeLessThanOrEqual(320);
+  });
 });

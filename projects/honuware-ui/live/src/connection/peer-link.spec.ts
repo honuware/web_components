@@ -253,6 +253,23 @@ describe('PeerLink', () => {
       expect(connection().candidates).toEqual(['bad', 'good']);
     }));
 
+    it('starts afresh when the other side does while it is still making its offer', fakeAsync(() => {
+      // What a browser does with a step on a connection that closed meanwhile: it never ends.
+      const really = StubConnection.prototype.setLocalDescription;
+      const making = spyOn(StubConnection.prototype, 'setLocalDescription').and.returnValue(new Promise<void>(() => undefined));
+      link = new BrowserPeerLink(optionsFor(true, ['audio'], [], (signal) => sent.push(signal)));
+      link.start();
+      tick();
+      expect(sentKinds()).toEqual(['bye']);
+      making.and.callFake(function (this: StubConnection) {
+        return really.call(this);
+      });
+      link.receive({ kind: 'bye', body: '' });
+      tick();
+      expect(StubConnection.made.map(({ isClosed }) => isClosed)).toEqual([true, false]);
+      expect(sentKinds()).toEqual(['bye', 'offer']);
+    }));
+
     it('ignores what makes no sense', fakeAsync(() => {
       startOffering();
       for (const body of ['', 'not JSON', 'null', '{}', '{"connection": 3}']) {

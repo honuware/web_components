@@ -327,6 +327,41 @@ describe('HwGuestStageComponent', () => {
     fixture.destroy();
   }));
 
+  it('ends when the server no longer knows them, or the session, and stays through any other failure', fakeAsync(() => {
+    for (const status of [401, 404, 500]) {
+      TestBed.resetTestingModule();
+      open();
+      goOnStage();
+      spyOn(access, 'getLiveParticipation').and.returnValue(throwError(() => ({ status })));
+      wait(5000);
+      expect(left).withContext(`${status}`).toBe(status === 500 ? 0 : 1);
+      expect(media.tracksOn).withContext(`${status}`).toBe(status === 500 ? 2 : 0);
+      fixture.destroy();
+    }
+  }));
+
+  it('goes when it is told to leave a session that is gone, or to connect to one', fakeAsync(() => {
+    for (const method of ['leaveLiveStage', 'getLiveIceServers'] as const) {
+      TestBed.resetTestingModule();
+      open();
+      click('Turn on camera and microphone');
+      spyOn(access, method).and.returnValue(throwError(() => ({ status: 404 })));
+      click(method === 'leaveLiveStage' ? 'Leave' : 'Go on stage');
+      expect(left).withContext(method).toBe(1);
+      expect(media.tracksOn).withContext(method).toBe(0);
+      fixture.destroy();
+    }
+  }));
+
+  it('says they could not be brought on when the server gives no reason', fakeAsync(() => {
+    open();
+    click('Turn on camera and microphone');
+    access.failNextWith = { status: 500 };
+    click('Go on stage');
+    expect(problem()).toBe("You couldn't be brought on. Please try again.");
+    fixture.destroy();
+  }));
+
   it('fits a 320 px page with no sideways scrolling', fakeAsync(() => {
     open({ participants: [{ id: 5, person_id: 1, status: 'invited' }, { name: 'x'.repeat(200), status: 'on_stage' }] });
     page.style.width = '320px';

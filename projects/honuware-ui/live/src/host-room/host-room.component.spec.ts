@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import {
   FakeLiveMedia, FakePeerLinks, MockLiveAccess, MockLiveAccessOptions, fakeAudioTrack, provideHonuwareAccessMock,
 } from '@honuware/ui/testing';
+import { throwError } from 'rxjs';
 
 import { HONUWARE_PEER_LINKS } from '../connection/peer-link';
 import { HONUWARE_LIVE_MEDIA } from '../media/live-media';
@@ -274,6 +275,37 @@ describe('HwHostRoomComponent', () => {
       fixture.destroy();
     }));
   });
+
+  it('lets go of the camera when the devices cannot be listed', fakeAsync(() => {
+    open();
+    spyOn(media, 'devices').and.rejectWith(new Error('No list'));
+    click('Open the room');
+    expect(alert()).toContain("couldn't be turned on");
+    expect(media.tracksOn).toBe(0);
+    fixture.destroy();
+  }));
+
+  it('closes the room of one session when given another', fakeAsync(() => {
+    open();
+    click('Open the room');
+    fixture.componentRef.setInput('sessionId', 2);
+    fixture.detectChanges();
+    wait();
+    expect(media.tracksOn).toBe(0);
+    expect(peers.links.every((link) => link.state() === 'closed')).toBeTrue();
+    expect(buttonIn(page, 'Open the room')).toBeDefined();
+    fixture.destroy();
+  }));
+
+  it('keeps the room open through a failed check', fakeAsync(() => {
+    open();
+    click('Open the room');
+    spyOn(access, 'listLiveParticipants').and.returnValue(throwError(() => ({ status: 500 })));
+    wait(5000);
+    expect(status()).toContain('The room is open.');
+    expect(peers.links.map((link) => link.state())).toEqual(['connecting', 'connecting', 'connecting']);
+    fixture.destroy();
+  }));
 
   // With the browser's own locks, which every window of it shares.
   it('says in a second window that the room is already open, and opens there once the first has closed', async () => {

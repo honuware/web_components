@@ -22,6 +22,13 @@ describe('holdRoom', () => {
     releaseOther();
   });
 
+  it('gives the room at once where the browser has no locks', () => {
+    spyOnProperty(navigator, 'locks').and.returnValue(undefined as unknown as LockManager);
+    let held = 0;
+    holdRoom('room-lock-spec', { onHeld: () => held++, onTaken: () => fail('taken') })();
+    expect(held).toBe(1);
+  });
+
   it('forgets one that stopped waiting', async () => {
     const name = `room-lock-spec-${Math.random()}`;
     const seen: string[] = [];
