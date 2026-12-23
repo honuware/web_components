@@ -12,6 +12,8 @@ export interface ConfirmDialogData {
   selector: 'hw-confirm-dialog',
   imports: [MatDialogModule, MatButtonModule],
   templateUrl: './confirm-dialog.component.html',
+  // A title may hold a name with no spaces, longer than a phone is wide.
+  styles: ':host { overflow-wrap: anywhere; }',
 })
 export class ConfirmDialogComponent {
   readonly dialogRef: MatDialogRef<ConfirmDialogComponent, boolean> = inject(

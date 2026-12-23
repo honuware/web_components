@@ -138,6 +138,25 @@ describe('HwVideoManageComponent', () => {
       expect(titles()).toEqual(['Foot Locks']);
     });
 
+    it('asks with no sideways scrolling on a 320 px page, whatever the title', async () => {
+      open([{ title: 'Fundamentals_of_the_closed_guard_2026-12-23_final' }, { title: 'x'.repeat(200) }]);
+      openDialog.and.callThrough();
+      for (const row of rows()) {
+        click('Delete', row);
+        await fixture.whenStable();
+        // What a dialog is given there: the window less 16 px each side.
+        document.querySelector<HTMLElement>('.cdk-overlay-pane')!.style.width = '288px';
+        const surface = document.querySelector('.mat-mdc-dialog-surface')!;
+        expect(surface.textContent).toContain(row.querySelector('.video-manage__title')!.textContent!);
+        expect(surface.clientWidth).toBeGreaterThan(0);
+        expect(surface.clientWidth).toBeLessThanOrEqual(288);
+        expect(surface.scrollWidth).toBeLessThanOrEqual(surface.clientWidth);
+        TestBed.inject(MatDialog).closeAll();
+        fixture.detectChanges();
+        await fixture.whenStable();
+      }
+    });
+
     it('says the same of a file, which was never on YouTube', () => {
       open([{ source_url: 'https://cdn.example.com/tour.mp4' }]);
       click('Delete');
