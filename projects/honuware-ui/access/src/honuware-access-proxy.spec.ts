@@ -2,7 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
+import { Observable } from 'rxjs';
+
 import { HonuwareAccessProxy } from './honuware-access-proxy';
+import { VideoInput } from './video.types';
 
 describe('HonuwareAccessProxy', () => {
   let proxy: HonuwareAccessProxy;
@@ -44,6 +47,35 @@ describe('HonuwareAccessProxy', () => {
     expect(schemaSeen).toBeTrue();
     http.expectOne('/api/me').flush(null);
     http.expectOne('/api/has_photo/classes/1').flush({ has_photo: false });
+  });
+
+  it('queues every video call, in the order it was asked', () => {
+    const input: VideoInput = {
+      title: 'Foot Locks', description: '', source_url: 'https://youtu.be/dQw4w9WgXcQ',
+      status: 'ready', visibility: 'public', permission_ids: [], duration_ms: null,
+    };
+    const calls: [Observable<unknown>, string, object][] = [
+      [proxy.listVideos(1, 20), '/api/videos?page=1&page_size=20', { items: [], total: 0 }],
+      [proxy.getVideo(3), '/api/video/3', {}],
+      [proxy.getVideoByShare('t'), '/api/video_by_share', {}],
+      [proxy.listManagedVideos(), '/api/manage_videos', { items: [] }],
+      [proxy.createVideo(input), '/api/video_create', { id: 3 }],
+      [proxy.updateVideo(3, input), '/api/video_update', { id: 3 }],
+      [proxy.deleteVideo(3), '/api/video_delete', { id: 3 }],
+      [proxy.listVideoShareLinks(3), '/api/video_share_links/3', { items: [] }],
+      [proxy.createVideoShareLink(3, 30), '/api/video_share_link_create', { id: 1, token: 't' }],
+      [proxy.revokeVideoShareLink(1), '/api/video_share_link_revoke', { id: 1 }],
+    ];
+    let answered = 0;
+    for (const [call] of calls) {
+      call.subscribe(() => answered++);
+    }
+    for (const [, url, answer] of calls) {
+      // expectOne would find a second match if two had gone out together, and
+      // verify() after each test would find one that went out early.
+      http.expectOne(url).flush(answer);
+    }
+    expect(answered).toBe(calls.length);
   });
 
   it('queues the forgot- and reset-password calls like every other', () => {

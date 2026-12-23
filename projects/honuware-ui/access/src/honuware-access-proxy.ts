@@ -11,6 +11,16 @@ import { SourcePhotoInfo } from './photo.types';
 import { CrudHttpAccess } from './crud-http-access';
 import { AuthHttpAccess } from './auth-http-access';
 import { PhotoHttpAccess } from './photo-http-access';
+import { VideoAccess } from './video-access';
+import { VideoHttpAccess } from './video-http-access';
+import {
+  CreatedVideoShareLink,
+  ManagedVideo,
+  VideoInput,
+  VideoPage,
+  VideoShareLink,
+  WatchableVideo,
+} from './video.types';
 
 // Request-serializing façade over the default HTTP implementations. A honuware
 // server allows one transaction per session and rejects concurrent requests,
@@ -18,7 +28,7 @@ import { PhotoHttpAccess } from './photo-http-access';
 // ServerAccessProxy). This is the default a new consumer gets via
 // provideHonuwareAccess({ mode: 'http' }); knottyyoga wires its own proxy.
 @Injectable({ providedIn: 'root' })
-export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess {
+export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess, VideoAccess {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private queue: { factory: () => Observable<any>; subscriber: Subscriber<any> }[] = [];
   private busy = false;
@@ -27,6 +37,7 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess 
     private crud: CrudHttpAccess,
     private auth: AuthHttpAccess,
     private photo: PhotoHttpAccess,
+    private video: VideoHttpAccess,
   ) {}
 
   private serialize<T>(factory: () => Observable<T>): Observable<T> {
@@ -80,4 +91,16 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess 
   uploadUserPhoto(data: ArrayBuffer, type: string): Observable<SourcePhotoInfo> { return this.serialize(() => this.photo.uploadUserPhoto(data, type)); }
   deletePhoto(t: string, id: number): Observable<void> { return this.serialize(() => this.photo.deletePhoto(t, id)); }
   hasPhoto(t: string, id: number): Observable<{ has_photo: boolean }> { return this.serialize(() => this.photo.hasPhoto(t, id)); }
+
+  // --- VideoAccess ---
+  listVideos(page: number, pageSize: number): Observable<VideoPage> { return this.serialize(() => this.video.listVideos(page, pageSize)); }
+  getVideo(id: number): Observable<WatchableVideo> { return this.serialize(() => this.video.getVideo(id)); }
+  getVideoByShare(token: string): Observable<WatchableVideo> { return this.serialize(() => this.video.getVideoByShare(token)); }
+  listManagedVideos(): Observable<ManagedVideo[]> { return this.serialize(() => this.video.listManagedVideos()); }
+  createVideo(video: VideoInput): Observable<number> { return this.serialize(() => this.video.createVideo(video)); }
+  updateVideo(id: number, video: VideoInput): Observable<void> { return this.serialize(() => this.video.updateVideo(id, video)); }
+  deleteVideo(id: number): Observable<void> { return this.serialize(() => this.video.deleteVideo(id)); }
+  listVideoShareLinks(videoId: number): Observable<VideoShareLink[]> { return this.serialize(() => this.video.listVideoShareLinks(videoId)); }
+  createVideoShareLink(videoId: number, days: number): Observable<CreatedVideoShareLink> { return this.serialize(() => this.video.createVideoShareLink(videoId, days)); }
+  revokeVideoShareLink(id: number): Observable<void> { return this.serialize(() => this.video.revokeVideoShareLink(id)); }
 }
