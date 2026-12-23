@@ -49,7 +49,7 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Where it comes from</mat-label>
                 <mat-select [attr.data-test]="'family-kind-' + i" [(ngModel)]="row.family.source_kind"
-                            (ngModelChange)="onKindChange(row.family); edited()">
+                            (ngModelChange)="onKindChange(row); edited()">
                   <mat-option value="uploaded">Files I add</mat-option>
                   <mat-option value="cdn">A font service</mat-option>
                   <mat-option value="system">Already on the visitor's device</mat-option>
@@ -59,9 +59,9 @@
               @if (row.family.source_kind === 'cdn') {
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Font service</mat-label>
-                  <mat-select [attr.data-test]="'family-source-' + i" [(ngModel)]="row.family.source_key" (ngModelChange)="edited()">
+                  <mat-select [attr.data-test]="'family-source-' + i" [(ngModel)]="row.source" (ngModelChange)="edited()">
                     @for (source of sources; track source.id ?? source) {
-                      <mat-option [value]="source.source_key">{{ source.display_name || source.source_key }}</mat-option>
+                      <mat-option [value]="source">{{ source.display_name || source.source_key }}</mat-option>
                     }
                   </mat-select>
                   @if (!sources.length) { <mat-hint>Add one on the Font services tab first.</mat-hint> }
@@ -70,7 +70,7 @@
                 <mat-form-field class="fields__wide" appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Weights and styles</mat-label>
                   <input matInput [attr.data-test]="'family-spec-' + i" [(ngModel)]="row.family.spec" (ngModelChange)="edited()">
-                  <mat-hint>Copied from the service, such as {{ specExample(row.family) }}</mat-hint>
+                  <mat-hint>Copied from the service, such as {{ specExample(row) }}</mat-hint>
                 </mat-form-field>
               }
             </div>
@@ -152,8 +152,7 @@
               </mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Short key</mat-label>
-                <input matInput [attr.data-test]="'source-key-' + i" [ngModel]="source.source_key"
-                       (ngModelChange)="setSourceKey(source, $event); edited()">
+                <input matInput [attr.data-test]="'source-key-' + i" [(ngModel)]="source.source_key" (ngModelChange)="edited()">
                 <mat-hint>What a theme file calls it.</mat-hint>
               </mat-form-field>
               <mat-form-field class="fields__wide" appearance="outline" subscriptSizing="dynamic">

@@ -30,6 +30,11 @@ import { FONT_SERVICES, FontService } from './font-services';
 interface FamilyRow {
   family: SiteFontFamilyAdmin;
   faces: SiteFontFaceAdmin[];
+  /**
+   * `cdn` only: the service it comes from. The service itself and not its key,
+   * which two services can share while one of them is being typed.
+   */
+  source: SiteFontSourceAdmin | null;
   /** Its name on the server, or '' when it isn't there yet. */
   savedName: string;
   weight: number;
@@ -114,18 +119,19 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
   private show(fonts: SiteFontsAdmin): void {
     this.maxFaceBytes = fonts.max_face_bytes;
     this.sources = fonts.sources.map((source) => ({ ...source }));
-    this.rows = fonts.families.map((family) => this.rowFor({
-      ...family,
+    this.rows = fonts.families.map((family) => this.rowFor(
+      { ...family },
       // An older server gives only the service's row id.
-      source_key: family.source_key
-        || this.sources.find((s) => s.id && s.id === family.font_source_id)?.source_key || '',
-    }));
+      this.sources.find((s) => (family.source_key
+        ? s.source_key === family.source_key
+        : s.id && s.id === family.font_source_id)) ?? null,
+    ));
     this.preview();
   }
 
-  private rowFor(family: SiteFontFamilyAdmin): FamilyRow {
+  private rowFor(family: SiteFontFamilyAdmin, source: SiteFontSourceAdmin | null): FamilyRow {
     return {
-      family, faces: [...(family.faces ?? [])], savedName: family.id ? family.family : '',
+      family, source, faces: [...(family.faces ?? [])], savedName: family.id ? family.family : '',
       weight: 400, style: 'normal', uploading: false, error: '',
     };
   }
@@ -143,25 +149,16 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
   /** A family can't come from a service that isn't there, so its families go to "on the visitor's device". */
   removeSource(source: SiteFontSourceAdmin): void {
     this.sources = this.sources.filter((s) => s !== source);
-    for (const { family } of this.rows) {
-      if (family.source_kind !== 'cdn' || family.source_key !== source.source_key) continue;
-      family.source_kind = 'system';
-      this.onKindChange(family);
+    for (const row of this.rows) {
+      if (row.source !== source) continue;
+      row.family.source_kind = 'system';
+      this.onKindChange(row);
     }
     this.edited();
   }
 
-  /** Its fonts follow a service whose key changes. */
-  setSourceKey(source: SiteFontSourceAdmin, key: string): void {
-    for (const { family } of this.rows) {
-      if (family.source_kind === 'cdn' && family.source_key === source.source_key) family.source_key = key;
-    }
-    source.source_key = key;
-  }
-
-  specExample(family: SiteFontFamilyAdmin): string {
-    const url = this.sources.find((s) => s.source_key === family.source_key)?.base_url;
-    return (this.services.find((s) => s.source.base_url === url) ?? this.services[2]).specExample;
+  specExample({ source }: FamilyRow): string {
+    return (this.services.find((s) => s.source.base_url === source?.base_url) ?? this.services[2]).specExample;
   }
 
   // ---- families ----
@@ -171,9 +168,8 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
       family: '',
       fallback: 'sans-serif',
       source_kind: this.sources.length ? 'cdn' : 'uploaded',
-      source_key: this.sources[0]?.source_key ?? '',
       spec: '',
-    }));
+    }, this.sources[0] ?? null));
     this.edited();
   }
 
@@ -182,19 +178,19 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
     this.edited();
   }
 
-  onKindChange(family: SiteFontFamilyAdmin): void {
-    if (family.source_kind === 'cdn') {
-      family.source_key ||= this.sources[0]?.source_key ?? '';
+  onKindChange(row: FamilyRow): void {
+    if (row.family.source_kind === 'cdn') {
+      row.source ??= this.sources[0] ?? null;
     } else {
-      family.source_key = '';
-      family.spec = '';
+      row.source = null;
+      row.family.spec = '';
     }
   }
 
   /** Why nothing can be shown in this font yet, or ''. */
-  missing({ family, faces }: FamilyRow): string {
+  missing({ family, source, faces }: FamilyRow): string {
     if (!family.family.trim()) return 'Give this font a name.';
-    if (family.source_kind === 'cdn' && !(family.source_key && family.spec?.trim())) {
+    if (family.source_kind === 'cdn' && !(source && family.spec?.trim())) {
       return 'Say which service this font comes from, and which weights.';
     }
     if (family.source_kind === 'uploaded' && !faces.length) return 'This font has no files yet.';
@@ -287,7 +283,7 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
     const fonts: SiteFonts = { preconnects: [], stylesheets: [], faces: [] };
     for (const source of this.sources) {
       const specs = this.rows
-        .filter(({ family }) => family.source_kind === 'cdn' && family.source_key === source.source_key)
+        .filter((row) => row.family.source_kind === 'cdn' && row.source === source)
         .flatMap(({ family }) => family.spec?.trim() || []);
       if (!specs.length) continue;
       const query = [...specs, source.query_suffix.trim()].filter((part) => part).join('&');
@@ -314,8 +310,8 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
     if (this.saving) return;
     this.error = '';
     this.saved = false;
-    const families = this.rows.map(({ family }) => family).filter((family) => family.family.trim());
-    const names = families.map((family) => family.family.trim());
+    const rows = this.rows.filter(({ family }) => family.family.trim());
+    const names = rows.map(({ family }) => family.family.trim());
     const twice = names.find((name, i) => names.indexOf(name) !== i);
     if (twice) {
       this.error = `Two fonts are both called "${twice}".`;
@@ -325,11 +321,11 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
     this.saving = true;
     this.access.saveFonts({
       sources: this.sources,
-      families: families.map((family) => ({
+      families: rows.map(({ family, source }) => ({
         family: family.family.trim(),
         fallback: family.fallback.trim(),
         source_kind: family.source_kind,
-        source_key: family.source_kind === 'cdn' ? family.source_key : '',
+        source_key: family.source_kind === 'cdn' ? source?.source_key ?? '' : '',
         spec: family.source_kind === 'cdn' ? family.spec?.trim() : '',
       })),
     }).subscribe({

@@ -161,22 +161,42 @@ describe('SiteFontsEditorComponent', () => {
     const { component, tab, click } = render();
     await tab('Font services');
     click('remove-source-0');
-    expect(component.rows[0].family).toEqual(jasmine.objectContaining({
-      source_kind: 'system', source_key: '', spec: '',
-    }));
+    expect(component.rows[0].family).toEqual(jasmine.objectContaining({ source_kind: 'system', spec: '' }));
+    expect(component.rows[0].source).toBeNull();
   });
 
   it("a service's fonts follow its key", async () => {
-    const { component, tab, type } = render();
+    const save = spyOn(access, 'saveFonts').and.callThrough();
+    const { tab, type, click } = render();
     await tab('Font services');
     type('source-key-0', 'gf');
-    expect(component.sources[0].source_key).toBe('gf');
-    expect(component.rows[0].family.source_key).toBe('gf');
+    click('save');
+    const { sources, families } = save.calls.mostRecent().args[0];
+    expect(sources[0].source_key).toBe('gf');
+    expect(families[0].source_key).toBe('gf');
+  });
+
+  it("a key typed through another service's key takes none of that service's fonts", async () => {
+    const save = spyOn(access, 'saveFonts').and.callThrough();
+    access.fonts.sources.push({ ...GOOGLE, id: '2', source_key: 'google-2' });
+    access.fonts.families.push({
+      id: '3', family: 'Barlow', fallback: 'sans-serif', source_kind: 'cdn', source_key: 'google-2',
+      spec: 'family=Barlow:wght@400', faces: [],
+    });
+    const { tab, type, click } = render();
+    await tab('Font services');
+    for (const key of ['google-', 'google', 'googlef', 'googlefonts']) type('source-key-1', key);
+    click('save');
+    const { sources, families } = save.calls.mostRecent().args[0];
+    expect(sources.map((s) => s.source_key)).toEqual(['google', 'googlefonts']);
+    expect(families.map((f) => [f.family, f.source_key])).toEqual([
+      ['Roboto', 'google'], ['House Sans', ''], ['Barlow', 'googlefonts'],
+    ]);
   });
 
   it("finds a font's service by row id when that's all an older server gives", () => {
     access.fonts.families[0] = { ...access.fonts.families[0], source_key: undefined, font_source_id: '1' };
-    expect(render().component.rows[0].family.source_key).toBe('google');
+    expect(render().component.rows[0].source?.source_key).toBe('google');
   });
 
   // ---- families ----
@@ -184,7 +204,8 @@ describe('SiteFontsEditorComponent', () => {
   it('says what a new font still needs', () => {
     const { component, click, get, type, fixture } = render();
     click('add-family');
-    expect(component.rows[2].family).toEqual(jasmine.objectContaining({ source_kind: 'cdn', source_key: 'google' }));
+    expect(component.rows[2].family.source_kind).toBe('cdn');
+    expect(component.rows[2].source).toBe(component.sources[0]);
     expect(get('missing-2')!.textContent).toContain('name');
     type('family-name-2', 'Barlow');
     expect(get('missing-2')!.textContent).toContain('which weights');
@@ -192,7 +213,7 @@ describe('SiteFontsEditorComponent', () => {
     expect(get('missing-2')).toBeNull();
 
     component.rows[2].family.source_kind = 'uploaded';
-    component.onKindChange(component.rows[2].family);
+    component.onKindChange(component.rows[2]);
     fixture.detectChanges();
     expect(component.rows[2].family.spec).toBe('');
     expect(get('missing-2')!.textContent).toContain('no files yet');
