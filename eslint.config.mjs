@@ -27,8 +27,9 @@ const ALLOWED_BELOW = {
   auth: ['foundation', 'access'],
   crud: ['foundation', 'access', 'controls', 'photos', 'auth'],
   video: ['foundation', 'access', 'controls'],
+  live: ['foundation', 'access', 'video'],
   square: [],
-  testing: ['foundation', 'access', 'auth', 'video'],
+  testing: ['foundation', 'access', 'auth', 'video', 'live'],
 };
 const ALL_ENTRIES = Object.keys(ALLOWED_BELOW);
 

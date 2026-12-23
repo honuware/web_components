@@ -1,0 +1,30 @@
+<section aria-label="Live sessions">
+  @if (loadFailed()) {
+    <p class="live-list__message" role="alert">The live sessions couldn't be loaded.</p>
+    <button mat-stroked-button type="button" (click)="tryAgain()">Try again</button>
+  } @else if (cards(); as cards) {
+    @if (cards.length === 0) {
+      <p class="live-list__message">Nothing scheduled right now.</p>
+    } @else {
+      <ul class="live-list__cards">
+        @for (card of cards; track card.id) {
+          <li>
+            <a class="live-list__card" [routerLink]="[watchPage(), card.id]">
+              <span class="live-list__title">{{ card.title }}</span>
+              @if (card.isLive) {
+                <span class="live-list__live">Live now</span>
+              } @else {
+                <span class="live-list__when">{{ card.when }}</span>
+              }
+              @if (card.description) {
+                <span class="live-list__description">{{ card.description }}</span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <mat-spinner diameter="32" aria-label="Loading live sessions"></mat-spinner>
+  }
+</section>

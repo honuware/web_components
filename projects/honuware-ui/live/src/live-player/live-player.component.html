@@ -1,0 +1,54 @@
+@if (session(); as session) {
+  <article class="live-player">
+    <h1 class="live-player__title">{{ session.title }}</h1>
+
+    @if (playback(); as playback) {
+      <hw-video-player [playback]="playback" [title]="session.title" [live]="session.status === 'live'" />
+    }
+
+    <!-- Always here, so that a change in it is read out. -->
+    <div class="live-player__state" role="status">
+      @switch (session.status) {
+        @case ('scheduled') {
+          @if (!timeLeft()) {
+            <p>Starting soon.</p>
+          }
+        }
+        @case ('live') {
+          @if (!playback()) {
+            <p>This session has started. Its video will be here soon.</p>
+          }
+        }
+        @case ('ended') {
+          @if (recordingWaits() || !playback() || session.playback.kind === 'none') {
+            <p>This session has ended.</p>
+          }
+        }
+        @case ('cancelled') {
+          <p>This session was cancelled.</p>
+        }
+      }
+    </div>
+
+    @if (session.status === 'scheduled' && timeLeft()) {
+      <div class="live-player__countdown">
+        <p class="live-player__time-left" role="timer">Starts in {{ timeLeft() }}</p>
+        <p>{{ startText() }}</p>
+      </div>
+    }
+    @if (recordingWaits()) {
+      <button mat-stroked-button type="button" (click)="watchRecording()">Watch the recording</button>
+    }
+
+    @if (session.description) {
+      <p class="live-player__description">{{ session.description }}</p>
+    }
+  </article>
+} @else if (problem() === 'missing') {
+  <p class="live-player__message" role="status">This session isn't available.</p>
+} @else if (problem()) {
+  <p class="live-player__message" role="alert">The session couldn't be loaded.</p>
+  <button mat-stroked-button type="button" (click)="tryAgain()">Try again</button>
+} @else {
+  <mat-spinner diameter="32" aria-label="Loading the session"></mat-spinner>
+}

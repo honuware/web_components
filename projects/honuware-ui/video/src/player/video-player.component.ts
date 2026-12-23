@@ -62,6 +62,12 @@ export class HwVideoPlayerComponent {
   /** YouTube only: starts with captions on, for the next video to be shown. Off leaves it to the viewer's own YouTube setting. */
   readonly showCaptions = input(false, { transform: booleanAttribute });
   readonly controls = input(true, { transform: booleanAttribute });
+  /**
+   * This is a broadcast going on now: **Go to live** is offered in place of the
+   * practice controls, as there is nothing yet to repeat or speed through. It may
+   * change while the video plays, without restarting it.
+   */
+  readonly live = input(false, { transform: booleanAttribute });
 
   // Compared by what it plays, so a page that asks the server again and gets an
   // equal descriptor doesn't restart the video.
@@ -128,6 +134,12 @@ export class HwVideoPlayerComponent {
     if (this.ready()) {
       this.togglePlay();
     }
+  }
+
+  // A broadcast's length is how far it has got.
+  protected goToLive(): void {
+    this.seek(this.duration());
+    this.adapter()?.play();
   }
 
   protected toggleMuted(): void {

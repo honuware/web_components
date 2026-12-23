@@ -2,10 +2,10 @@
  * @honuware/ui/testing — fresh, minimal in-memory framework mocks for
  * library/consumer tests: a schema-driven CrudAccess store, an AuthAccess
  * session simulator, a PhotoAccess simulator, an image upload limit store, a
- * VideoAccess catalog with the server's checks, and
+ * VideoAccess catalog and a LiveAccess simulator with the server's checks, and
  * provideHonuwareAccessMock() wiring for mock mode; and FakeVideoMedia, video
- * players that load nothing. Depends on @honuware/ui/access, and on
- * @honuware/ui/video for types only.
+ * players that load nothing. Depends on @honuware/ui/access and on
+ * @honuware/ui/video.
  */
 export { MockCrudAccess } from './mock-crud-access';
 export type { MockRow, MockCrudAccessOptions } from './mock-crud-access';
@@ -19,6 +19,9 @@ export { MockImageUploadSettingsAccess } from './mock-image-upload-settings-acce
 
 export { MockVideoAccess } from './mock-video-access';
 export type { MockVideoAccessOptions } from './mock-video-access';
+
+export { MockLiveAccess } from './mock-live-access';
+export type { MockLiveAccessOptions, MockParticipant } from './mock-live-access';
 
 export { FakeVideoElement, FakeVideoMedia, FakeYouTubeFrame } from './fake-video-media';
 

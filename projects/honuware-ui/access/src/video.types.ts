@@ -35,6 +35,29 @@ export interface VideoPage {
 /** One video with what its page needs to play it. */
 export interface WatchableVideo extends VideoSummary {
   playback: PlaybackDescriptor;
+  /** In order. Empty when it has none. */
+  chapters: VideoChapter[];
+}
+
+/** A named part of a video, which goes on until the next one starts. */
+export interface VideoChapter {
+  start_ms: number;
+  title: string;
+  /** What kind of part it is, such as a demo. All three are null without one. */
+  kind_id: number | null;
+  kind: string | null;
+  /** The name of the kind's icon. */
+  icon: string | null;
+}
+
+/** A chapter to save. */
+export type VideoChapterInput = Pick<VideoChapter, 'start_ms' | 'title' | 'kind_id'>;
+
+export interface VideoChapterKind {
+  id: number;
+  name: string;
+  icon: string;
+  sort_order: number;
 }
 
 /** A video as someone who manages them sees it. */

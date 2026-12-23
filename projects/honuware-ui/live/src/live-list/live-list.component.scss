@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.live-list__message {
+  margin: 0 0 12px;
+  color: var(--theme-text-muted, #4b5563);
+}
+
+.live-list__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-list__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-surface, #ffffff);
+  color: var(--theme-text, #1f2937);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    background: var(--theme-surface-tint, #f3f4f6);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary, #3f51b5);
+    outline-offset: 2px;
+  }
+}
+
+.live-list__title {
+  font-weight: 600;
+}
+
+.live-list__live {
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-control, 6px);
+  color: var(--theme-danger-strong, #b91c1c);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.live-list__when,
+.live-list__description {
+  color: var(--theme-text-muted, #4b5563);
+}
+
+.live-list__description {
+  white-space: pre-line;
+}

@@ -51,6 +51,12 @@
 
         <span class="hw-video-player__time">{{ timeText() }} / {{ durationText() }}</span>
 
+        @if (live()) {
+          <button type="button" class="hw-video-player__text-button" [disabled]="!ready()" (click)="goToLive()">
+            Go to live
+          </button>
+        }
+
         <button
           type="button"
           class="hw-video-player__button"
@@ -85,7 +91,9 @@
         </button>
       </div>
 
-      <hw-video-practice-controls [adapter]="adapter" [(mirrored)]="mirrored" />
+      @if (!live()) {
+        <hw-video-practice-controls [adapter]="adapter" [(mirrored)]="mirrored" />
+      }
     }
   </div>
 } @else {

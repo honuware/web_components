@@ -176,3 +176,38 @@ describe('MockVideoAccess', () => {
     expect(TestBed.inject(HONUWARE_VIDEO_ACCESS)).toBe(captured!.video);
   });
 });
+
+describe('MockVideoAccess chapters', () => {
+  it('gives them with the video, with the name of their kind', () => {
+    const access = new MockVideoAccess({
+      videos: [{ id: 1 }, { id: 2 }], chapters: { 1: [{ start_ms: 0, title: 'Hello' }, { start_ms: 5000, title: 'Entry', kind_id: 3 }] },
+    });
+    expect(valueOf(access.getVideo(1)).chapters).toEqual([
+      { start_ms: 0, title: 'Hello', kind_id: null, kind: null, icon: null },
+      { start_ms: 5000, title: 'Entry', kind_id: 3, kind: 'Demo', icon: '' },
+    ]);
+    expect(valueOf(access.getVideo(2)).chapters).toEqual([]);
+    expect(valueOf(access.listVideoChapterKinds()).map(({ name }) => name))
+      .toEqual(['Explanation', 'Breakdown', 'Demo', 'Practice', 'Q&A']);
+  });
+
+  it("replaces them with the server's checks, and keeps the old ones when it refuses", () => {
+    const access = new MockVideoAccess({ videos: [{ id: 1, duration_ms: 10_000 }] });
+    const chapter = (start_ms: number, title = 'Entry', kind_id: number | null = null) => ({ start_ms, title, kind_id });
+    access.saveVideoChapters(1, [chapter(0, ' Hello '), chapter(5000)]);
+    const fieldOf = (...chapters: ReturnType<typeof chapter>[]) => refusalOf(access.saveVideoChapters(1, chapters)).error.field;
+    expect(fieldOf(chapter(-1))).toBe('chapters[0].start_ms');
+    expect(fieldOf(chapter(5), chapter(5))).toBe('chapters[1].start_ms');
+    expect(fieldOf(chapter(10_000))).toBe('chapters[0].start_ms');
+    expect(fieldOf(chapter(0, ' '))).toBe('chapters[0].title');
+    expect(fieldOf(chapter(0, 'Entry', 99))).toBe('chapters');
+    expect(refusalOf(access.saveVideoChapters(9, [])).status).toBe(404);
+    expect(valueOf(access.getVideo(1)).chapters.map(({ title }) => title)).toEqual(['Hello', 'Entry']);
+  });
+
+  it('opens every video for a manager, drafts too', () => {
+    const videos = [{ id: 1, status: 'draft' as const }];
+    expect(refusalOf(new MockVideoAccess({ videos }).getVideo(1)).status).toBe(404);
+    expect(valueOf(new MockVideoAccess({ videos, isManager: true }).getVideo(1)).id).toBe(1);
+  });
+});

@@ -8,6 +8,8 @@ import { VideoAccess } from './video-access';
 import {
   CreatedVideoShareLink,
   ManagedVideo,
+  VideoChapterInput,
+  VideoChapterKind,
   VideoInput,
   VideoPage,
   VideoShareLink,
@@ -71,6 +73,16 @@ export class VideoHttpAccess implements VideoAccess {
 
   revokeVideoShareLink(shareLinkId: number): Observable<void> {
     return this.post('video_share_link_revoke', { id: shareLinkId }).pipe(map(() => void 0));
+  }
+
+  saveVideoChapters(videoId: number, chapters: VideoChapterInput[]): Observable<void> {
+    return this.post('video_chapters_save', { video_id: videoId, chapters }).pipe(map(() => void 0));
+  }
+
+  listVideoChapterKinds(): Observable<VideoChapterKind[]> {
+    return this.http
+      .get<{ items: VideoChapterKind[] }>(`${this.base}/video_chapter_kinds`, { withCredentials: true })
+      .pipe(map((answer) => answer.items));
   }
 
   private post<T>(route: string, body: unknown): Observable<T> {

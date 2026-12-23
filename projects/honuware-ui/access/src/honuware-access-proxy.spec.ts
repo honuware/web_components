@@ -65,6 +65,8 @@ describe('HonuwareAccessProxy', () => {
       [proxy.listVideoShareLinks(3), '/api/video_share_links/3', { items: [] }],
       [proxy.createVideoShareLink(3, 30), '/api/video_share_link_create', { id: 1, token: 't' }],
       [proxy.revokeVideoShareLink(1), '/api/video_share_link_revoke', { id: 1 }],
+      [proxy.saveVideoChapters(3, []), '/api/video_chapters_save', { id: 3 }],
+      [proxy.listVideoChapterKinds(), '/api/video_chapter_kinds', { items: [] }],
     ];
     let answered = 0;
     for (const [call] of calls) {
