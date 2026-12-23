@@ -70,6 +70,25 @@ describe('MockVideoAccess', () => {
     expect(valueOf(access.getVideo(3)).playback.kind).toBe('none');
   });
 
+  it('takes every video file the form takes, and plays it', () => {
+    const access = new MockVideoAccess();
+    const files: [string, string][] = [
+      ['tour.mp4', 'video/mp4'],
+      ['tour.mp4?v=2', 'video/mp4'],
+      ['tour.mp4?v=20261223', 'video/mp4'],
+      ['tour.webm', 'video/webm'],
+      ['tour.ogg', 'video/ogg'],
+      ['tour.ogv', 'video/ogg'],
+    ];
+    for (const [file, mimeType] of files) {
+      const url = `https://cdn.example.com/${file}`;
+      const id = valueOf(access.createVideo({ ...INPUT, source_url: url }));
+      expect(id).withContext(file).toBeDefined();
+      expect(valueOf(access.getVideo(id)).playback).withContext(file)
+        .toEqual({ kind: 'file', youtube_id: null, url, mime_type: mimeType });
+    }
+  });
+
   it('creates, changes and deletes', () => {
     const access = new MockVideoAccess();
     const id = valueOf(access.createVideo(INPUT));

@@ -10,6 +10,7 @@ import {
   VideoSummary,
   WatchableVideo,
 } from '@honuware/ui/access';
+import { parseVideoUrl } from '@honuware/ui/video';
 
 const MICROSECONDS_PER_DAY = 24 * 60 * 60 * 1_000_000;
 
@@ -205,15 +206,17 @@ function watchableOf(video: ManagedVideo): WatchableVideo {
   return { ...summaryOf(video), playback: playbackOf(video.source_url) };
 }
 
-// Enough of the server's reading of an address for a test's own addresses.
+// The form reads an address by the server's rules, so this does as well.
 function playbackOf(sourceUrl: string): PlaybackDescriptor {
-  const youtubeId = /(?:[?&]v=|youtu\.be\/|\/(?:shorts|embed)\/)([A-Za-z0-9_-]{6,20})/.exec(sourceUrl)?.[1];
-  if (youtubeId) {
-    return { kind: 'youtube', youtube_id: youtubeId, url: null, mime_type: null };
+  const video = parseVideoUrl(sourceUrl);
+  switch (video.kind) {
+    case 'youtube':
+      return { kind: 'youtube', youtube_id: video.videoId, url: null, mime_type: null };
+    case 'file':
+      return { kind: 'file', youtube_id: null, url: video.url, mime_type: video.mimeType };
+    case 'invalid':
+      return { kind: 'none', youtube_id: null, url: null, mime_type: null };
   }
-  return /^https:\/\/.+\.mp4$/i.test(sourceUrl)
-    ? { kind: 'file', youtube_id: null, url: sourceUrl, mime_type: 'video/mp4' }
-    : { kind: 'none', youtube_id: null, url: null, mime_type: null };
 }
 
 function problemWith(video: VideoInput): Observable<never> | null {
