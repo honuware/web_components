@@ -548,6 +548,7 @@ export class AssistantService {
   }
 
   private stop(): void {
+    this.runner.stop();
     this.requests.unsubscribe();
     this.requests = new Subscription();
     this.cardTimers.forEach((timer) => clearTimeout(timer));

@@ -109,6 +109,24 @@ describe('AssistantActionRunner', () => {
     expect(adapters.done).toEqual(['cart 2', 'open /calendar']);
   }));
 
+  it('starts nothing more once stopped, and the next run does not wait', fakeAsync(() => {
+    const { adapters, runner } = setUp();
+    let opened = () => undefined as void;
+    adapters.instead.open = () => new Promise<void>((resolve) => { opened = resolve; });
+    let failures: AssistantActionFailure[] | undefined;
+    void runner.run([null, OPEN, CART]).then((result) => { failures = result; });
+    void runner.run([POINT]);
+    tick();
+    runner.stop();
+    void runner.run([FILL]);
+    tick();
+    expect(adapters.done).toEqual(['open /calendar', 'fill booking']);
+    opened();
+    flush();
+    expect(adapters.done).toEqual(['open /calendar', 'fill booking']);
+    expect(failures).toEqual([]);
+  }));
+
   it('closes the phone sheet before it acts', async () => {
     const { adapters, dock, runner } = setUp({ width: 390 });
     let openThen: boolean | undefined;

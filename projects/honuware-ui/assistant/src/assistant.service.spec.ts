@@ -332,6 +332,19 @@ describe('AssistantService', () => {
       expect(api.named('sendMessage')[1][3]).toEqual(adapters.page);
     }));
 
+    it('still to run at sign-out are dropped', fakeAsync(() => {
+      let opened = () => undefined as void;
+      adapters.instead.open = () => new Promise<void>((resolve) => { opened = resolve; });
+      api.reply = of(fakeReply({ actions: [OPEN, { ...OPEN, path: '/desk' }] }));
+      send('Open both');
+      tick();
+      expect(adapters.done).toEqual([`open ${OPEN.path}`]);
+      assistant.reset();
+      opened();
+      flush();
+      expect(adapters.done).toEqual([`open ${OPEN.path}`]);
+    }));
+
     it('offers choices until something is said, and sends the one pressed', () => {
       api.reply = of(fakeReply({ actions: [{ type: 'show_choices', choices: ['2 PM', '3 PM'] }] }));
       send('When?');

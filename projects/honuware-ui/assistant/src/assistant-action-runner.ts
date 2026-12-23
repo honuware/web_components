@@ -42,6 +42,7 @@ export class AssistantActionRunner {
   private readonly anchors = inject(ASSISTANT_ANCHORS, { optional: true });
 
   private last: Promise<unknown> = Promise.resolve();
+  private stops = 0;
 
   /**
    * Resolves, never rejects, with the actions that failed. One that fails
@@ -52,12 +53,24 @@ export class AssistantActionRunner {
     const steps = actions.filter((action) => !isShowChoicesAction(action))
       .map((action) => this.stepFor(action));
     if (!steps.length) return Promise.resolve([]);
-    const result = this.last.then(() => this.runAll(steps));
+    const stops = this.stops;
+    const result = this.last.then(() => this.runAll(steps, () => this.stops !== stops));
     this.last = result;
     return result;
   }
 
-  private async runAll(steps: Step[]): Promise<AssistantActionFailure[]> {
+  /**
+   * At sign-out: nothing that hasn't started yet will. What an adapter is
+   * already doing can't be called back, but nothing waits for it, and the runs
+   * it stops resolve with no failures.
+   */
+  stop(): void {
+    this.stops++;
+    this.last = Promise.resolve();
+  }
+
+  private async runAll(steps: Step[], stopped: () => boolean): Promise<AssistantActionFailure[]> {
+    if (stopped()) return [];
     const failures: AssistantActionFailure[] = [];
     if (steps.some((step) => step.run)) this.dock.stepAside();
     let pageIsOpen = true;
@@ -67,6 +80,7 @@ export class AssistantActionRunner {
         reason = "The page it's on didn't open.";
       } else if (step.run) {
         reason = await outcomeOf(step.run);
+        if (stopped()) return [];
       }
       if (step.opensAPage) pageIsOpen = reason === '';
       if (reason) failures.push({ action: step.name, reason });
