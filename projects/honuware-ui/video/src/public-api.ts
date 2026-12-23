@@ -1,11 +1,18 @@
 /*
  * @honuware/ui/video — the video catalog's components (depends on foundation,
  * access and controls), for a site whose server has opted into honuware's video
- * routes. Watching: hw-video-player, hw-video-list and hw-video-watch. Selectors use the `hw-` prefix.
+ * routes. Watching: hw-video-player, hw-video-list and hw-video-watch.
+ * Managing: hw-video-manage, with its form and share dialog. Selectors use the
+ * `hw-` prefix.
  */
 export { HwVideoPlayerComponent } from './player/video-player.component';
 export { HwVideoListComponent } from './video-list/video-list.component';
 export { HwVideoWatchComponent } from './video-watch/video-watch.component';
+export { HwVideoManageComponent } from './video-manage/video-manage.component';
+export { HwVideoFormComponent } from './video-form/video-form.component';
+export { HwVideoShareDialogComponent } from './video-share-dialog/video-share-dialog.component';
+export type { HwVideoShareDialogData } from './video-share-dialog/video-share-dialog.component';
+export { WHO_CAN_WATCH, whoCanWatchLabel } from './who-can-watch';
 export { STANDARD_PLAYBACK_RATES } from './player/video-player-adapter';
 export type { VideoPlayerAdapter, VideoPlayerEvent, VideoPlayerState } from './player/video-player-adapter';
 export { YouTubePlayerAdapter, controllableYouTubeUrl } from './player/youtube-player-adapter';
