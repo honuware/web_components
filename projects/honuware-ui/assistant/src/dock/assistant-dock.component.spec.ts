@@ -252,6 +252,35 @@ describe('AssistantDockComponent', () => {
       fixture.detectChanges();
       expect(dock.isOpen()).toBeTrue();
     });
+
+    it('takes the focus after the sheet got out of the way, unless something on the page has it', () => {
+      const { fixture, dock, find, launcher } = render(390);
+      dock.stepAside();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(launcher());
+      launcher()!.click();
+      fixture.detectChanges();
+      dock.stepAside();
+      find('.on-the-page')!.focus();
+      fixture.detectChanges();
+      expect(launcher()).not.toBeNull();
+      expect(document.activeElement).toBe(find('.on-the-page'));
+    });
+  });
+
+  it('keeps Tab inside the sheet, and not inside a docked panel', () => {
+    const { fixture, dock, element, labelled } = render(390);
+    // What Tab reaches past either end of the sheet, which sends it round to the other.
+    const ends = () => Array.from(element.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor[tabindex="0"]'));
+    expect(ends().length).toBe(2);
+    labelled('Close')!.focus();
+    ends()[1].focus();
+    expect(document.activeElement).toBe(labelled('New conversation'));
+    ends()[0].focus();
+    expect(document.activeElement?.textContent?.trim()).toBe('Send');
+    dock.setViewport({ width: 1440, height: 900 });
+    fixture.detectChanges();
+    expect(ends()).toEqual([]);
   });
 
   it("leaves Esc to the page when the keyboard is there, unless it's a sheet", () => {
