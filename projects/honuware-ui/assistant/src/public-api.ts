@@ -10,6 +10,7 @@ export * from './assistant.types';
 export * from './assistant-tokens';
 export * from './assistant-catalog';
 
+export * from './assistant-action-runner';
 
 export * from './dock/dock-layout';
 export * from './dock/assistant-dock.service';
