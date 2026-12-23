@@ -54,6 +54,7 @@ export class HwVideoPracticeControlsComponent {
   // hasn't got it plays at its normal speed.
   private speedToRestore: number | null = null;
   private jumpedAt = 0;
+  private settled: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     effect((onCleanup) => {
@@ -74,7 +75,10 @@ export class HwVideoPracticeControlsComponent {
           this.keepInLoop(adapter);
         }
       });
-      onCleanup(() => subscription.unsubscribe());
+      onCleanup(() => {
+        subscription.unsubscribe();
+        clearTimeout(this.settled);
+      });
     });
   }
 
@@ -106,7 +110,9 @@ export class HwVideoPracticeControlsComponent {
   }
 
   protected setStart(): void {
-    const time = this.adapter().currentTime;
+    const { currentTime, duration } = this.adapter();
+    // Nor may the video's own end leave too little to repeat.
+    const time = duration > 0 ? Math.max(0, Math.min(currentTime, duration - SHORTEST_LOOP_SECONDS)) : currentTime;
     this.loopStart.set(time);
     const end = this.loopEnd();
     if (end !== null && end - time < SHORTEST_LOOP_SECONDS) {
@@ -146,7 +152,17 @@ export class HwVideoPracticeControlsComponent {
   }
 
   private keepInLoop(adapter: VideoPlayerAdapter): void {
-    if (!this.looping() || Date.now() - this.jumpedAt < SETTLING_MS) {
+    if (!this.looping()) {
+      return;
+    }
+    const settling = this.jumpedAt + SETTLING_MS - Date.now();
+    if (settling > 0) {
+      // This may be the end the jump was away from, or the part has already
+      // played again. An ended player sends nothing more, so look again then.
+      if (adapter.state === 'ended') {
+        clearTimeout(this.settled);
+        this.settled = setTimeout(() => this.keepInLoop(adapter), settling);
+      }
       return;
     }
     const start = this.loopStart() ?? 0;

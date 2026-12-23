@@ -178,6 +178,35 @@ describe('HwVideoPracticeControlsComponent', () => {
         expect(player.adapter.currentTime).toBeCloseTo(100, 1);
       });
 
+      it('goes on repeating a part that ends again before the last jump has settled', () => {
+        showReady();
+        player.playTo(119.2);
+        click('Start');
+        click('Loop');
+        player.adapter.play();
+        later(() => player.end());
+        for (let round = 0; round < 3; round++) {
+          expect(player.adapter.state).toBe('playing');
+          expect(player.adapter.currentTime).toBeCloseTo(119.2, 1);
+          // 0.8 s of video, at 2×.
+          jasmine.clock().tick(400);
+          player.end();
+          jasmine.clock().tick(100);
+        }
+        expect(player.adapter.state).toBe('playing');
+      });
+
+      it('starts no closer to the end of the video than a loop can be short', () => {
+        showReady();
+        player.playTo(119.9);
+        click('Start');
+        click('Loop');
+        player.adapter.play();
+        later(() => player.end());
+        expect(player.adapter.state).toBe('playing');
+        expect(player.adapter.currentTime).toBeCloseTo(119.5, 1);
+      });
+
       it('jumps once, not again while the player is still arriving', () => {
         showReady();
         player.playTo(10);
