@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   Inject,
   Input,
@@ -8,6 +9,7 @@ import {
   OnChanges,
   OnDestroy,
   SimpleChanges,
+  inject,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -47,6 +49,9 @@ export class FkPickerComponent implements OnInit, OnChanges, OnDestroy {
   private skipValueChanges = false;
   private searchSubject = new Subject<string>();
   private subscriptions: Subscription[] = [];
+  // The server's answers come in no event of this page's, so a parent that is
+  // OnPush wouldn't look here again without being told.
+  private readonly changes = inject(ChangeDetectorRef);
 
   constructor(@Inject(HONUWARE_CRUD_ACCESS) private serverAccess: CrudAccess) {}
 
@@ -107,6 +112,7 @@ export class FkPickerComponent implements OnInit, OnChanges, OnDestroy {
       }),
     ).subscribe(response => {
       this.filteredOptions = response.options;
+      this.changes.markForCheck();
     });
     this.subscriptions.push(searchSub);
 
@@ -127,6 +133,7 @@ export class FkPickerComponent implements OnInit, OnChanges, OnDestroy {
     this.serverAccess.getFkOptions(tableName, '', this.preloadThreshold).subscribe(response => {
       this.filteredOptions = response.options;
       this.updateSearchControlFromValue();
+      this.changes.markForCheck();
     });
   }
 
@@ -158,6 +165,7 @@ export class FkPickerComponent implements OnInit, OnChanges, OnDestroy {
       [this.selectedValue],
     ).subscribe(response => {
       this.resolvedDisplayText = response.resolved[this.selectedValue] ?? this.selectedValue;
+      this.changes.markForCheck();
     });
   }
 }

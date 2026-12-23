@@ -1,11 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { FkPickerComponent } from '@honuware/ui/controls';
-import { HONUWARE_CRUD_ACCESS, ManagedVideo, VideoInput, VideoVisibility } from '@honuware/ui/access';
+import { FkOptionsResponse, HONUWARE_CRUD_ACCESS, ManagedVideo, VideoInput, VideoVisibility } from '@honuware/ui/access';
 import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { By } from '@angular/platform-browser';
 import { Subject, throwError } from 'rxjs';
@@ -281,6 +281,29 @@ describe('HwVideoFormComponent', () => {
       save();
       expect(access.videos[0].permission_ids).toEqual([9]);
     });
+
+    it('lists what the server finds, though its answer takes a while', fakeAsync(() => {
+      open({ visibility: 'permission', permission_ids: [4] });
+      const answer = new Subject<FkOptionsResponse>();
+      spyOn(TestBed.inject(HONUWARE_CRUD_ACCESS), 'getFkOptions').and.returnValue(answer);
+      const offered = () => Array.from(document.querySelectorAll('.mat-mdc-autocomplete-panel mat-option'))
+        .map((option) => option.textContent!.trim());
+      const search = page.querySelector<HTMLInputElement>('hw-fk-picker input')!;
+      search.dispatchEvent(new Event('focusin'));
+      fixture.detectChanges();
+      tick();
+      expect(offered()).toEqual(['gold', 'staff_access']);
+
+      search.value = 'staff';
+      search.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      tick(300);
+      fixture.detectChanges();
+      tick(80);
+      answer.next({ total_count: 1, options: [{ value: '9', display: 'staff_access' }] });
+      fixture.detectChanges();
+      expect(offered()).toEqual(['staff_access']);
+    }));
 
     it('keeps the focus beside the picker as permissions come and go', async () => {
       open({ visibility: 'permission', permission_ids: [4] });
