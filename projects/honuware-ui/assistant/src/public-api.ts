@@ -11,4 +11,6 @@ export * from './assistant-tokens';
 export * from './assistant-catalog';
 
 
+export * from './dock/dock-layout';
+export * from './dock/assistant-dock.service';
 
