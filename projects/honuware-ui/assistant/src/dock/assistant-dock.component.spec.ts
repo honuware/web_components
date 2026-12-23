@@ -213,6 +213,59 @@ describe('AssistantDockComponent', () => {
       expect(box(host).width).toBe(376);
       expect(page().width).toBe(1024);
     });
+
+    it('leaves the focus in the panel when it goes, so Esc still closes it', () => {
+      const { fixture, element, dock, host, key } = render(1400);
+      dockButton(element)!.focus();
+      dockButton(element)!.click();
+      fixture.detectChanges();
+      expect(dockButton(element)).toBeUndefined();
+      expect(host.contains(document.activeElement)).toBeTrue();
+      key(document.activeElement!, 'Escape');
+      expect(dock.isOpen()).toBeFalse();
+    });
+  });
+
+  describe('turned into a sheet while open', () => {
+    const narrow = ({ fixture, dock }: ReturnType<typeof render>) => {
+      dock.setViewport({ width: 960, height: 600 });
+      fixture.detectChanges();
+    };
+
+    it('takes the focus from the page it covers', () => {
+      const rendered = render(1440);
+      rendered.find('.on-the-page')!.focus();
+      narrow(rendered);
+      expect(document.activeElement).toBe(rendered.find('[role=dialog]'));
+    });
+
+    it('keeps the focus where it is in the panel, or takes it when that control goes', () => {
+      const rendered = render(1440);
+      const { fixture, dock, input, labelled, find } = rendered;
+      expect(document.activeElement).toBe(input());
+      narrow(rendered);
+      expect(document.activeElement).toBe(input());
+      dock.setViewport({ width: 1440, height: 900 });
+      fixture.detectChanges();
+      labelled('Resize')!.focus();
+      narrow(rendered);
+      expect(document.activeElement).toBe(find('[role=dialog]'));
+    });
+
+    it('leaves the focus in a dialog that lies over it', () => {
+      const rendered = render(1440);
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.tabIndex = -1;
+      document.body.append(dialog);
+      try {
+        dialog.focus();
+        narrow(rendered);
+        expect(document.activeElement).toBe(dialog);
+      } finally {
+        dialog.remove();
+      }
+    });
   });
 
   describe('closed', () => {

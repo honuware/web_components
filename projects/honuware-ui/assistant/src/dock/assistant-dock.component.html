@@ -1,5 +1,5 @@
 @if (dock.isOpen()) {
-  <section class="assistant-dock__panel" [attr.role]="isSheet() ? 'dialog' : 'region'"
+  <section #section class="assistant-dock__panel" tabindex="-1" [attr.role]="isSheet() ? 'dialog' : 'region'"
     [attr.aria-modal]="isSheet() ? 'true' : null" [attr.aria-label]="assistant.displayName()"
     [cdkTrapFocus]="isSheet()">
     @if (!isSheet()) {

@@ -42,10 +42,12 @@ export class AssistantDockComponent {
   private readonly injector = inject(Injector);
 
   private readonly panel = viewChild(AssistantPanelComponent);
+  private readonly section = viewChild<ElementRef<HTMLElement>>('section');
   private readonly launcher = viewChild('launcher', { read: ElementRef<HTMLElement> });
 
   protected readonly layout = this.dock.layout;
-  protected readonly isSheet = computed(() => this.layout().mode === 'sheet');
+  private readonly mode = computed(() => this.layout().mode);
+  protected readonly isSheet = computed(() => this.mode() === 'sheet');
   protected readonly isBeside = computed(() => isBesideThePage(this.layout().side));
   protected readonly hostClass = computed(() => {
     const { mode, side } = this.layout();
@@ -86,6 +88,21 @@ export class AssistantDockComponent {
         });
       }
       wasOpen = isOpen;
+    });
+    effect(() => {
+      const mode = this.mode();
+      if (!untracked(this.dock.isOpen)) return;
+      const wasInside = this.host.nativeElement.contains(document.activeElement);
+      this.afterRender(() => {
+        const focused = document.activeElement;
+        if (this.host.nativeElement.contains(focused)) return;
+        // The control the keyboard was on may have gone with the old mode (Dock, the splitter).
+        const lost = wasInside && (!focused || focused === document.body);
+        // A sheet covers the page, and the keyboard with it. A dialog lies over the sheet.
+        const covered = mode === 'sheet' && !focused?.closest('dialog, [role=dialog], [role=alertdialog]');
+        // Not the input, which would open a tablet's keyboard when it's turned.
+        if (lost || covered) this.section()?.nativeElement.focus({ preventScroll: true });
+      });
     });
   }
 
