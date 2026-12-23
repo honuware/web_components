@@ -59,17 +59,22 @@
       </div>
     }
   }
-  @case ('unavailable') {
-    <p class="assistant-panel__message">{{ assistant.displayName() }} isn't available to you right now.</p>
-  }
-  @case ('failed') {
-    <div class="assistant-panel__message">
-      <p role="alert">{{ assistant.displayName() }} couldn't be loaded.</p>
-      <button mat-stroked-button type="button" class="assistant-panel__button" (click)="assistant.start()">Try again</button>
-    </div>
-  }
   @default {
-    <p class="assistant-panel__message" role="status">Loading…</p>
+    <!-- One element whatever it says, so the keyboard has a place in here before there's an input. -->
+    <div #message class="assistant-panel__message" tabindex="-1">
+      @switch (assistant.phase()) {
+        @case ('unavailable') {
+          <p>{{ assistant.displayName() }} isn't available to you right now.</p>
+        }
+        @case ('failed') {
+          <p role="alert">{{ assistant.displayName() }} couldn't be loaded.</p>
+          <button mat-stroked-button type="button" class="assistant-panel__button" (click)="assistant.start()">Try again</button>
+        }
+        @default {
+          <p role="status">Loading…</p>
+        }
+      }
+    </div>
   }
 }
 

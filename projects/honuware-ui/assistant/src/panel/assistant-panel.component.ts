@@ -35,8 +35,10 @@ export class AssistantPanelComponent implements OnInit {
 
   protected readonly assistant = inject(AssistantService);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
+  private readonly message = viewChild<ElementRef<HTMLElement>>('message');
   private readonly noticeTitle = viewChild<ElementRef<HTMLElement>>('noticeTitle');
   private readonly messageInput = viewChild<ElementRef<HTMLTextAreaElement>>('messageInput');
 
@@ -84,6 +86,11 @@ export class AssistantPanelComponent implements OnInit {
     this.countSecondsWhileWorking();
     this.keepTheQuestionInView();
     effect(() => {
+      // What the keyboard is on goes when one of these changes, so it moves to what comes instead.
+      this.assistant.phase();
+      if (this.host.nativeElement.contains(document.activeElement)) untracked(() => this.focus());
+    });
+    effect(() => {
       if (!this.focusWanted() || !this.focusTarget()) return;
       untracked(() => this.focusWanted.set(false));
       // Once it's drawn: the input is still off until then.
@@ -95,7 +102,10 @@ export class AssistantPanelComponent implements OnInit {
     this.assistant.start();
   }
 
-  /** Moves the keyboard to where the person starts: the input, or the notice before it's read. */
+  /**
+   * Moves the keyboard to where the person starts: the input, the notice before
+   * it's read, or what the panel says when there's neither.
+   */
   focus(): void {
     this.focusWanted.set(true);
   }
@@ -138,6 +148,7 @@ export class AssistantPanelComponent implements OnInit {
   }
 
   private focusTarget(): ElementRef<HTMLElement> | undefined {
+    if (this.assistant.phase() !== 'ready') return this.message();
     if (this.assistant.acknowledging()) return undefined;
     return this.assistant.needsNotice() ? this.noticeTitle() : this.messageInput();
   }

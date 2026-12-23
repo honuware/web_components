@@ -1,11 +1,12 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { NEVER, Subject, of } from 'rxjs';
 
-import { FakeAdapters, FakeAssistantApi, fakeReply, fakeStatus } from '../assistant-fakes';
+import { FakeAdapters, FakeAssistantApi, fakeReply, fakeStatus, httpError } from '../assistant-fakes';
 import { ASSISTANT_API, ASSISTANT_NAVIGATION } from '../assistant-tokens';
 import { AssistantService } from '../assistant.service';
+import { AssistantStatus } from '../assistant.types';
 import { AssistantDockComponent } from './assistant-dock.component';
 import { ASSISTANT_DOCK_STORAGE_KEY, AssistantDockService } from './assistant-dock.service';
 
@@ -281,6 +282,58 @@ describe('AssistantDockComponent', () => {
     dock.setViewport({ width: 1440, height: 900 });
     fixture.detectChanges();
     expect(ends()).toEqual([]);
+  });
+
+  describe('opened with nothing to type in', () => {
+    const cases: [string, FakeAssistantApi['status']][] = [
+      ["couldn't be loaded", httpError(500)],
+      ["isn't available to you", of({ available: false })],
+      ['Loading…', NEVER],
+    ];
+    for (const [words, status] of cases) {
+      it(`takes the focus, and closes with Esc: ${words}`, () => {
+        api.status = status;
+        const { fixture, dock, host, launcher, key } = render(1440, { open: false });
+        launcher()!.click();
+        fixture.detectChanges();
+        expect(host.textContent).toContain(words);
+        expect(host.contains(document.activeElement)).toBeTrue();
+        key(document.activeElement!, 'Escape');
+        expect(dock.isOpen()).toBeFalse();
+        expect(document.activeElement).toBe(launcher());
+      });
+    }
+
+    it('moves the focus on to the input once it has loaded, also after Try again', () => {
+      let held = new Subject<AssistantStatus>();
+      api.status = held;
+      const { fixture, element, host, input } = render(1440);
+      held.error({ status: 500 });
+      fixture.detectChanges();
+      expect(host.textContent).toContain("couldn't be loaded");
+      expect(host.contains(document.activeElement)).toBeTrue();
+      api.status = held = new Subject<AssistantStatus>();
+      const again = Array.from(element.querySelectorAll('button')).find((one) => one.textContent?.trim() === 'Try again')!;
+      again.focus();
+      again.click();
+      fixture.detectChanges();
+      expect(host.textContent).toContain('Loading…');
+      expect(host.contains(document.activeElement)).toBeTrue();
+      held.next(fakeStatus());
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(input());
+    });
+
+    it('leaves the focus on the page when they went there before it had loaded', () => {
+      const held = new Subject<AssistantStatus>();
+      api.status = held;
+      const { fixture, find, input } = render(1440);
+      find('.on-the-page')!.focus();
+      held.next(fakeStatus());
+      fixture.detectChanges();
+      expect(input()).not.toBeNull();
+      expect(document.activeElement).toBe(find('.on-the-page'));
+    });
   });
 
   it('closes at sign-out, and loads for whoever signs in next', () => {
