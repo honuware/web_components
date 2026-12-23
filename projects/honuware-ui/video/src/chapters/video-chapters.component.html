@@ -1,0 +1,30 @@
+<section class="chapters" aria-label="Chapters">
+  <ol class="chapters__list">
+    @for (part of parts(); track part.start; let index = $index) {
+      <li>
+        <button
+          type="button"
+          class="chapters__chapter"
+          [attr.aria-current]="index === current() ? 'true' : null"
+          [disabled]="!ready()"
+          (click)="jumpTo(index)"
+        >
+          <span class="chapters__time">{{ part.startText }}</span>&ngsp;
+          <span class="chapters__title">{{ part.title }}</span>&ngsp;
+          @if (part.kind) {
+            <span class="chapters__kind">{{ part.kind }}</span>
+          }
+        </button>
+      </li>
+    }
+  </ol>
+  <button
+    type="button"
+    class="chapters__loop"
+    [attr.aria-pressed]="looped() >= 0"
+    [disabled]="!ready() || (current() < 0 && looped() < 0)"
+    (click)="toggleLoop()"
+  >
+    Loop this section
+  </button>
+</section>

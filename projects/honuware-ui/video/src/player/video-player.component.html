@@ -17,19 +17,25 @@
     </div>
 
     @if (adapter(); as adapter) {
-      <input
-        type="range"
-        class="hw-video-player__slider"
-        aria-label="Position"
-        min="0"
-        step="1"
-        [max]="duration()"
-        [value]="shownTime()"
-        [attr.aria-valuetext]="timeText() + ' of ' + durationText()"
-        [disabled]="!ready() || duration() === 0"
-        (input)="onDrag($event.target)"
-        (change)="onSeek($event.target)"
-      />
+      <div class="hw-video-player__position">
+        <input
+          type="range"
+          class="hw-video-player__slider"
+          aria-label="Position"
+          min="0"
+          step="1"
+          [max]="duration()"
+          [value]="shownTime()"
+          [attr.aria-valuetext]="timeText() + ' of ' + durationText()"
+          [disabled]="!ready() || duration() === 0"
+          (input)="onDrag($event.target)"
+          (change)="onSeek($event.target)"
+        />
+        <!-- The list of chapters says the same to a screen reader. -->
+        @for (mark of chapterMarks(); track mark) {
+          <span class="hw-video-player__mark" aria-hidden="true" [style.--mark]="mark"></span>
+        }
+      </div>
 
       <div class="hw-video-player__bar">
         <button
@@ -92,7 +98,10 @@
       </div>
 
       @if (!live()) {
-        <hw-video-practice-controls [adapter]="adapter" [(mirrored)]="mirrored" />
+        <hw-video-practice-controls #practiceControls [adapter]="adapter" [(mirrored)]="mirrored" />
+        @if (chapters().length > 0) {
+          <hw-video-chapters [adapter]="adapter" [chapters]="chapters()" [loop]="practiceControls" />
+        }
       }
     }
   </div>

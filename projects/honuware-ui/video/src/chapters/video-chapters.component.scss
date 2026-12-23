@@ -1,0 +1,62 @@
+@use '../controls' as controls;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.chapters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--theme-text, #1f2937);
+}
+
+.chapters__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapters__chapter {
+  @include controls.control-button;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+
+  // A bar as well as the weight, so it doesn't rest on colour.
+  &[aria-current] {
+    border-left: 6px solid var(--theme-primary, #3f51b5);
+    font-weight: 600;
+  }
+}
+
+.chapters__loop {
+  @include controls.control-button;
+}
+
+.chapters__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.chapters__title {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chapters__time,
+.chapters__kind {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--theme-text-muted, #4b5563);
+  font-weight: 400;
+}

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, model, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Signal, computed, effect, input, model, signal, untracked } from '@angular/core';
 
 import { VideoPlayerAdapter } from '../player/video-player-adapter';
 import { formatVideoTime } from '../video-time';
@@ -13,6 +13,16 @@ const LANDING_SECONDS = 1;
 const SETTLING_MS = 500;
 const SPEED_KEY = 'hw.video.speed';
 
+/** What repeats a part of a video. Times are in seconds, and null is the video's own start or end. */
+export interface VideoPartLoop {
+  readonly looping: Signal<boolean>;
+  readonly loopStart: Signal<number | null>;
+  readonly loopEnd: Signal<number | null>;
+  /** Repeats from `start` to `end`, going to the start if the video is somewhere else. */
+  loopPart(start: number | null, end: number | null): void;
+  stopLooping(): void;
+}
+
 /**
  * What helps somebody learn from a video: its speed, a part of it that repeats,
  * and a mirrored picture. It works on any VideoPlayerAdapter. The picture isn't
@@ -25,7 +35,7 @@ const SPEED_KEY = 'hw.video.speed';
   templateUrl: './practice-controls.component.html',
   styleUrls: ['./practice-controls.component.scss'],
 })
-export class HwVideoPracticeControlsComponent {
+export class HwVideoPracticeControlsComponent implements VideoPartLoop {
   readonly adapter = input.required<VideoPlayerAdapter>();
   readonly mirrored = model(false);
 
@@ -38,10 +48,10 @@ export class HwVideoPracticeControlsComponent {
     return offered.filter((rate) => rate >= SLOWEST && rate <= FASTEST).sort((a, b) => a - b);
   });
 
-  protected readonly looping = signal(false);
+  readonly looping = signal(false);
   /** Null is the video's own start or end. */
-  protected readonly loopStart = signal<number | null>(null);
-  protected readonly loopEnd = signal<number | null>(null);
+  readonly loopStart = signal<number | null>(null);
+  readonly loopEnd = signal<number | null>(null);
   protected readonly loopText = computed(() => {
     const [start, end] = [this.loopStart(), this.loopEnd()];
     if (start === null && end === null) {
@@ -102,6 +112,17 @@ export class HwVideoPracticeControlsComponent {
       this.adapter().setRate(next);
       rememberSpeed(next);
     }
+  }
+
+  loopPart(start: number | null, end: number | null): void {
+    this.loopStart.set(start);
+    this.loopEnd.set(end);
+    this.looping.set(true);
+    this.keepInLoop(this.adapter());
+  }
+
+  stopLooping(): void {
+    this.looping.set(false);
   }
 
   protected toggleLoop(): void {

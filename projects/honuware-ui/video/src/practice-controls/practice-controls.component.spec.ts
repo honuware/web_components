@@ -98,6 +98,22 @@ describe('HwVideoPracticeControlsComponent', () => {
         fixture.detectChanges();
       }
 
+      it('repeats a part it is given, going there first, until told to stop', () => {
+        showReady();
+        player.adapter.play();
+        fixture.componentInstance.loopPart(40, 90);
+        fixture.detectChanges();
+        expect(button('Loop').getAttribute('aria-pressed')).toBe('true');
+        expect(page.textContent).toContain('Loop: 0:40 to 1:30');
+        expect(player.adapter.currentTime).toBeCloseTo(40, 0);
+        later(() => player.playTo(90));
+        expect(player.adapter.currentTime).toBeCloseTo(40, 0);
+        fixture.componentInstance.stopLooping();
+        later(() => player.playTo(90));
+        expect(player.adapter.currentTime).toBeCloseTo(90, 0);
+        expect(button('Loop').getAttribute('aria-pressed')).toBe('false');
+      });
+
       it('waits for the player', () => {
         player = make();
         show(player.adapter);

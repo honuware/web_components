@@ -16,6 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { HONUWARE_VIDEO_ACCESS, ManagedVideo, VideoStatus } from '@honuware/ui/access';
 import { ConfirmDialogComponent, ConfirmDialogData } from '@honuware/ui/foundation';
 
+import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent, HwVideoShareDialogData } from '../video-share-dialog/video-share-dialog.component';
 import { parseVideoUrl } from '../video-url';
@@ -29,14 +30,14 @@ const STATUS_LABELS: Readonly<Record<VideoStatus, string>> = {
 
 /**
  * Every video, with what a manager does to them: **Add video**, **Edit**,
- * **Share links** and **Delete**. The server's routes need the `manage_videos`
+ * **Chapters**, **Share links** and **Delete**. The server's routes need the `manage_videos`
  * permission; this doesn't hide itself, so put it on a page only managers reach.
  */
 @Component({
   selector: 'hw-video-manage',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HwVideoFormComponent, MatButtonModule, MatProgressSpinnerModule],
+  imports: [HwVideoChapterEditorComponent, HwVideoFormComponent, MatButtonModule, MatProgressSpinnerModule],
   templateUrl: './video-manage.component.html',
   styleUrls: ['./video-manage.component.scss'],
 })
@@ -48,6 +49,8 @@ export class HwVideoManageComponent {
   protected readonly loadFailed = signal(false);
   /** The form's video, null in it for a new one; no form when this is null. */
   protected readonly editing = signal<{ video: ManagedVideo | null } | null>(null);
+  /** The video whose chapters are being changed. */
+  protected readonly editingChapters = signal<ManagedVideo | null>(null);
   protected readonly status = signal('');
   protected readonly problem = signal('');
 
@@ -82,8 +85,15 @@ export class HwVideoManageComponent {
     this.focusAfterRender('.video-manage__form-title');
   }
 
+  protected openChapters(video: ManagedVideo): void {
+    this.clearMessages();
+    this.editingChapters.set(video);
+    this.focusAfterRender('.video-manage__form-title');
+  }
+
   protected closeForm(): void {
     this.editing.set(null);
+    this.editingChapters.set(null);
     this.focusAfterRender('.video-manage__add');
   }
 

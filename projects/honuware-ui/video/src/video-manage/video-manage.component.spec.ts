@@ -4,9 +4,11 @@ import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ManagedVideo } from '@honuware/ui/access';
 import { ConfirmDialogComponent } from '@honuware/ui/foundation';
-import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { FakeVideoMedia, MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { of } from 'rxjs';
 
+import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
+import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent } from '../video-share-dialog/video-share-dialog.component';
 import { HwVideoManageComponent } from './video-manage.component';
@@ -20,7 +22,10 @@ describe('HwVideoManageComponent', () => {
   function open(videos: Partial<ManagedVideo>[], failure: { status: number } | null = null): void {
     TestBed.configureTestingModule({
       imports: [HwVideoManageComponent, NoopAnimationsModule],
-      providers: [provideHonuwareAccessMock({ video: { videos } }, (mocks) => (access = mocks.video))],
+      providers: [
+        provideHonuwareAccessMock({ video: { videos, isManager: true } }, (mocks) => (access = mocks.video)),
+        { provide: HONUWARE_VIDEO_MEDIA, useValue: new FakeVideoMedia() },
+      ],
     });
     openDialog = spyOn(TestBed.inject(MatDialog), 'open');
     answerDialog(undefined);
@@ -44,7 +49,7 @@ describe('HwVideoManageComponent', () => {
   const titles = () => rows().map((row) => row.querySelector('.video-manage__title')!.textContent);
   const form = () => fixture.debugElement.query(By.directive(HwVideoFormComponent))?.componentInstance as HwVideoFormComponent;
 
-  it('lists every video with who sees it, and three buttons that say which video they are for', () => {
+  it('lists every video with who sees it, and four buttons that say which video they are for', () => {
     open([
       { title: 'Foot Locks', visibility: 'signed_in' },
       { title: 'Heel Hooks', status: 'draft', visibility: 'private' },
@@ -55,9 +60,9 @@ describe('HwVideoManageComponent', () => {
     expect(rows()[1].textContent).toContain('Not on the site · Only managers');
     expect(rows()[2].textContent).toContain('On the site · Anyone signed in');
     const buttons = Array.from(rows()[2].querySelectorAll('button'));
-    expect(buttons.map((one) => one.textContent!.trim())).toEqual(['Edit', 'Share links', 'Delete']);
+    expect(buttons.map((one) => one.textContent!.trim())).toEqual(['Edit', 'Chapters', 'Share links', 'Delete']);
     expect(buttons.map((one) => one.getAttribute('aria-label')))
-      .toEqual(['Edit Foot Locks', 'Share links for Foot Locks', 'Delete Foot Locks']);
+      .toEqual(['Edit Foot Locks', 'Chapters of Foot Locks', 'Share links for Foot Locks', 'Delete Foot Locks']);
   });
 
   it('says how to start when there are none', () => {
@@ -115,6 +120,28 @@ describe('HwVideoManageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(document.activeElement).toBe(button('Add video'));
+  });
+
+  it("opens a row's chapters, and comes back when they are saved or on Cancel", async () => {
+    open([{ id: 7, title: 'Foot Locks', status: 'draft' }]);
+    document.body.appendChild(page);
+    const editor = () => fixture.debugElement.query(By.directive(HwVideoChapterEditorComponent))
+      ?.componentInstance as HwVideoChapterEditorComponent;
+    click('Chapters');
+    await fixture.whenStable();
+    expect(page.querySelector('h2')!.textContent).toBe('Chapters of Foot Locks');
+    expect(document.activeElement).toBe(page.querySelector('h2'));
+    expect(editor().video().id).toBe(7);
+    click('Cancel');
+    await fixture.whenStable();
+    expect(titles()).toEqual(['Foot Locks']);
+    expect(document.activeElement).toBe(button('Add video'));
+
+    click('Chapters');
+    editor().saved.emit();
+    fixture.detectChanges();
+    expect(editor()).toBeUndefined();
+    expect(page.textContent).toContain('Saved.');
   });
 
   it("opens the share links with the site's own page for them", () => {
