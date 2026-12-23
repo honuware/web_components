@@ -1,0 +1,40 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 8px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+// A site's reset may have taken the markers away.
+ul,
+ol {
+  padding-left: 24px;
+}
+
+ul {
+  list-style: disc;
+}
+
+ol {
+  list-style: decimal;
+}
+
+a {
+  color: var(--theme-link, #1d4ed8);
+  text-decoration: underline;
+}
+
+code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--theme-surface-tint, #f3f4f6);
+  font-family: var(--font-mono, monospace);
+}

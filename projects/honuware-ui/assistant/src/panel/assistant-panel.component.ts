@@ -1,0 +1,188 @@
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender,
+  computed, effect, inject, input, signal, untracked, viewChild,
+} from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+
+import {
+  ASSISTANT_LONGEST_MESSAGE, AssistantCardEntry, AssistantService,
+} from '../assistant.service';
+import { AssistantCardComponent } from '../card/assistant-card.component';
+import { AssistantTextComponent } from '../text/assistant-text.component';
+import { AssistantFeedbackComponent } from './assistant-feedback.component';
+
+const STILL_WORKING_AFTER_S = 15;
+const COUNT_FROM = ASSISTANT_LONGEST_MESSAGE - 200;
+const FEW_MESSAGES = 5;
+
+/**
+ * The conversation: the notice, the messages, the cards and the input. Its
+ * header, and where it sits, are AssistantDockComponent's.
+ */
+@Component({
+  selector: 'hw-assistant-panel',
+  standalone: true,
+  imports: [
+    MatButtonModule, AssistantCardComponent, AssistantFeedbackComponent, AssistantTextComponent,
+  ],
+  templateUrl: './assistant-panel.component.html',
+  styleUrls: ['./assistant-panel.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AssistantPanelComponent implements OnInit {
+  /** The studio's privacy page, once it has one. It opens in a new tab. */
+  readonly privacyPolicyUrl = input<string | null>(null);
+
+  protected readonly assistant = inject(AssistantService);
+  private readonly injector = inject(Injector);
+
+  private readonly log = viewChild<ElementRef<HTMLElement>>('log');
+  private readonly noticeTitle = viewChild<ElementRef<HTMLElement>>('noticeTitle');
+  private readonly messageInput = viewChild<ElementRef<HTMLTextAreaElement>>('messageInput');
+
+  /** Someone opened the panel before it had anything to focus. */
+  private readonly focusWanted = signal(false);
+
+  protected readonly seconds = signal(0);
+  protected readonly workingText = computed(() => {
+    if (!this.assistant.working()) return '';
+    return this.seconds() < STILL_WORKING_AFTER_S ? 'Thinking…' : 'Still working…';
+  });
+
+  private readonly length = computed(() => [...this.assistant.draft()].length);
+  protected readonly tooLong = computed(() => this.length() > ASSISTANT_LONGEST_MESSAGE);
+  protected readonly counter = computed(() => this.length() < COUNT_FROM ? ''
+    : `${this.length().toLocaleString('en-US')} of ${ASSISTANT_LONGEST_MESSAGE.toLocaleString('en-US')} characters`);
+  protected readonly sendable = computed(
+    () => this.assistant.canSend() && this.assistant.draft().trim() !== '' && !this.tooLong());
+
+  protected readonly noticeParagraphs = computed(() =>
+    (this.assistant.status()?.notice?.text ?? '').split(/\n\s*\n/).filter((one) => one.trim()));
+
+  protected readonly limitText = computed(() => {
+    const limit = this.assistant.status()?.limit;
+    if (limit && limit.limit !== 'still_answering') return limit.message ?? '';
+    const left = this.assistant.messagesLeft();
+    if (left === null || left > FEW_MESSAGES) return '';
+    if (left <= 0) return 'That was your last message for now.';
+    return left === 1 ? '1 message left.' : `${left} messages left.`;
+  });
+
+  protected readonly footer = computed(() => {
+    const status = this.assistant.status();
+    const words = ['AI answers can be wrong. Check before you pay.'];
+    const by = processorOf(status?.notice?.version);
+    const days = status?.retention_days;
+    if (days !== undefined) {
+      words.push(`Conversations are kept for ${days} ${days === 1 ? 'day' : 'days'}`
+        + `${by ? ` and processed by ${by}` : ''}.`);
+    }
+    return words.join(' ');
+  });
+
+  constructor() {
+    this.countSecondsWhileWorking();
+    this.keepTheQuestionInView();
+    effect(() => {
+      if (!this.focusWanted() || !this.focusTarget()) return;
+      untracked(() => this.focusWanted.set(false));
+      // Once it's drawn: the input is still off until then.
+      afterNextRender(() => this.focusTarget()?.nativeElement.focus(), { injector: this.injector });
+    });
+  }
+
+  ngOnInit(): void {
+    this.assistant.start();
+  }
+
+  /** Moves the keyboard to where the person starts: the input, or the notice before it's read. */
+  focus(): void {
+    this.focusWanted.set(true);
+  }
+
+  protected gotIt(): void {
+    this.assistant.acknowledgeNotice();
+    // To the input, once it's on.
+    this.focusWanted.set(true);
+  }
+
+  protected submit(event: Event): void {
+    event.preventDefault();
+    if (this.sendable()) this.assistant.sendDraft();
+  }
+
+  /** Enter sends, and Shift+Enter starts a new line. */
+  protected enter(event: Event): void {
+    const key = event as KeyboardEvent;
+    // Enter also picks a word in an input method's list.
+    if (key.shiftKey || key.isComposing) return;
+    this.submit(event);
+  }
+
+  protected choose(choice: string): void {
+    if (!this.assistant.canSend()) return;
+    this.focusLog();
+    this.assistant.choose(choice);
+  }
+
+  protected answer(entry: AssistantCardEntry, confirm: boolean): void {
+    if (!this.assistant.canSend()) return;
+    this.focusLog();
+    if (confirm) this.assistant.confirm(entry.actionId);
+    else this.assistant.cancel(entry.actionId);
+  }
+
+  /** The button pressed is about to go, and the input would open a phone's keyboard. */
+  private focusLog(): void {
+    this.log()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  private focusTarget(): ElementRef<HTMLElement> | undefined {
+    if (this.assistant.acknowledging()) return undefined;
+    return this.assistant.needsNotice() ? this.noticeTitle() : this.messageInput();
+  }
+
+  private countSecondsWhileWorking(): void {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    effect(() => {
+      clearInterval(timer);
+      if (!this.assistant.working()) return;
+      untracked(() => this.seconds.set(0));
+      timer = setInterval(() => this.seconds.update((seconds) => seconds + 1), 1000);
+    });
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /**
+   * Scrolls the last question to the top, so a long answer is read from its
+   * start. Near the end the browser stops at the bottom, which shows it all.
+   */
+  private keepTheQuestionInView(): void {
+    const said = computed(() => this.assistant.entries().length);
+    effect(() => {
+      said();
+      this.assistant.working();
+      const log = this.log()?.nativeElement;
+      const key = untracked(() => this.assistant.anchorKey());
+      if (!log || key === null) return;
+      afterNextRender(() => {
+        const entry = log.querySelector<HTMLElement>(`[data-key="${key}"]`);
+        if (entry) log.scrollTop = entry.offsetTop - 12;
+      }, { injector: this.injector });
+    });
+  }
+}
+
+/**
+ * Who writes the answers. The server puts it in the last digit of the notice's
+ * version (honuware's Assistant::NoticeVersion, which never renumbers them):
+ * 0 is a stand-in on the site's own server.
+ */
+function processorOf(noticeVersion: number | undefined): string {
+  switch ((noticeVersion ?? 0) % 10) {
+    case 1: return 'Amazon Bedrock';
+    case 2: return 'Anthropic, through Amazon Web Services';
+    case 3: return 'Anthropic';
+    default: return '';
+  }
+}

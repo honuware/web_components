@@ -9,9 +9,13 @@
 export * from './assistant.types';
 export * from './assistant-tokens';
 export * from './assistant-catalog';
+export * from './provide-assistant';
 
 export * from './assistant-action-runner';
+export * from './assistant.service';
 
 export * from './dock/dock-layout';
 export * from './dock/assistant-dock.service';
+export * from './dock/assistant-dock.component';
 
+export * from './panel/assistant-panel.component';

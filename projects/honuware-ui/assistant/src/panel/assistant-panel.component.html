@@ -1,0 +1,108 @@
+@switch (assistant.phase()) {
+  @case ('ready') {
+    @if (assistant.needsNotice()) {
+      <section class="assistant-panel__notice" aria-labelledby="hw-assistant-notice-title">
+        <h3 #noticeTitle id="hw-assistant-notice-title" class="assistant-panel__notice-title" tabindex="-1">
+          Before you start
+        </h3>
+        @for (paragraph of noticeParagraphs(); track $index) {
+          <p data-test="notice-paragraph">{{ paragraph }}</p>
+        }
+        @if (privacyPolicyUrl()) {
+          <p><a class="assistant-panel__link" [attr.href]="privacyPolicyUrl()" target="_blank" rel="noopener">Privacy policy</a></p>
+        }
+        <button mat-flat-button color="primary" type="button" class="assistant-panel__button"
+          disabledInteractive [disabled]="assistant.acknowledging()" (click)="gotIt()">Got it</button>
+      </section>
+    } @else {
+      <div #log class="assistant-panel__log" role="log" aria-label="Conversation" tabindex="0">
+        @for (entry of assistant.entries(); track entry.key) {
+          <div class="assistant-panel__entry" [class]="'assistant-panel__entry--' + entry.kind"
+            [attr.data-key]="entry.key">
+            @switch (entry.kind) {
+              @case ('user') {
+                <span class="assistant-panel__hidden">You said:</span>
+                <p class="assistant-panel__said">{{ entry.text }}</p>
+              }
+              @case ('notice') {
+                <p>{{ entry.text }}</p>
+              }
+              @case ('card') {
+                <hw-assistant-card [entry]="entry" [canAnswer]="assistant.canSend()"
+                  (confirmed)="answer(entry, true)" (cancelled)="answer(entry, false)"></hw-assistant-card>
+              }
+              @case ('reply') {
+                @if (entry.steps.length) {
+                  <p class="assistant-panel__steps" data-test="steps">{{ entry.steps.join(' · ') }}</p>
+                }
+                @if (entry.text) {
+                  <span class="assistant-panel__hidden">{{ assistant.displayName() }} said:</span>
+                  <hw-assistant-text [text]="entry.text"></hw-assistant-text>
+                  <hw-assistant-feedback [entry]="entry" [shareFlagged]="assistant.status()?.share_flagged ?? false"
+                    (rated)="assistant.rate(entry.messageId, $event.feedback, $event.note)"></hw-assistant-feedback>
+                }
+              }
+            }
+          </div>
+        } @empty {
+          <p class="assistant-panel__empty">Ask about the studio, or how to do something on this website.</p>
+        }
+
+        @if (assistant.choices().length) {
+          <div class="assistant-panel__choices" role="group" aria-label="Choices">
+            @for (choice of assistant.choices(); track choice) {
+              <button mat-stroked-button type="button" class="assistant-panel__button"
+                disabledInteractive [disabled]="!assistant.canSend()" (click)="choose(choice)">{{ choice }}</button>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+  @case ('unavailable') {
+    <p class="assistant-panel__message">{{ assistant.displayName() }} isn't available to you right now.</p>
+  }
+  @case ('failed') {
+    <div class="assistant-panel__message">
+      <p role="alert">{{ assistant.displayName() }} couldn't be loaded.</p>
+      <button mat-stroked-button type="button" class="assistant-panel__button" (click)="assistant.start()">Try again</button>
+    </div>
+  }
+  @default {
+    <p class="assistant-panel__message" role="status">Loading…</p>
+  }
+}
+
+@if (assistant.phase() === 'ready') {
+  <!-- Always there, so what it says is announced when it changes. The seconds aren't. -->
+  <p class="assistant-panel__working" data-test="working">
+    <span role="status">{{ workingText() }}</span>
+    @if (assistant.working()) { <span aria-hidden="true"> {{ seconds() }} s</span> }
+  </p>
+  <p class="assistant-panel__problem" role="alert" data-test="problem">{{ assistant.problem() }}</p>
+  @if (limitText(); as limit) {
+    <p class="assistant-panel__limit" data-test="limit">{{ limit }}</p>
+  }
+
+  <form class="assistant-panel__form" (submit)="submit($event)">
+    <label class="assistant-panel__hidden" for="hw-assistant-input">Your message</label>
+    <textarea #messageInput id="hw-assistant-input" class="assistant-panel__input" rows="2"
+      placeholder="Type a question" enterkeyhint="send" autocomplete="off"
+      [attr.aria-describedby]="counter() ? 'hw-assistant-counter' : null"
+      [attr.aria-invalid]="tooLong() ? 'true' : null"
+      [disabled]="assistant.needsNotice()" [value]="assistant.draft()"
+      (input)="assistant.draft.set(messageInput.value)" (keydown.enter)="enter($event)"></textarea>
+    <button mat-flat-button color="primary" type="submit" class="assistant-panel__button"
+      disabledInteractive [disabled]="!sendable()">Send</button>
+  </form>
+  @if (counter(); as count) {
+    <p id="hw-assistant-counter" class="assistant-panel__counter"
+      [class.assistant-panel__counter--over]="tooLong()" data-test="counter">{{ count }}</p>
+  }
+  <p class="assistant-panel__footer" data-test="footer">
+    {{ footer() }}
+    @if (privacyPolicyUrl()) {
+      <a class="assistant-panel__link" [attr.href]="privacyPolicyUrl()" target="_blank" rel="noopener">Privacy policy</a>
+    }
+  </p>
+}

@@ -1,0 +1,42 @@
+<div class="assistant-card" role="group" [attr.aria-labelledby]="titleId()">
+  <h3 class="assistant-card__title" [id]="titleId()">{{ entry().card.title }}</h3>
+
+  @for (line of entry().card.lines; track $index) {
+    <p class="assistant-card__line">{{ line }}</p>
+  }
+
+  @if (entry().card.affected.length) {
+    <p class="assistant-card__label">What changes</p>
+    <ul class="assistant-card__list" data-test="affected">
+      @for (one of entry().card.affected; track $index) { <li>{{ one }}</li> }
+    </ul>
+  }
+  @if (entry().card.unaffected.length) {
+    <p class="assistant-card__label">What stays as it is</p>
+    <ul class="assistant-card__list" data-test="unaffected">
+      @for (one of entry().card.unaffected; track $index) { <li>{{ one }}</li> }
+    </ul>
+  }
+  @if (entry().card.notifies.length) {
+    <p class="assistant-card__label">Who gets a message</p>
+    <ul class="assistant-card__list" data-test="notifies">
+      @for (one of entry().card.notifies; track $index) { <li>{{ one }}</li> }
+    </ul>
+  }
+  @if (entry().card.message) {
+    <p class="assistant-card__label">What it says</p>
+    <blockquote class="assistant-card__message">{{ entry().card.message }}</blockquote>
+  }
+
+  @if (entry().state === 'waiting' || entry().state === 'working') {
+    <!-- They stay focusable while the answer is on its way, so the keyboard keeps its place. -->
+    <div class="assistant-card__actions">
+      <button mat-flat-button color="primary" type="button" class="assistant-card__button"
+        disabledInteractive [disabled]="!canAnswer()" (click)="confirmed.emit()">Confirm</button>
+      <button mat-stroked-button type="button" class="assistant-card__button"
+        disabledInteractive [disabled]="!canAnswer()" (click)="cancelled.emit()">Cancel</button>
+    </div>
+  }
+  <p class="assistant-card__status" [class.assistant-card__status--failed]="entry().state === 'failed'"
+    data-test="card-status">{{ statusText() }}</p>
+</div>

@@ -1,0 +1,61 @@
+.assistant-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-surface, #ffffff);
+  overflow-wrap: anywhere;
+}
+
+.assistant-card__title,
+.assistant-card__line,
+.assistant-card__label,
+.assistant-card__list,
+.assistant-card__message,
+.assistant-card__status {
+  margin: 0;
+}
+
+.assistant-card__title {
+  font-size: 1.0625rem;
+}
+
+.assistant-card__label {
+  font-weight: 600;
+}
+
+.assistant-card__list {
+  padding-left: 24px;
+  list-style: disc;
+}
+
+.assistant-card__message {
+  padding-left: 12px;
+  border-left: 3px solid var(--theme-border, #d1d5db);
+  // As it will be sent, line breaks and all.
+  white-space: pre-line;
+}
+
+.assistant-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.assistant-card__button {
+  min-height: 44px;
+}
+
+.assistant-card__status {
+  color: var(--theme-text-muted, #4b5563);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.assistant-card__status--failed {
+  color: var(--theme-danger-strong, #b91c1c);
+}

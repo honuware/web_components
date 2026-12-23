@@ -1,0 +1,308 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { of } from 'rxjs';
+
+import { FakeAdapters, FakeAssistantApi, fakeReply, fakeStatus } from '../assistant-fakes';
+import { ASSISTANT_API, ASSISTANT_NAVIGATION } from '../assistant-tokens';
+import { AssistantService } from '../assistant.service';
+import { AssistantDockComponent } from './assistant-dock.component';
+import { ASSISTANT_DOCK_STORAGE_KEY, AssistantDockService } from './assistant-dock.service';
+
+// The shell the README describes: the page, then the dock, in a flex container.
+@Component({
+  selector: 'hw-dock-host',
+  imports: [AssistantDockComponent],
+  template: `<div class="shell">
+    <div class="page"><button type="button" class="on-the-page">Page</button></div>
+    <hw-assistant-dock></hw-assistant-dock>
+  </div>`,
+  styles: `
+    .shell { display: flex; position: relative; height: 700px; }
+    .shell:has(.assistant-dock--docked:is(.assistant-dock--top, .assistant-dock--bottom)) { flex-direction: column; }
+    .page { flex: 1; min-width: 0; min-height: 0; }
+  `,
+})
+class HostComponent {}
+
+describe('AssistantDockComponent', () => {
+  let api: FakeAssistantApi;
+
+  beforeEach(() => {
+    localStorage.clear();
+    api = new FakeAssistantApi();
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        provideNoopAnimations(),
+        { provide: ASSISTANT_API, useValue: api },
+        { provide: ASSISTANT_NAVIGATION, useValue: new FakeAdapters() },
+      ],
+    });
+  });
+
+  afterEach(() => localStorage.clear());
+
+  function render(width: number, { open = true, height = 900 } = {}) {
+    const dock = TestBed.inject(AssistantDockService);
+    dock.setViewport({ width, height });
+    const fixture = TestBed.createComponent(HostComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    const shell = element.querySelector<HTMLElement>('.shell')!;
+    shell.style.width = `${width}px`;
+    fixture.autoDetectChanges();
+    if (open) dock.open();
+    fixture.detectChanges();
+    const find = (selector: string) => element.querySelector<HTMLElement>(selector);
+    const labelled = (label: string) => find(`[aria-label="${label}"]`);
+    const host = find('hw-assistant-dock')!;
+    const box = (one: HTMLElement) => {
+      const [rect, from] = [one.getBoundingClientRect(), shell.getBoundingClientRect()];
+      return { left: rect.left - from.left, top: rect.top - from.top, width: rect.width, height: rect.height };
+    };
+    const key = (target: EventTarget, name: string) => {
+      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+    return { fixture, dock, element, find, labelled, host, box, key, page: () => box(find('.page')!),
+      launcher: () => find('.assistant-dock__launcher'), input: () => find('#hw-assistant-input') };
+  }
+
+  it('docks at 1,440: 400 px on the right, beside a page of 1,040', () => {
+    const { host, box, page } = render(1440);
+    expect(box(host)).toEqual({ left: 1040, top: 0, width: 400, height: 700 });
+    expect(page()).toEqual({ left: 0, top: 0, width: 1040, height: 700 });
+  });
+
+  it('floats at 1,280 over a page that keeps its width', () => {
+    const { host, box, page, find } = render(1280);
+    expect(getComputedStyle(host).position).toBe('absolute');
+    expect(getComputedStyle(host).boxShadow).not.toBe('none');
+    expect(box(host)).toEqual({ left: 880, top: 0, width: 400, height: 700 });
+    expect(page().width).toBe(1280);
+    expect(find('section')?.getAttribute('role')).toBe('region');
+  });
+
+  it('is a full-screen sheet at 390', () => {
+    const { host, find, labelled } = render(390);
+    expect(getComputedStyle(host).position).toBe('fixed');
+    const { left, top, width, height } = host.getBoundingClientRect();
+    expect([left, top]).toEqual([0, 0]);
+    expect(width).toBe(document.documentElement.clientWidth);
+    expect(height).toBe(window.innerHeight);
+    expect(find('section')?.getAttribute('role')).toBe('dialog');
+    expect(find('section')?.getAttribute('aria-modal')).toBe('true');
+    // Nowhere to move it, and nothing to resize.
+    expect(labelled('Move the panel')).toBeNull();
+    expect(find('[role=separator]')).toBeNull();
+  });
+
+  it('sits on each side, though it comes after the page', () => {
+    const { fixture, dock, host, box, page } = render(1440);
+    const on = (side: 'left' | 'top' | 'bottom') => {
+      dock.moveTo(side);
+      fixture.detectChanges();
+      return [box(host), page()];
+    };
+    expect(on('left')).toEqual([
+      { left: 0, top: 0, width: 400, height: 700 }, { left: 400, top: 0, width: 1040, height: 700 }]);
+    expect(on('top')).toEqual([
+      { left: 0, top: 0, width: 1440, height: 320 }, { left: 0, top: 320, width: 1440, height: 380 }]);
+    expect(on('bottom')).toEqual([
+      { left: 0, top: 380, width: 1440, height: 320 }, { left: 0, top: 0, width: 1440, height: 380 }]);
+  });
+
+  it('moves from its menu', async () => {
+    const { fixture, labelled, dock } = render(1440);
+    labelled('Move the panel')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const items = Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]'));
+    expect(items.map((item) => item.querySelector('span span, .mat-mdc-menu-item-text')?.textContent?.trim()))
+      .toEqual(['Right', 'Left', 'Top', 'Bottom']);
+    expect(items.map((item) => item.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false']);
+    items[1].click();
+    expect(dock.layout().side).toBe('left');
+  });
+
+  it('is restored on its side after a reload, without taking the focus', () => {
+    localStorage.setItem(ASSISTANT_DOCK_STORAGE_KEY, '{"side":"left","sideSize":350,"open":true}');
+    spyOnProperty(window, 'innerWidth').and.returnValue(1440);
+    const { host, box, input } = render(1440, { open: false });
+    expect(box(host)).toEqual({ left: 0, top: 0, width: 350, height: 700 });
+    expect(input()).not.toBeNull();
+    expect(host.contains(document.activeElement)).toBeFalse();
+  });
+
+  describe('its splitter', () => {
+    it('resizes by keyboard, within the limits', () => {
+      const { key, labelled, host, box } = render(2000);
+      const splitter = labelled('Resize')!;
+      key(splitter, 'ArrowLeft');
+      expect(box(host).width).toBe(416);
+      key(splitter, 'ArrowRight');
+      expect(box(host).width).toBe(400);
+      key(splitter, 'End');
+      expect(box(host).width).toBe(1000);
+      key(splitter, 'Home');
+      expect(box(host).width).toBe(320);
+      expect(splitter.getAttribute('aria-valuenow')).toBe('320');
+      expect(splitter.getAttribute('aria-valuemin')).toBe('320');
+      expect(splitter.getAttribute('aria-valuemax')).toBe('1000');
+      expect(splitter.getAttribute('aria-orientation')).toBe('vertical');
+      expect(key(splitter, 'a').defaultPrevented).toBeFalse();
+    });
+
+    it('resizes by dragging on every side, and saves the size at the end', () => {
+      const { fixture, dock, labelled, host, box, find } = render(2000);
+      // A made-up pointer can't be captured.
+      spyOn(HTMLElement.prototype, 'setPointerCapture');
+      const drag = (x: number, y: number) => {
+        const send = (type: string, clientX: number, clientY: number) => labelled('Resize')!.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY }));
+        send('pointermove', 0, 0);
+        send('pointerdown', 0, 0);
+        const shell = find('.shell')!.getBoundingClientRect();
+        send('pointermove', shell.left + x, shell.top + y);
+        const during = localStorage.getItem(ASSISTANT_DOCK_STORAGE_KEY);
+        send('pointerup', 0, 0);
+        send('pointermove', 0, 0);
+        fixture.detectChanges();
+        expect(localStorage.getItem(ASSISTANT_DOCK_STORAGE_KEY)).not.toBe(during);
+        return box(host);
+      };
+      expect(drag(1450, 0).width).toBe(550);
+      dock.moveTo('left');
+      fixture.detectChanges();
+      expect(drag(600, 0).width).toBe(600);
+      dock.moveTo('top');
+      fixture.detectChanges();
+      expect(drag(0, 250).height).toBe(250);
+      dock.moveTo('bottom');
+      fixture.detectChanges();
+      expect(drag(0, 400).height).toBe(300);
+    });
+  });
+
+  describe('its Dock button', () => {
+    const dockButton = (element: HTMLElement) =>
+      Array.from(element.querySelectorAll('button')).find((one) => one.textContent?.trim() === 'Dock');
+
+    it('is there only while it floats', () => {
+      expect(dockButton(render(1440).element)).toBeUndefined();
+    });
+
+    it('explains why it floats', () => {
+      const { fixture, element, find } = render(1280);
+      dockButton(element)!.click();
+      fixture.detectChanges();
+      expect(find('.assistant-dock__explanation')?.textContent).toContain('too narrow for both');
+      expect(dockButton(element)!.getAttribute('aria-expanded')).toBe('true');
+      dockButton(element)!.click();
+      fixture.detectChanges();
+      expect(find('.assistant-dock__explanation')).toBeNull();
+    });
+
+    it('docks it narrower where that is enough', () => {
+      const { fixture, element, host, box, page } = render(1400);
+      dockButton(element)!.click();
+      fixture.detectChanges();
+      expect(box(host).width).toBe(376);
+      expect(page().width).toBe(1024);
+    });
+  });
+
+  describe('closed', () => {
+    it('is a button with its name, and the page keeps its width', () => {
+      const { fixture, launcher, page, input } = render(1440, { open: false });
+      TestBed.inject(AssistantService).start();
+      fixture.detectChanges();
+      expect(launcher()?.textContent?.trim()).toBe('Helper');
+      expect(launcher()!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(page().width).toBe(1440);
+      launcher()!.click();
+      fixture.detectChanges();
+      expect(input()).not.toBeNull();
+      expect(document.activeElement).toBe(input());
+    });
+
+    it('gives the focus back to that button, from Close or Esc', () => {
+      const { fixture, dock, launcher, labelled, input, key } = render(1440);
+      expect(document.activeElement).toBe(input());
+      labelled('Close')!.focus();
+      labelled('Close')!.click();
+      fixture.detectChanges();
+      expect(dock.isOpen()).toBeFalse();
+      expect(document.activeElement).toBe(launcher());
+      launcher()!.click();
+      fixture.detectChanges();
+      key(input()!, 'Escape');
+      expect(dock.isOpen()).toBeFalse();
+      expect(document.activeElement).toBe(launcher());
+    });
+
+    it('reads Back to chat after the sheet got out of the way, and opens it again', () => {
+      const { fixture, dock, launcher } = render(390);
+      dock.stepAside();
+      fixture.detectChanges();
+      expect(launcher()?.textContent?.trim()).toBe('Back to chat');
+      launcher()!.click();
+      fixture.detectChanges();
+      expect(dock.isOpen()).toBeTrue();
+    });
+  });
+
+  it("leaves Esc to the page when the keyboard is there, unless it's a sheet", () => {
+    const { fixture, dock, find, key } = render(1440);
+    const onThePage = find('.on-the-page')!;
+    onThePage.focus();
+    key(onThePage, 'Escape');
+    expect(dock.isOpen()).toBeTrue();
+    dock.setViewport({ width: 390, height: 800 });
+    fixture.detectChanges();
+    key(document.body, 'Escape');
+    expect(dock.isOpen()).toBeFalse();
+  });
+
+  it('starts a new conversation, and not while one is being answered', () => {
+    const { fixture, labelled, input } = render(1440);
+    const assistant = TestBed.inject(AssistantService);
+    assistant.draft.set('Hi');
+    assistant.sendDraft();
+    fixture.detectChanges();
+    expect(assistant.entries().length).toBe(2);
+    labelled('New conversation')!.click();
+    fixture.detectChanges();
+    expect(assistant.entries()).toEqual([]);
+    expect(document.activeElement).toBe(input());
+  });
+
+  it('keeps the conversation and what was being typed while it is closed', () => {
+    api.reply = of(fakeReply({ text: 'At 2 PM.' }));
+    const { fixture, dock, element, input } = render(1440);
+    const assistant = TestBed.inject(AssistantService);
+    assistant.draft.set('When?');
+    assistant.sendDraft();
+    assistant.draft.set('And');
+    dock.close();
+    fixture.detectChanges();
+    dock.open();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=log]')?.textContent).toContain('At 2 PM.');
+    expect((input() as HTMLTextAreaElement).value).toBe('And');
+    expect(api.named('getStatus').length).toBe(1);
+  });
+
+  it('has a label or words, and room for a finger, on every control', () => {
+    api.status = of(fakeStatus());
+    const { element } = render(1280);
+    for (const control of Array.from(element.querySelectorAll<HTMLElement>('section button'))) {
+      const name = control.getAttribute('aria-label') ?? control.textContent?.trim();
+      expect(name).toBeTruthy();
+      const { width, height } = control.getBoundingClientRect();
+      expect(Math.min(width, height)).withContext(name!).toBeGreaterThanOrEqual(44);
+    }
+  });
+});

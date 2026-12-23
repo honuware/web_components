@@ -20,6 +20,7 @@ Each secondary entry point may import **only the entries below it**:
 
 ```
 foundation → access → { controls, photos, auth } → crud
+assistant   (standalone — depends on nothing internal)
 square      (standalone — depends on nothing internal)
 testing     (depends on access + auth)
 ```
