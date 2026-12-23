@@ -412,6 +412,51 @@ describe('AssistantDockComponent', () => {
     });
   });
 
+  describe('after Got it', () => {
+    function pressGotIt() {
+      const held = new Subject<unknown>();
+      api.acknowledged = held;
+      api.status = of(fakeStatus({ notice: { needed: true, version: 11, text: 'Read me.' } }));
+      const rendered = render(1440);
+      Array.from(rendered.element.querySelectorAll('button'))
+        .find((one) => one.textContent?.trim() === 'Got it')!.click();
+      rendered.fixture.detectChanges();
+      return { ...rendered, held };
+    }
+
+    it('leaves the focus on the page when they went there before it was recorded', () => {
+      const { fixture, find, input, held } = pressGotIt();
+      find('.on-the-page')!.focus();
+      held.next({});
+      fixture.detectChanges();
+      expect((input() as HTMLTextAreaElement).disabled).toBeFalse();
+      expect(document.activeElement).toBe(find('.on-the-page'));
+    });
+
+    it("leaves the focus on the page when it couldn't be recorded", () => {
+      const { fixture, find, element, held } = pressGotIt();
+      find('.on-the-page')!.focus();
+      held.error({ status: 500 });
+      fixture.detectChanges();
+      expect(element.textContent).toContain('went wrong');
+      expect(document.activeElement).toBe(find('.on-the-page'));
+    });
+
+    it('moves the focus to the input, or back to the notice, when they stayed', () => {
+      const { fixture, element, input, held } = pressGotIt();
+      held.error({ status: 500 });
+      fixture.detectChanges();
+      expect(document.activeElement?.textContent?.trim()).toBe('Before you start');
+      const again = new Subject<unknown>();
+      api.acknowledged = again;
+      Array.from(element.querySelectorAll('button')).find((one) => one.textContent?.trim() === 'Got it')!.click();
+      fixture.detectChanges();
+      again.next({});
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(input());
+    });
+  });
+
   it('keeps the focus when a message is refused and the input goes', () => {
     const { fixture, host, input } = render(1440);
     const assistant = TestBed.inject(AssistantService);

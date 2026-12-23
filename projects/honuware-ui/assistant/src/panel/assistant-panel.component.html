@@ -12,7 +12,7 @@
           <p><a class="assistant-panel__link" [attr.href]="privacyPolicyUrl()" target="_blank" rel="noopener">Privacy policy</a></p>
         }
         <button mat-flat-button color="primary" type="button" class="assistant-panel__button"
-          disabledInteractive [disabled]="assistant.acknowledging()" (click)="gotIt()">Got it</button>
+          disabledInteractive [disabled]="assistant.acknowledging()" (click)="gotIt($event)">Got it</button>
       </section>
     } @else {
       <div #log class="assistant-panel__log" role="log" aria-label="Conversation" tabindex="0">

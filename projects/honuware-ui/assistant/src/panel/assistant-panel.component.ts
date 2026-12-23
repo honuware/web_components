@@ -89,6 +89,7 @@ export class AssistantPanelComponent implements OnInit {
       // What the keyboard is on goes when one of these changes, so it moves to what comes instead.
       this.assistant.phase();
       this.assistant.needsNotice();
+      if (this.assistant.acknowledging()) return;
       if (this.host.nativeElement.contains(document.activeElement)) untracked(() => this.focus());
     });
     effect(() => {
@@ -119,10 +120,11 @@ export class AssistantPanelComponent implements OnInit {
     this.focusWanted.set(true);
   }
 
-  protected gotIt(): void {
+  protected gotIt(event: Event): void {
+    // Safari doesn't focus a button that's pressed. From here it goes on to the input once
+    // that's on, unless the person has gone back to the page by then.
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     this.assistant.acknowledgeNotice();
-    // To the input, once it's on.
-    this.focusWanted.set(true);
   }
 
   protected submit(event: Event): void {
@@ -158,7 +160,6 @@ export class AssistantPanelComponent implements OnInit {
 
   private focusTarget(): ElementRef<HTMLElement> | undefined {
     if (this.assistant.phase() !== 'ready') return this.message();
-    if (this.assistant.acknowledging()) return undefined;
     return this.assistant.needsNotice() ? this.noticeTitle() : this.messageInput();
   }
 
