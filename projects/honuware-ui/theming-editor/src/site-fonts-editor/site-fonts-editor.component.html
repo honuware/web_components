@@ -15,7 +15,7 @@
           <p class="hint" data-test="no-families">No fonts yet. Add one from a font service, or your own files.</p>
         }
 
-        @for (row of rows; track row.family.id ?? row; let i = $index) {
+        @for (row of rows; track row; let i = $index) {
           <section class="card" data-test="family">
             <p class="sample" [style.font-family]="stackOf(row.family)" [attr.data-test]="'sample-' + i">{{ previewText }}</p>
 
@@ -60,7 +60,7 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Font service</mat-label>
                   <mat-select [attr.data-test]="'family-source-' + i" [(ngModel)]="row.source" (ngModelChange)="edited()">
-                    @for (source of sources; track source.id ?? source) {
+                    @for (source of sources; track source) {
                       <mat-option [value]="source">{{ source.display_name || source.source_key }}</mat-option>
                     }
                   </mat-select>
@@ -143,7 +143,7 @@
       <div class="tab-body">
         <p class="hint">Where downloaded fonts come from. A site that uses only its own files needs none.</p>
 
-        @for (source of sources; track source.id ?? source; let i = $index) {
+        @for (source of sources; track source; let i = $index) {
           <section class="card" data-test="source">
             <div class="fields">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -200,7 +200,13 @@
 
   @if (error) { <p class="message message--error" role="alert" data-test="error">{{ error }}</p> }
   @if (saved) {
-    <p class="message message--saved" role="status" data-test="saved">Saved. Your site is using these fonts now.</p>
+    <p class="message message--saved" role="status" data-test="saved">
+      @if (changedSince) {
+        Saved, but not what you've changed since. Save again to keep that too.
+      } @else {
+        Saved. Your site is using these fonts now.
+      }
+    </p>
   }
 
   <div class="actions">

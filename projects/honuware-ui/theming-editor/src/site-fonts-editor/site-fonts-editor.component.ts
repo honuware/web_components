@@ -72,6 +72,8 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
   saving = false;
   error = '';
   saved = false;
+  /** Something has changed since the last save was sent. */
+  changedSince = false;
 
   sources: SiteFontSourceAdmin[] = [];
   rows: FamilyRow[] = [];
@@ -98,20 +100,17 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
     this.branding.applyFonts(NO_FONTS);
   }
 
-  /** `quiet` leaves the page up meanwhile, with whatever it's saying. */
-  load(quiet = false): void {
-    this.loading = !quiet;
+  load(): void {
+    this.loading = true;
     this.problem = null;
     this.access.getFonts().subscribe({
       next: (fonts) => {
         this.show(fonts);
         this.loading = false;
-        this.saving = false;
       },
       error: (error) => {
         this.problem = loadProblemFrom(error);
         this.loading = false;
-        this.saving = false;
       },
     });
   }
@@ -216,6 +215,7 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
   /** Something has changed since it was saved. */
   edited(): void {
     this.saved = false;
+    this.changedSince = true;
   }
 
   // ---- font files ----
@@ -325,9 +325,12 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // Copies, and the names and keys as sent: the page can be edited while it's saving.
+    const sources = this.sources.map((source) => ({ source, key: source.source_key }));
     this.saving = true;
+    this.changedSince = false;
     this.access.saveFonts({
-      sources: this.sources,
+      sources: this.sources.map((source) => ({ ...source })),
       families: rows.map(({ family, source }) => ({
         family: family.family.trim(),
         fallback: family.fallback.trim(),
@@ -338,14 +341,48 @@ export class SiteFontsEditorComponent implements OnInit, OnDestroy {
     }).subscribe({
       next: () => {
         this.saved = true;
-        // Again, for the ids that font files are added to. It's still saving
-        // until they're here.
-        this.load(true);
+        rows.forEach((row, i) => {
+          if (row.family.family.trim() === names[i]) row.family.family = names[i];
+          if (row.savedName === names[i]) return;
+          // A new font to the server, so it has none of the old one's files.
+          row.savedName = names[i];
+          row.family.id = undefined;
+          row.faces = [];
+        });
+        this.readIds(rows, sources);
         this.branding.refresh().subscribe();
       },
       error: (error) => {
         this.saving = false;
         this.error = refusalFrom(error, "Those fonts couldn't be saved. Please try again.");
+      },
+    });
+  }
+
+  /**
+   * Reads the fonts again after a save, for the ids that font files are added
+   * to. It's still saving until they're here. Only the ids and files are taken,
+   * so what's been typed since stays.
+   */
+  private readIds(rows: FamilyRow[], sources: { source: SiteFontSourceAdmin; key: string }[]): void {
+    this.access.getFonts().subscribe({
+      next: (fonts) => {
+        this.maxFaceBytes = fonts.max_face_bytes;
+        for (const { source, key } of sources) {
+          source.id = fonts.sources.find((s) => s.source_key === key)?.id;
+        }
+        for (const row of rows) {
+          const family = fonts.families.find((f) => f.family === row.savedName);
+          row.family.id = family?.id;
+          row.faces = [...(family?.faces ?? [])];
+        }
+        this.saving = false;
+        this.preview();
+      },
+      error: () => {
+        this.saving = false;
+        this.error = "Your fonts are saved, but they couldn't be read again. "
+          + 'Save again before you add a file to a new font.';
       },
     });
   }

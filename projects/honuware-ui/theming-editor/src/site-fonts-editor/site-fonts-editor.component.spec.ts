@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { HONUWARE_SITE_THEME_ACCESS, SiteFonts } from '@honuware/ui/access';
 import { MockSiteThemeAccess, MockSiteThemeUser } from '@honuware/ui/testing';
 import { SiteBrandingService } from '@honuware/ui/theming';
@@ -361,6 +362,68 @@ describe('SiteFontsEditorComponent', () => {
     click('save');
     expect(get('error')).toBeNull();
     expect(access.fonts.families.map((f) => f.family)).toEqual(['Roboto', 'House Sans']);
+  });
+
+  it("keeps what's typed and added while it saves", () => {
+    const saving = new Subject<void>();
+    const reading = new Subject<void>();
+    const { saveFonts, getFonts } = access;
+    spyOn(access, 'saveFonts').and.callFake((request) => {
+      const answer = saveFonts.call(access, request);
+      return saving.pipe(switchMap(() => answer));
+    });
+    const { component, click, type } = render();
+    spyOn(access, 'getFonts').and.callFake(() => reading.pipe(switchMap(() => getFonts.call(access))));
+    click('add-family');
+    type('family-name-2', 'Barlow');
+    click('save');
+
+    // One change before each answer.
+    type('family-name-0', 'Roboto Flex');
+    click('add-family');
+    type('family-name-3', 'Lora');
+    saving.next();
+    type('family-spec-0', 'family=Roboto+Flex:wght@400');
+    reading.next();
+    type('preview-text', 'Done');
+
+    expect(component.saving).toBeFalse();
+    expect(component.rows.map((row) => row.family.family)).toEqual(['Roboto Flex', 'House Sans', 'Barlow', 'Lora']);
+    expect(component.rows[0].family.spec).toBe('family=Roboto+Flex:wght@400');
+    expect(component.rows.map((row) => row.savedName)).toEqual(['Roboto', 'House Sans', 'Barlow', '']);
+    expect(component.rows[2].family.id).toBeTruthy();
+    expect(component.rows[1].faces.length).toBe(1);
+
+    click('save');
+    saving.next();
+    reading.next();
+    expect(access.fonts.families.map((f) => f.family)).toEqual(['Roboto Flex', 'House Sans', 'Barlow', 'Lora']);
+  });
+
+  it('says when a save went without what was changed during it', () => {
+    const saving = new Subject<{ sources: number; families: number }>();
+    spyOn(access, 'saveFonts').and.returnValue(saving);
+    const { fixture, click, type, get } = render();
+    click('save');
+    type('family-name-0', 'Roboto Flex');
+    saving.next({ sources: 1, families: 2 });
+    fixture.detectChanges();
+    expect(get('saved')!.textContent).toContain("not what you've changed since");
+  });
+
+  it('keeps the page when the fonts are saved but not read again', () => {
+    const { component, click, type, get } = render();
+    spyOn(access, 'getFonts').and.returnValue(throwError(() => ({ status: 500 })));
+    type('family-name-1', 'House Serif');
+    click('save');
+    expect(get('saved')).not.toBeNull();
+    expect(get('error')!.textContent).toContain("couldn't be read again");
+    expect(get('family-name-1')).not.toBeNull();
+    expect(component.saving).toBeFalse();
+    // It's a new font on the server, with no files.
+    expect(component.rows[1].savedName).toBe('House Serif');
+    expect(component.rows[1].family.id).toBeUndefined();
+    expect(component.rows[1].faces).toEqual([]);
   });
 
   it('stops saying "Saved." once something changes', () => {
