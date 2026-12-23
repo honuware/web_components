@@ -19,6 +19,7 @@ import {
   readCard,
 } from './assistant.types';
 import { readStored, store } from './browser-storage';
+import { AssistantDockService } from './dock/assistant-dock.service';
 
 /** The longest message the server takes, in characters. */
 export const ASSISTANT_LONGEST_MESSAGE = 2000;
@@ -92,6 +93,7 @@ export type AssistantPhase = 'idle' | 'loading' | 'failed' | 'unavailable' | 're
 export class AssistantService {
   private readonly api = inject(ASSISTANT_API);
   private readonly runner = inject(AssistantActionRunner);
+  private readonly dock = inject(AssistantDockService);
   private readonly pageContext = inject(ASSISTANT_PAGE_CONTEXT, { optional: true });
 
   private readonly phaseNow = signal<AssistantPhase>('idle');
@@ -159,9 +161,14 @@ export class AssistantService {
     }, () => this.phaseNow.set('failed'));
   }
 
-  /** At sign-out: forgets everything, here and in the browser. */
+  /**
+   * At sign-out: forgets everything, here and in the browser, and closes the
+   * panel. It asks the server again when the next person opens it, not now, as
+   * the sign-out may still be on its way.
+   */
   reset(): void {
     this.stop();
+    this.dock.close();
     this.phaseNow.set('idle');
     this.statusNow.set(null);
     this.catalogNow.set(null);

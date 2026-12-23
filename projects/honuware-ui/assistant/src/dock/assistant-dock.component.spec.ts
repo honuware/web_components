@@ -283,6 +283,24 @@ describe('AssistantDockComponent', () => {
     expect(ends()).toEqual([]);
   });
 
+  it('closes at sign-out, and loads for whoever signs in next', () => {
+    const { fixture, dock, launcher, input } = render(1440);
+    const assistant = TestBed.inject(AssistantService);
+    assistant.reset();
+    fixture.detectChanges();
+    expect(dock.isOpen()).toBeFalse();
+    api.status = of(fakeStatus({ display_name: 'Guide' }));
+    launcher()!.click();
+    fixture.detectChanges();
+    expect(input()).not.toBeNull();
+    expect(assistant.displayName()).toBe('Guide');
+    dock.setViewport({ width: 390, height: 800 });
+    dock.stepAside();
+    assistant.reset();
+    fixture.detectChanges();
+    expect(launcher()?.textContent?.trim()).toBe('Help');
+  });
+
   it("leaves Esc to the page when the keyboard is there, unless it's a sheet", () => {
     const { fixture, dock, find, key } = render(1440);
     const onThePage = find('.on-the-page')!;

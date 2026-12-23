@@ -81,7 +81,7 @@ export class HelpdeskComponent {}
 ```
 
 - **Load it on first open.** Provided in a component like this one that is itself loaded lazily, none of it is in the app's first download. Until then the app shows a small button of its own; to open the panel once it's loaded, call `AssistantDockService.open()` on the component's injector. Whether it was open before a reload is `open` in `localStorage`'s `hw.assistant.dock`, under 1,024 px always closed.
-- **Keep that component in the shell,** outside the router's outlet: the conversation lives as long as it does. Call `AssistantService.reset()` at sign-out.
+- **Keep that component in the shell,** outside the router's outlet: the conversation lives as long as it does. Call `AssistantService.reset()` at sign-out: it forgets the conversation, drops the page actions still to run and closes the panel, which loads for the next person when they open it.
 - **Where it goes:** straight after the page's own area, in a flex container below the header. It puts itself on its side with `order`; the container turns to a column for the top and bottom:
 
 ```scss
