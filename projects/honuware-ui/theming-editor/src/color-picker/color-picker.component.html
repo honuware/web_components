@@ -1,0 +1,37 @@
+<div class="color-picker">
+  <input type="color" class="color-picker__wheel" data-test="color-wheel"
+         [value]="effective" [disabled]="disabled"
+         [attr.aria-label]="ariaLabel + ': color wheel'"
+         (input)="pick($any($event.target).value)">
+
+  <button type="button" mat-icon-button data-test="color-names-trigger"
+          [disabled]="disabled" [matMenuTriggerFor]="palette" (menuOpened)="focusNames()"
+          [attr.aria-label]="ariaLabel + ': pick a named color'"
+          matTooltip="Pick a named color">
+    <mat-icon>palette</mat-icon>
+  </button>
+
+  <mat-menu #palette="matMenu">
+    <!-- Built when the menu opens: a page can have dozens of these, at 148 colors each. -->
+    <ng-template matMenuContent>
+      <div #names class="color-picker__names" data-test="color-names"
+           (keydown.tab)="$event.stopPropagation()" (keydown.shift.tab)="$event.stopPropagation()">
+        @for (group of groups; track group.label) {
+          <p class="color-picker__group">{{ group.label }}</p>
+          <div class="color-picker__grid">
+            @for (name of group.names; track name) {
+              <button type="button" class="color-picker__chip" data-test="color-name"
+                      [style.background-color]="hexFor(name)" [matTooltip]="name"
+                      [attr.aria-label]="name" (click)="pick(name)"></button>
+            }
+          </div>
+        }
+      </div>
+    </ng-template>
+  </mat-menu>
+
+  <input class="color-picker__hex" data-test="color-hex" autocomplete="off" spellcheck="false"
+         [value]="value" [disabled]="disabled" [placeholder]="placeholder || '#rrggbb'"
+         [attr.aria-label]="ariaLabel + ': hex value'"
+         (input)="type($any($event.target).value)" (blur)="finishTyping()">
+</div>

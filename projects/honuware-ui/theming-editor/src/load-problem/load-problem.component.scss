@@ -1,0 +1,9 @@
+.load-problem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--theme-text, var(--mat-sys-on-surface));
+
+  p { margin: 0; }
+}

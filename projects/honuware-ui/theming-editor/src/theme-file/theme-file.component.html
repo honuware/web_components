@@ -1,0 +1,102 @@
+<div class="tab-body">
+  <p class="hint">
+    The whole look (colors, fonts, words and images) as one file, to keep, share or load onto
+    another site. Loading one replaces the look the site has now.
+  </p>
+
+  <section class="card">
+    <h2>Save this look</h2>
+    <div class="actions">
+      <button mat-stroked-button type="button" data-test="file-download"
+              [disabled]="downloading" (click)="download()">
+        <mat-icon>download</mat-icon>
+        Download theme file
+      </button>
+      @if (downloading) { <mat-spinner diameter="20" aria-label="Downloading"></mat-spinner> }
+    </div>
+    @if (downloadError) {
+      <p class="message message--error message--inside" role="alert" data-test="download-error">{{ downloadError }}</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Load a look</h2>
+    <p class="hint">You'll see what it changes before anything does.</p>
+
+    <div class="actions">
+      <button mat-stroked-button type="button" data-test="file-choose"
+              [disabled]="checking || applying" (click)="input.click()">
+        <mat-icon>upload_file</mat-icon>
+        Choose a theme file
+      </button>
+      <input #input type="file" class="file-input" accept=".zip" tabindex="-1"
+             aria-label="Theme file" data-test="file-input" (change)="choose(input)">
+      @if (file) { <span class="hint" data-test="file-name">{{ file.name }}</span> }
+      @if (checking) { <mat-spinner diameter="20" aria-label="Checking the file"></mat-spinner> }
+    </div>
+
+    <div>
+      <mat-checkbox data-test="file-strict" [ngModel]="strict" [disabled]="applying"
+                    (ngModelChange)="setStrict($event)">
+        Refuse the whole file if any part of it doesn't fit this site
+      </mat-checkbox>
+      <p class="hint">Otherwise what fits is applied, and the rest is listed here.</p>
+    </div>
+
+    @if (error) {
+      <p class="message message--error message--inside" role="alert" data-test="file-error">{{ error }}</p>
+    }
+
+    @if (report; as report) {
+      <div class="report" data-test="file-report">
+        <h3>What this will change</h3>
+        <ul>
+          <li>{{ report.changes.content }} words and links</li>
+          <li>{{ report.changes.tokens }} colors, sizes and font choices</li>
+          <li>{{ report.changes.font_families }} font families</li>
+          <li>{{ report.changes.assets }} images and font files</li>
+        </ul>
+        <p class="hint">Anything the file doesn't mention goes back to its default.</p>
+        @if (report.migrated_from > 0) {
+          <p class="hint">It's in an older format, and will be brought up to date.</p>
+        }
+        <ng-container [ngTemplateOutlet]="skipped"
+                      [ngTemplateOutletContext]="{ report: report, title: 'These parts will be skipped:' }"></ng-container>
+        <div class="actions">
+          <button mat-raised-button color="primary" type="button" data-test="file-apply"
+                  [disabled]="applying" (click)="apply()">Apply this theme</button>
+          <button mat-button type="button" data-test="file-cancel"
+                  [disabled]="applying" (click)="cancel()">Cancel</button>
+          @if (applying) { <mat-spinner diameter="20" aria-label="Applying"></mat-spinner> }
+        </div>
+      </div>
+    }
+
+    @if (result; as report) {
+      <div role="status" data-test="file-result">
+        <p class="message message--saved message--inside">Theme applied. Your site is using it now.</p>
+        <ng-container [ngTemplateOutlet]="skipped"
+                      [ngTemplateOutletContext]="{ report: report, title: 'These parts were skipped:' }"></ng-container>
+      </div>
+    }
+  </section>
+</div>
+
+<ng-template #skipped let-report="report" let-title="title">
+  @if (report.problems.length || report.unknown_keys.length || report.skipped_sections.length) {
+    <div class="message message--caution message--inside" data-test="file-skipped">
+      <strong>{{ title }}</strong>
+      <ul>
+        @for (problem of report.problems; track $index) {
+          <li>{{ area(problem) }}@if (problem.item) {, {{ problem.item }}}: {{ problem.reason }}</li>
+        }
+        @if (report.unknown_keys.length) {
+          <li>Settings this site doesn't have: {{ report.unknown_keys.join(', ') }}</li>
+        }
+        @if (report.skipped_sections.length) {
+          <li>Parts for another kind of site: {{ report.skipped_sections.join(', ') }}</li>
+        }
+      </ul>
+    </div>
+  }
+</ng-template>

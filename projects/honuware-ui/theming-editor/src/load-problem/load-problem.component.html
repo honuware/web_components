@@ -1,0 +1,10 @@
+<div class="load-problem" role="alert" [attr.data-test]="'problem-' + problem">
+  @switch (problem) {
+    @case ('signed-out') { <p>You're signed out. Sign in, then try again.</p> }
+    @case ('not-allowed') { <p>Only an administrator can change this.</p> }
+    @default { <p>{{ what }} couldn't be loaded.</p> }
+  }
+  @if (problem !== 'not-allowed') {
+    <button mat-stroked-button type="button" data-test="try-again" (click)="retry.emit()">Try again</button>
+  }
+</div>

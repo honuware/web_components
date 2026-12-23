@@ -1,0 +1,62 @@
+@use '../editor';
+
+.color-picker {
+  @include editor.row(4px);
+
+  flex-wrap: nowrap;
+}
+
+.color-picker__wheel {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid editor.$outline;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.color-picker__hex {
+  @include editor.input;
+
+  width: 7.5rem;
+}
+
+.color-picker__names {
+  max-height: 22rem;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.color-picker__group {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  color: editor.$muted;
+
+  &:first-child { margin-top: 0; }
+}
+
+.color-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1.75rem);
+  gap: 2px;
+}
+
+.color-picker__chip {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid editor.$line;
+  border-radius: 2px;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    // Clear of its neighbors, so it's plain which one the tooltip names.
+    position: relative;
+    z-index: 1;
+    outline: 2px solid editor.$ink;
+    outline-offset: 1px;
+  }
+}

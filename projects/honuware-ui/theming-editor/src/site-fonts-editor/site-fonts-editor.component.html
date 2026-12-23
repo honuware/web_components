@@ -1,0 +1,214 @@
+@if (loading) {
+  <div class="loading"><mat-spinner diameter="32" aria-label="Loading the fonts"></mat-spinner></div>
+} @else if (problem) {
+  <hw-theming-load-problem what="The fonts" [problem]="problem" (retry)="load()" />
+} @else {
+  <mat-tab-group>
+    <mat-tab label="Fonts">
+      <div class="tab-body">
+        <label class="preview-text">
+          Preview text
+          <input data-test="preview-text" [(ngModel)]="previewText">
+        </label>
+
+        @if (!rows.length) {
+          <p class="hint" data-test="no-families">No fonts yet. Add one from a font service, or your own files.</p>
+        }
+
+        @for (row of rows; track row.family.id ?? row; let i = $index) {
+          <section class="card" data-test="family">
+            <p class="sample" [style.font-family]="stackOf(row.family)" [attr.data-test]="'sample-' + i">{{ previewText }}</p>
+
+            @if (missing(row); as reason) {
+              <p class="message message--caution message--inside" [attr.data-test]="'missing-' + i">{{ reason }}</p>
+            }
+            @if (losesFiles(row)) {
+              <p class="message message--caution message--inside" role="status" [attr.data-test]="'renamed-' + i">
+                Saving this font under a new name removes its files, and you'd add them again.
+                Its name was "{{ row.savedName }}".
+              </p>
+            }
+
+            <div class="fields">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Font name</mat-label>
+                <input matInput [attr.data-test]="'family-name-' + i" [(ngModel)]="row.family.family" (ngModelChange)="edited()">
+                <mat-hint>As the font service writes it.</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Fallback</mat-label>
+                <mat-select [attr.data-test]="'family-fallback-' + i" [(ngModel)]="row.family.fallback" (ngModelChange)="edited()">
+                  @for (fallback of fallbacksFor(row.family); track fallback) {
+                    <mat-option [value]="fallback">{{ fallback }}</mat-option>
+                  }
+                </mat-select>
+                <mat-hint>Shown until the font arrives.</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Where it comes from</mat-label>
+                <mat-select [attr.data-test]="'family-kind-' + i" [(ngModel)]="row.family.source_kind"
+                            (ngModelChange)="onKindChange(row.family); edited()">
+                  <mat-option value="uploaded">Files I add</mat-option>
+                  <mat-option value="cdn">A font service</mat-option>
+                  <mat-option value="system">Already on the visitor's device</mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              @if (row.family.source_kind === 'cdn') {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Font service</mat-label>
+                  <mat-select [attr.data-test]="'family-source-' + i" [(ngModel)]="row.family.source_key" (ngModelChange)="edited()">
+                    @for (source of sources; track source.id ?? source) {
+                      <mat-option [value]="source.source_key">{{ source.display_name || source.source_key }}</mat-option>
+                    }
+                  </mat-select>
+                  @if (!sources.length) { <mat-hint>Add one on the Font services tab first.</mat-hint> }
+                </mat-form-field>
+
+                <mat-form-field class="fields__wide" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Weights and styles</mat-label>
+                  <input matInput [attr.data-test]="'family-spec-' + i" [(ngModel)]="row.family.spec" (ngModelChange)="edited()">
+                  <mat-hint>Copied from the service, such as {{ specExample(row.family) }}</mat-hint>
+                </mat-form-field>
+              }
+            </div>
+
+            @if (row.family.source_kind === 'uploaded') {
+              <div class="faces">
+                <h3>Font files</h3>
+                @for (face of row.faces; track face.id) {
+                  <div class="face" data-test="face">
+                    <span class="face__sample" [style.font-family]="stackOf(row.family)"
+                          [style.font-weight]="face.weight" [style.font-style]="face.style">{{ previewText }}</span>
+                    <span class="hint">{{ faceLabel(face) }} ({{ face.format }})</span>
+                    <button mat-icon-button type="button" [attr.data-test]="'remove-face-' + face.id"
+                            [attr.aria-label]="'Remove the ' + faceLabel(face) + ' file'" (click)="removeFace(row, face)">
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </div>
+                }
+
+                <div class="actions">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Weight</mat-label>
+                    <mat-select [attr.data-test]="'face-weight-' + i" [(ngModel)]="row.weight">
+                      @for (weight of weights; track weight.value) {
+                        <mat-option [value]="weight.value">{{ weight.label }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Style</mat-label>
+                    <mat-select [attr.data-test]="'face-style-' + i" [(ngModel)]="row.style">
+                      <mat-option value="normal">Upright</mat-option>
+                      <mat-option value="italic">Italic</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                  <button mat-stroked-button type="button" [attr.data-test]="'add-face-' + i"
+                          [disabled]="row.uploading" (click)="input.click()">
+                    <mat-icon>upload_file</mat-icon>
+                    Add a font file
+                  </button>
+                  <input #input type="file" class="file-input" accept=".woff2,.woff,.ttf,.otf" tabindex="-1"
+                         aria-label="Font file" [attr.data-test]="'face-input-' + i" (change)="addFace(row, input)">
+                  @if (row.uploading) { <mat-spinner diameter="20" aria-label="Adding the file"></mat-spinner> }
+                </div>
+                <p class="hint">
+                  WOFF2, WOFF, TTF or OTF, one file for each weight and style. Check that the font's
+                  license lets you serve it from your site.
+                </p>
+              </div>
+            }
+            @if (row.error) {
+              <p class="message message--error message--inside" role="alert" [attr.data-test]="'face-error-' + i">{{ row.error }}</p>
+            }
+
+            <button mat-button class="remove" type="button" [attr.data-test]="'remove-family-' + i" (click)="removeFamily(row)">
+              <mat-icon>delete_outline</mat-icon>
+              Remove this font
+            </button>
+          </section>
+        }
+
+        <button mat-stroked-button class="add" type="button" data-test="add-family" (click)="addFamily()">
+          <mat-icon>add</mat-icon>
+          Add a font
+        </button>
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Font services">
+      <div class="tab-body">
+        <p class="hint">Where downloaded fonts come from. A site that uses only its own files needs none.</p>
+
+        @for (source of sources; track source.id ?? source; let i = $index) {
+          <section class="card" data-test="source">
+            <div class="fields">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Name</mat-label>
+                <input matInput [attr.data-test]="'source-name-' + i" [(ngModel)]="source.display_name" (ngModelChange)="edited()">
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Short key</mat-label>
+                <input matInput [attr.data-test]="'source-key-' + i" [ngModel]="source.source_key"
+                       (ngModelChange)="setSourceKey(source, $event); edited()">
+                <mat-hint>What a theme file calls it.</mat-hint>
+              </mat-form-field>
+              <mat-form-field class="fields__wide" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Stylesheet address</mat-label>
+                <input matInput [attr.data-test]="'source-url-' + i" [(ngModel)]="source.base_url" (ngModelChange)="edited()">
+                <mat-hint>Must start with https://</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Added to every address</mat-label>
+                <input matInput [attr.data-test]="'source-suffix-' + i" [(ngModel)]="source.query_suffix" (ngModelChange)="edited()">
+                <mat-hint>Usually display=swap.</mat-hint>
+              </mat-form-field>
+              <mat-form-field class="fields__wide" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Connect early to</mat-label>
+                <textarea matInput rows="2" [attr.data-test]="'source-preconnect-' + i"
+                          [(ngModel)]="source.preconnect_lines" (ngModelChange)="edited()"></textarea>
+                <mat-hint>Optional; it saves a moment. One per row: the address, then |true for the one the files come from, or |false.</mat-hint>
+              </mat-form-field>
+            </div>
+            <button mat-button class="remove" type="button" [attr.data-test]="'remove-source-' + i" (click)="removeSource(source)">
+              <mat-icon>delete_outline</mat-icon>
+              Remove this service
+            </button>
+          </section>
+        }
+
+        <div class="actions">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Font service</mat-label>
+            <mat-select data-test="new-service" [(ngModel)]="newService">
+              @for (service of services; track service.label) {
+                <mat-option [value]="service">{{ service.label }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ newService.hint }}</mat-hint>
+          </mat-form-field>
+          <button mat-stroked-button type="button" data-test="add-source" (click)="addSource()">
+            <mat-icon>add</mat-icon>
+            Add
+          </button>
+        </div>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+
+  @if (error) { <p class="message message--error" role="alert" data-test="error">{{ error }}</p> }
+  @if (saved) {
+    <p class="message message--saved" role="status" data-test="saved">Saved. Your site is using these fonts now.</p>
+  }
+
+  <div class="actions">
+    <button mat-raised-button color="primary" type="button" data-test="save" [disabled]="saving" (click)="save()">Save fonts</button>
+    @if (saving) { <mat-spinner diameter="20" aria-label="Saving"></mat-spinner> }
+    @if (themeLink) {
+      <a mat-button [routerLink]="themeLink" data-test="to-theme">Choose which font does what</a>
+    }
+  </div>
+}

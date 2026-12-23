@@ -1,0 +1,119 @@
+// What the two editors share. Colors are the site's roles, with Material's
+// system colors for an app that doesn't define them.
+$ink: var(--theme-ink, var(--mat-sys-on-surface));
+$text: var(--theme-text, var(--mat-sys-on-surface));
+$muted: var(--theme-text-muted, var(--mat-sys-on-surface-variant));
+$surface: var(--theme-surface, var(--mat-sys-surface));
+$line: var(--theme-border, var(--mat-sys-outline-variant));
+$outline: var(--mat-sys-outline);
+$danger: var(--theme-danger, var(--mat-sys-error));
+
+@mixin row($gap: 12px) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $gap;
+}
+
+@mixin stack($gap: 16px) {
+  display: flex;
+  flex-direction: column;
+  gap: $gap;
+}
+
+@mixin card {
+  @include stack;
+
+  padding: 20px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $surface;
+}
+
+@mixin input {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid $outline;
+  border-radius: 4px;
+  background: $surface;
+  color: $text;
+  font: inherit;
+}
+
+@mixin shared {
+  :host {
+    display: block;
+    color: $text;
+  }
+
+  h2,
+  h3 {
+    margin: 0;
+    color: $ink;
+  }
+
+  h2 { font-size: 1.375rem; }
+  h3 { font-size: 1rem; }
+
+  .tab-body {
+    @include stack(20px);
+
+    padding: 20px 0;
+  }
+
+  .hint {
+    margin: 0;
+    color: $muted;
+  }
+
+  .message {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border-inline-start: 4px solid $line;
+    background: $surface;
+
+    ul {
+      margin: 4px 0 0;
+      padding-inline-start: 20px;
+    }
+  }
+
+  .message--error { border-color: $danger; }
+  .message--saved { border-color: var(--theme-success, var(--mat-sys-primary)); }
+  .message--caution { border-color: var(--theme-warn, var(--mat-sys-tertiary)); }
+
+  // In a card, whose gap spaces it already.
+  .message--inside { margin: 0; }
+
+  .loading {
+    display: flex;
+    justify-content: center;
+    padding: 32px;
+  }
+
+  .actions {
+    @include row;
+  }
+
+  .preview-text {
+    @include stack(4px);
+
+    color: $muted;
+
+    input {
+      @include input;
+
+      width: 100%;
+    }
+  }
+
+  // The button beside it opens it.
+  .file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
