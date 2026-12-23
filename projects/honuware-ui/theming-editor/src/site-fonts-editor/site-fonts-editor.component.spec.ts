@@ -198,6 +198,27 @@ describe('SiteFontsEditorComponent', () => {
     expect(get('missing-2')!.textContent).toContain('no files yet');
   });
 
+  it('removes a font, and saves without it', () => {
+    const save = spyOn(access, 'saveFonts').and.callThrough();
+    const { element, click } = render();
+    click('remove-family-0');
+    expect(element.querySelectorAll('[data-test="family"]').length).toBe(1);
+    expect(save).not.toHaveBeenCalled();
+    click('save');
+    expect(save.calls.mostRecent().args[0].families.map((f) => f.family)).toEqual(['House Sans']);
+  });
+
+  it('shows how the chosen service writes its weights', () => {
+    const { component, element, fixture } = render();
+    expect(element.textContent).toContain('such as family=Barlow:ital,wght@0,400;0,700;1,400');
+    component.sources[0].base_url = 'https://fonts.bunny.net/css';
+    fixture.detectChanges();
+    expect(element.textContent).toContain('such as family=Barlow:400,700');
+    component.sources[0].base_url = 'https://fonts.example/css';
+    fixture.detectChanges();
+    expect(element.textContent).toContain('such as family=YourFont:wght@400;700');
+  });
+
   it("keeps a fallback that isn't one of the usual ones", () => {
     const { component } = render();
     expect(component.fallbacksFor(component.rows[1].family)[0]).toBe('Georgia, serif');
@@ -219,6 +240,18 @@ describe('SiteFontsEditorComponent', () => {
   });
 
   // ---- font files ----
+
+  it('names each file by its weight, and says when it is italic', () => {
+    access.fonts.families[1].faces = [
+      { id: '9', weight: '700', style: 'italic', format: 'woff2' },
+      { id: '10', weight: '400', style: 'normal', format: 'ttf' },
+      { id: '11', weight: '450', style: 'normal', format: 'woff' },
+    ];
+    const { element, get } = render();
+    const labels = Array.from(element.querySelectorAll('[data-test="face"] .hint')).map((e) => e.textContent!.trim());
+    expect(labels).toEqual(['700 — Bold, italic (woff2)', '400 — Regular (ttf)', '450 (woff)']);
+    expect(get('remove-face-9')!.getAttribute('aria-label')).toBe('Remove the 700 — Bold, italic file');
+  });
 
   it('adds a file with the weight and style chosen, and the site has it at once', async () => {
     const { component, addFile } = render();
@@ -290,6 +323,19 @@ describe('SiteFontsEditorComponent', () => {
     expect(get('saved')!.textContent).toContain('Saved.');
     expect(branding.refresh).toHaveBeenCalledTimes(1);
     expect(component.saving).toBeFalse();
+  });
+
+  it('stops saying "Saved." once something changes', () => {
+    const { click, type, get } = render();
+    const changes = [
+      () => type('family-name-0', 'Roboto Flex'), () => click('add-family'), () => click('remove-family-0'),
+    ];
+    for (const change of changes) {
+      click('save');
+      expect(get('saved')).not.toBeNull();
+      change();
+      expect(get('saved')).toBeNull();
+    }
   });
 
   it('a new font can take files once it is saved', () => {

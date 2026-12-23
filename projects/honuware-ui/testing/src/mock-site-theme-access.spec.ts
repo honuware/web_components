@@ -64,6 +64,21 @@ describe('MockSiteThemeAccess', () => {
     expect(await status(access.saveTheme({ theme: { unknown: 'x' } }))).toBe(400);
   });
 
+  it("refuses a font file over the server's limit", async () => {
+    const access = new MockSiteThemeAccess();
+    const font = (size: number) => {
+      const data = new Uint8Array(size);
+      data.set(new Uint8Array(bytes('wOF2')));
+      return data.buffer;
+    };
+    const error = await firstValueFrom(
+      access.uploadFontFace(1, 400, 'normal', font(MockSiteThemeAccess.MAX_FACE_BYTES + 1))).catch((e) => e);
+    expect(error).toEqual(jasmine.objectContaining({ status: 400 }));
+    expect(error.error.detail).toBe('That font file is too large.');
+    expect(access.fonts.families[0].faces).toEqual([]);
+    expect(await status(access.uploadFontFace(1, 400, 'normal', font(MockSiteThemeAccess.MAX_FACE_BYTES)))).toBe(200);
+  });
+
   it('takes a font file by what it holds, and keeps a family and its files by name', async () => {
     const access = new MockSiteThemeAccess();
     expect(await status(access.uploadFontFace(1, 400, 'normal', bytes('<htm')))).toBe(400);

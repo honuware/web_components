@@ -77,7 +77,17 @@ describe('SiteThemeEditorComponent', () => {
     };
     const click = (name: string) => { get(name)!.click(); fixture.detectChanges(); };
     const text = (name: string) => get(name)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
-    return { fixture, component: fixture.componentInstance, element, get, tabs, tab, type: type_, hex, click, text };
+    /** Opens a list, and gives what's in it. It opens outside this page's element. */
+    const options = async (name: string) => {
+      const select = get(name)!;
+      select.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const list = document.getElementById(select.getAttribute('aria-controls')!)!;
+      return Array.from(list.querySelectorAll<HTMLElement>('mat-option'));
+    };
+    return { fixture, component: fixture.componentInstance, element, get, tabs, tab, type: type_, hex, click, text, options };
   }
 
   const fieldOf = (component: SiteThemeEditorComponent, key: string) =>
@@ -252,6 +262,37 @@ describe('SiteThemeEditorComponent', () => {
 
     component.set(fieldOf(component, 'site_theme_font_body'), 'Verdana');
     expect(component.roleStack(fieldOf(component, 'site_theme_font_body'))).toBe('"Verdana", sans-serif');
+  });
+
+  it("lists the site's fonts each in its own typeface", async () => {
+    const { tab, options } = render();
+    await tab('Fonts');
+    const listed = await options('font-site_theme_font_body');
+    expect(listed.map((o) => o.textContent!.trim())).toEqual(['Use the default (Barlow)', 'Georgia', 'Verdana']);
+    expect(listed[1].style.fontFamily).toMatch(/^"?Georgia"?, serif$/);
+    expect(listed[2].style.fontFamily).toMatch(/^"?Verdana"?, sans-serif$/);
+  });
+
+  it("keeps a stored font or weight that isn't listed, as an option of its own", async () => {
+    access.values['site_theme_font_body'] = 'Futura';
+    access.values['site_theme_weight_heading'] = '650';
+    const { tab, options, get } = render();
+    await tab('Fonts');
+    const fonts = (await options('font-site_theme_font_body')).map((o) => o.textContent!.trim());
+    expect(fonts.length).toBe(4);
+    expect(fonts[3]).toBe("Futura (not one of the site's fonts)");
+    expect(get('font-site_theme_font_body')!.textContent).toContain('Futura');
+    const weights = (await options('weight-site_theme_weight_heading')).map((o) => o.textContent!.trim());
+    expect(weights.length).toBe(11);
+    expect(weights[10]).toBe('650');
+  });
+
+  it('adds no option for a stored font and weight that are listed', async () => {
+    access.values['site_theme_weight_heading'] = '700';
+    const { tab, options } = render();
+    await tab('Fonts');
+    expect((await options('font-site_theme_font_heading')).length).toBe(3);
+    expect((await options('weight-site_theme_weight_heading')).length).toBe(10);
   });
 
   it('says plainly "Use the default" when the stylesheet has none', () => {
