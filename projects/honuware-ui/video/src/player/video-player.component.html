@@ -1,0 +1,86 @@
+@if (playable()) {
+  <div
+    #root
+    class="hw-video-player"
+    [class.hw-video-player--full]="fullScreen()"
+    role="group"
+    [attr.aria-label]="'Video player: ' + title()"
+    (keydown)="onKeydown($event)"
+  >
+    <div class="hw-video-player__frame">
+      <div #picture class="hw-video-player__picture" (click)="onPictureClick()"></div>
+    </div>
+
+    @if (adapter()) {
+      <div class="hw-video-player__bar">
+        <button
+          type="button"
+          class="hw-video-player__button"
+          [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+          aria-keyshortcuts="k"
+          [disabled]="!ready()"
+          (click)="togglePlay()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            @if (playing()) {
+              <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+            } @else {
+              <path d="M8 5v14l11-7z" />
+            }
+          </svg>
+        </button>
+
+        <input
+          type="range"
+          class="hw-video-player__slider"
+          aria-label="Position"
+          min="0"
+          step="1"
+          [max]="duration()"
+          [value]="shownTime()"
+          [attr.aria-valuetext]="timeText() + ' of ' + durationText()"
+          [disabled]="!ready() || duration() === 0"
+          (input)="onDrag($event.target)"
+          (change)="onSeek($event.target)"
+        />
+
+        <span class="hw-video-player__time">{{ timeText() }} / {{ durationText() }}</span>
+
+        <button
+          type="button"
+          class="hw-video-player__button"
+          aria-label="Mute"
+          aria-keyshortcuts="m"
+          [attr.aria-pressed]="muted()"
+          [disabled]="!ready()"
+          (click)="toggleMuted()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9v6h4l5 5V4L8 9z" />
+            @if (muted()) {
+              <path d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" />
+            } @else {
+              <path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" />
+            }
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="hw-video-player__button"
+          aria-label="Full screen"
+          aria-keyshortcuts="f"
+          [attr.aria-pressed]="fullScreen()"
+          [disabled]="!ready()"
+          (click)="toggleFullScreen()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+        </button>
+      </div>
+    }
+  </div>
+} @else {
+  <p class="hw-video-player__message">This video can't be played here.</p>
+}
