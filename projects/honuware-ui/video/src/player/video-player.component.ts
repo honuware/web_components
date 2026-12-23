@@ -87,6 +87,9 @@ export class HwVideoPlayerComponent {
   /** What controls the video now showing, or null when it uses its own controls. */
   readonly adapter = signal<VideoPlayerAdapter | null>(null);
 
+  /** The latest that has shown a broadcast. It keeps its speed when that ends, as people are still watching. */
+  protected readonly broadcast = signal<VideoPlayerAdapter | null>(null);
+
   protected readonly ready = signal(false);
   protected readonly state = signal<VideoPlayerState>('unstarted');
   protected readonly duration = signal(0);
@@ -119,6 +122,13 @@ export class HwVideoPlayerComponent {
   private readonly picture = viewChild<ElementRef<HTMLElement>>('picture');
 
   constructor() {
+    effect(() => {
+      const adapter = this.adapter();
+      if (this.live() && adapter) {
+        this.broadcast.set(adapter);
+      }
+    });
+
     effect((onCleanup) => {
       const host = this.picture()?.nativeElement;
       const source = this.playable();

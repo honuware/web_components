@@ -98,7 +98,7 @@
       </div>
 
       @if (!live()) {
-        <hw-video-practice-controls #practiceControls [adapter]="adapter" [(mirrored)]="mirrored" />
+        <hw-video-practice-controls #practiceControls [adapter]="adapter" [restoreSpeed]="adapter !== broadcast()" [(mirrored)]="mirrored" />
         @if (chapters().length > 0) {
           <hw-video-chapters [adapter]="adapter" [chapters]="chapters()" [loop]="practiceControls" />
         }

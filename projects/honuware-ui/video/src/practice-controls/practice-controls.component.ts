@@ -38,6 +38,8 @@ export interface VideoPartLoop {
 export class HwVideoPracticeControlsComponent implements VideoPartLoop {
   readonly adapter = input.required<VideoPlayerAdapter>();
   readonly mirrored = model(false);
+  /** Whether a video starts at the speed the viewer chose last. Not for one that is already playing. */
+  readonly restoreSpeed = input(true);
 
   protected readonly ready = signal(false);
   protected readonly rate = signal(1);
@@ -75,7 +77,7 @@ export class HwVideoPracticeControlsComponent implements VideoPartLoop {
         this.looping.set(false);
         this.loopStart.set(null);
         this.loopEnd.set(null);
-        this.speedToRestore = rememberedSpeed();
+        this.speedToRestore = this.restoreSpeed() ? rememberedSpeed() : null;
         this.jumpedAt = 0;
         this.read(adapter);
       });
