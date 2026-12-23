@@ -1,0 +1,92 @@
+<form class="video-form" [formGroup]="form" (ngSubmit)="save()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+    <mat-label>Title</mat-label>
+    <input matInput formControlName="title" autocomplete="off" required />
+    @if (problem('title'); as message) {
+      <mat-error>{{ message }}</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+    <mat-label>Video link</mat-label>
+    <input
+      matInput
+      formControlName="link"
+      inputmode="url"
+      autocomplete="off"
+      spellcheck="false"
+      required
+      [errorStateMatcher]="asYouType"
+    />
+    <mat-hint>{{ linkHelp }}</mat-hint>
+    @if (problem('link'); as message) {
+      <mat-error>{{ message }}</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Description</mat-label>
+    <textarea matInput formControlName="description" rows="4"></textarea>
+    @if (problem('description'); as message) {
+      <mat-error>{{ message }}</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-slide-toggle formControlName="showOnSite">Show on the site</mat-slide-toggle>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Who can watch</mat-label>
+    <mat-select formControlName="visibility">
+      @for (choice of choices; track choice.visibility) {
+        <mat-option [value]="choice.visibility">{{ choice.label }}</mat-option>
+      }
+    </mat-select>
+    @if (problem('visibility'); as message) {
+      <mat-error>{{ message }}</mat-error>
+    }
+  </mat-form-field>
+
+  @if (form.controls.visibility.value === 'permission') {
+    <div class="video-form__permissions" [attr.data-problem]="permissionProblem() ? '' : null">
+      @if (permissions().length > 0) {
+        <ul class="video-form__chosen" aria-label="Chosen permissions">
+          @for (permission of permissions(); track permission.id) {
+            <li>
+              <span>{{ permission.name }}</span>
+              <button
+                mat-button
+                type="button"
+                [attr.data-permission]="permission.id"
+                [attr.aria-label]="'Remove ' + permission.name"
+                (click)="removePermission(permission.id)"
+              >
+                Remove
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @for (picker of pickers(); track picker) {
+        <hw-fk-picker
+          [dataInfo]="permissionColumn"
+          [foreignKeyInfo]="permissionTable"
+          (valueChanged)="addPermission($event)"
+        />
+      }
+      @if (permissionProblem()) {
+        <p class="video-form__error" role="alert">{{ permissionProblem() }}</p>
+      }
+    </div>
+  }
+
+  @if (saveError()) {
+    <p class="video-form__error" role="alert">{{ saveError() }}</p>
+  }
+
+  <div class="video-form__actions">
+    <button mat-raised-button color="primary" type="submit" [disabled]="saving()" disabledInteractive>
+      Save
+    </button>
+    <button mat-button type="button" [disabled]="saving()" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>

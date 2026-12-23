@@ -1,0 +1,25 @@
+<div class="practice" role="group" aria-label="Practice">
+  <label class="practice__speed">
+    <span>Speed</span>
+    <select [disabled]="!ready()" aria-keyshortcuts="< >" (change)="chooseSpeed($event.target)">
+      @for (speed of speeds(); track speed) {
+        <option [value]="speed" [selected]="speed === rate()">{{ speedLabel(speed) }}</option>
+      }
+    </select>
+  </label>
+
+  <div class="practice__loop" role="group" aria-label="Loop">
+    <button type="button" [attr.aria-pressed]="looping()" [disabled]="!ready()" (click)="toggleLoop()">Loop</button>
+    <button type="button" [disabled]="!ready()" (click)="setStart()">Start</button>
+    <button type="button" [disabled]="!ready()" (click)="setEnd()">End</button>
+    @if (loopStart() !== null || loopEnd() !== null) {
+      <button type="button" (click)="clearLoop()">Clear</button>
+    }
+  </div>
+
+  <button type="button" [attr.aria-pressed]="mirrored()" [disabled]="!ready()" (click)="mirrored.set(!mirrored())">
+    Mirror
+  </button>
+
+  <span class="practice__points" aria-live="polite">Loop: {{ loopText() }}</span>
+</div>

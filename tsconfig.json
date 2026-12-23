@@ -24,6 +24,7 @@
       "@honuware/ui/auth": ["projects/honuware-ui/auth/src/public-api.ts"],
       "@honuware/ui/crud": ["projects/honuware-ui/crud/src/public-api.ts"],
       "@honuware/ui/assistant": ["projects/honuware-ui/assistant/src/public-api.ts"],
+      "@honuware/ui/video": ["projects/honuware-ui/video/src/public-api.ts"],
       "@honuware/ui/square": ["projects/honuware-ui/square/src/public-api.ts"],
       "@honuware/ui/theming": ["projects/honuware-ui/theming/src/public-api.ts"],
       "@honuware/ui/theming-editor": ["projects/honuware-ui/theming-editor/src/public-api.ts"],

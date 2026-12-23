@@ -1,0 +1,75 @@
+.share-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--theme-text, #1f2937);
+
+  p {
+    margin: 0;
+  }
+
+  // The label above an outlined field sits outside it, where the dialog would cut it off.
+  mat-form-field {
+    width: 100%;
+    margin-top: 4px;
+  }
+}
+
+.share-dialog__video {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.share-dialog__notice {
+  padding: 12px;
+  border: 1px solid var(--theme-warn-line, #f59e0b);
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-warn-soft, #fffbeb);
+  color: var(--theme-warn-strong, #92400e);
+}
+
+.share-dialog__links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--theme-border, #d1d5db);
+    border-radius: var(--radius-control, 6px);
+  }
+}
+
+.share-dialog__link {
+  display: flex;
+  flex-direction: column;
+}
+
+.share-dialog__made,
+.share-dialog__empty {
+  color: var(--theme-text-muted, #4b5563);
+}
+
+.share-dialog__new,
+.share-dialog__created {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.share-dialog__status:empty {
+  display: none;
+}
+
+.share-dialog__error {
+  color: var(--theme-danger-strong, #b91c1c);
+}

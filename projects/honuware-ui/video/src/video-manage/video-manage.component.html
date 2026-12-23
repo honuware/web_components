@@ -1,0 +1,58 @@
+@if (editing(); as form) {
+  <h2 class="video-manage__form-title" tabindex="-1">{{ form.video ? 'Edit video' : 'Add video' }}</h2>
+  <hw-video-form [video]="form.video" (saved)="onSaved()" (cancelled)="closeForm()" />
+} @else {
+  <div class="video-manage">
+    <button mat-raised-button color="primary" type="button" class="video-manage__add" (click)="open(null)">
+      Add video
+    </button>
+
+    <p class="video-manage__status" aria-live="polite">{{ status() }}</p>
+    @if (problem()) {
+      <p class="video-manage__error" role="alert">{{ problem() }}</p>
+    }
+
+    @if (loadFailed()) {
+      <p class="video-manage__error" role="alert">The videos couldn't be loaded.</p>
+      <button mat-stroked-button type="button" (click)="load()">Try again</button>
+    } @else if (videos(); as rows) {
+      @if (rows.length === 0) {
+        <p class="video-manage__empty">No videos yet. Add one from a YouTube link.</p>
+      } @else {
+        <ul class="video-manage__videos" aria-label="Videos">
+          @for (video of rows; track video.id) {
+            <li>
+              <div class="video-manage__about">
+                <span class="video-manage__title">{{ video.title }}</span>
+                <span class="video-manage__state">{{ stateOf(video) }}</span>
+              </div>
+              <div class="video-manage__actions">
+                <button mat-stroked-button type="button" [attr.aria-label]="'Edit ' + video.title" (click)="open(video)">
+                  Edit
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [attr.aria-label]="'Share links for ' + video.title"
+                  (click)="share(video)"
+                >
+                  Share links
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [attr.aria-label]="'Delete ' + video.title"
+                  (click)="askToDelete(video)"
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      <mat-spinner diameter="32" aria-label="Loading videos"></mat-spinner>
+    }
+  </div>
+}

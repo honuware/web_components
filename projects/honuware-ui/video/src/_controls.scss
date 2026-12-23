@@ -1,0 +1,51 @@
+// What the video components share. Colours come from the site's theme tokens;
+// the fallbacks are for a site that defines none.
+
+@mixin control-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  // A finger's size (WCAG 2.5.5).
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-control, 6px);
+  background: var(--theme-surface, #ffffff);
+  color: var(--theme-text, #1f2937);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--theme-surface-tint, #f3f4f6);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary, #3f51b5);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--theme-primary, #3f51b5);
+    background: var(--theme-primary, #3f51b5);
+    color: var(--theme-on-primary, #ffffff);
+  }
+}
+
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

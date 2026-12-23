@@ -1,0 +1,84 @@
+<h2 mat-dialog-title>Share links</h2>
+<mat-dialog-content class="share-dialog">
+  <p class="share-dialog__video">{{ data.video.title }}</p>
+
+  @if (!linksWork) {
+    <p class="share-dialog__notice" role="note">
+      Its links don't open it now. Turn on <strong>Show on the site</strong>, and set
+      <strong>Who can watch</strong> to anything but <strong>Only managers</strong>.
+    </p>
+  }
+
+  @if (loadFailed()) {
+    <p class="share-dialog__error" role="alert">The share links couldn't be loaded.</p>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  } @else if (links(); as rows) {
+    @if (rows.length === 0) {
+      <p class="share-dialog__empty">No share links are on.</p>
+    } @else {
+      <ul class="share-dialog__links" aria-label="Share links that are on">
+        @for (link of rows; track link.id) {
+          <li>
+            <span class="share-dialog__link">
+              <span>{{ link.works }}</span>
+              <span class="share-dialog__made">{{ link.made }}</span>
+            </span>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="busy()"
+              disabledInteractive
+              [attr.aria-label]="'Turn off the link. ' + link.works + '. ' + link.made"
+              (click)="turnOff(link)"
+            >
+              Turn off
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <mat-spinner diameter="24" aria-label="Loading the share links"></mat-spinner>
+  }
+
+  <div class="share-dialog__new">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Link works for</mat-label>
+      <mat-select [formControl]="days">
+        @for (length of lengths; track length.days) {
+          <mat-option [value]="length.days">{{ length.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <button
+      mat-raised-button
+      color="primary"
+      type="button"
+      class="share-dialog__create"
+      [disabled]="busy()"
+      disabledInteractive
+      (click)="create()"
+    >
+      Create link
+    </button>
+  </div>
+
+  @if (created(); as link) {
+    <div class="share-dialog__created">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>New link</mat-label>
+        <input matInput readonly [value]="link.address" #address (focus)="address.select()" />
+        <mat-hint>Copy it now: it isn't shown again.</mat-hint>
+      </mat-form-field>
+      <button mat-stroked-button type="button" (click)="copy(link.address)">Copy link</button>
+    </div>
+  }
+
+  <p class="share-dialog__status" aria-live="polite">{{ status() }}</p>
+  @if (problem()) {
+    <p class="share-dialog__error" role="alert">{{ problem() }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-button type="button" mat-dialog-close>Close</button>
+</mat-dialog-actions>

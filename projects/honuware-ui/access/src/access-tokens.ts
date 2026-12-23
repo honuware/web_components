@@ -4,6 +4,7 @@ import { AuthAccess } from './auth-access';
 import { PhotoAccess } from './photo-access';
 import { ImageUploadSettingsAccess } from './image-upload-settings-access';
 import { ImageUploadSettingsHttpAccess } from './image-upload-settings-http-access';
+import { VideoAccess } from './video-access';
 import { HonuwareAccessProxy } from './honuware-access-proxy';
 
 // Narrow injection seams over the server-access layer. Framework-generic
@@ -40,9 +41,15 @@ export const HONUWARE_IMAGE_UPLOAD_SETTINGS_ACCESS = new InjectionToken<ImageUpl
   { providedIn: 'root', factory: () => inject(ImageUploadSettingsHttpAccess) }
 );
 
+// The video catalog (see video-access.ts), for a server that has opted into it.
+export const HONUWARE_VIDEO_ACCESS = new InjectionToken<VideoAccess>(
+  'HONUWARE_VIDEO_ACCESS',
+  { providedIn: 'root', factory: () => inject(HonuwareAccessProxy) }
+);
+
 export interface HonuwareAccessConfig {
   /**
-   * 'http' (default): wire the three tokens to the serializing proxy over the
+   * 'http' (default): wire the tokens to the serializing proxy over the
    * default HTTP implementations. 'mock': wire them to caller-supplied
    * implementations (e.g. the in-memory mocks from @honuware/ui/testing).
    */
@@ -52,6 +59,8 @@ export interface HonuwareAccessConfig {
   photo?: PhotoAccess;
   /** Mock mode only, and optional: the image upload limit's implementation. */
   imageUploadSettings?: ImageUploadSettingsAccess;
+  /** Mock mode only, and optional: the video catalog's implementation. */
+  video?: VideoAccess;
 }
 
 // Convenience wiring for a consumer's app config. `mode: 'http'` (default) is
@@ -70,11 +79,13 @@ export function provideHonuwareAccess(config: HonuwareAccessConfig = {}): Provid
       ...(config.imageUploadSettings
         ? [{ provide: HONUWARE_IMAGE_UPLOAD_SETTINGS_ACCESS, useValue: config.imageUploadSettings }]
         : []),
+      ...(config.video ? [{ provide: HONUWARE_VIDEO_ACCESS, useValue: config.video }] : []),
     ];
   }
   return [
     { provide: HONUWARE_CRUD_ACCESS, useExisting: HonuwareAccessProxy },
     { provide: HONUWARE_AUTH_ACCESS, useExisting: HonuwareAccessProxy },
     { provide: HONUWARE_PHOTO_ACCESS, useExisting: HonuwareAccessProxy },
+    { provide: HONUWARE_VIDEO_ACCESS, useExisting: HonuwareAccessProxy },
   ];
 }

@@ -22,8 +22,9 @@ Each secondary entry point may import **only the entries below it**:
 foundation → access → { controls, photos, auth } → crud
                     → theming → theming-editor (also uses controls + photos)
 assistant   (standalone — depends on nothing internal)
+video       (on foundation + access + controls)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth + theming)
+testing     (depends on access + auth + theming, and on video for types)
 ```
 
 - **Library code must never import from a consuming app** (no `@core`, `@shared`,

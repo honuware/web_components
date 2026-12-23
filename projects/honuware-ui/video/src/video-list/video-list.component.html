@@ -1,0 +1,55 @@
+<section class="video-list" aria-label="Videos" [attr.aria-busy]="loading()">
+  @if (loadFailed()) {
+    <p class="video-list__message" role="alert">The videos couldn't be loaded.</p>
+    <button mat-stroked-button type="button" (click)="load(page())">Try again</button>
+  } @else if (loading() && cards().length === 0) {
+    <mat-spinner diameter="32" aria-label="Loading videos"></mat-spinner>
+  } @else if (cards().length === 0) {
+    <p class="video-list__message">No videos yet.</p>
+  } @else {
+    <ul class="video-list__cards">
+      @for (card of cards(); track card.id) {
+        <li>
+          <a class="video-list__card" [routerLink]="[watchPage(), card.id]">
+            <span class="video-list__poster">
+              @if (card.posterUrl && !brokenPosters().has(card.id)) {
+                <img [src]="card.posterUrl" alt="" loading="lazy" (error)="posterFailed(card.id)" />
+              } @else {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              }
+              @if (card.length) {
+                <span class="video-list__length"><span class="video-list__spoken">Length </span>{{ card.length }}</span>
+              }
+            </span>
+            <span class="video-list__title">{{ card.title }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (pageCount() > 1) {
+      <nav class="video-list__pages" aria-label="Pages of videos">
+        <!-- Interactive, so that turning a page doesn't drop the focus. -->
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="!canTurnTo(page() - 1)"
+          disabledInteractive
+          (click)="turnTo(page() - 1)"
+        >
+          Previous
+        </button>
+        <span aria-live="polite">Page {{ page() }} of {{ pageCount() }}</span>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="!canTurnTo(page() + 1)"
+          disabledInteractive
+          (click)="turnTo(page() + 1)"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  }
+</section>

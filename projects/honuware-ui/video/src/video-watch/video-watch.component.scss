@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: var(--theme-text, #1f2937);
+}
+
+.video-watch {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.video-watch__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.video-watch__description {
+  margin: 0;
+  // As it was typed, line breaks and all.
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.video-watch__message {
+  margin: 0 0 12px;
+  color: var(--theme-text-muted, #4b5563);
+}
