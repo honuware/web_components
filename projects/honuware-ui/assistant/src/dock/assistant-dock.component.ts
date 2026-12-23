@@ -67,7 +67,8 @@ export class AssistantDockComponent {
     { side: 'bottom', label: 'Bottom' },
   ];
 
-  private dragging = false;
+  /** The splitter being dragged. One that goes meanwhile never hears the release, and the next one is new. */
+  private dragged: EventTarget | null = null;
 
   constructor() {
     effect(() => {
@@ -136,11 +137,11 @@ export class AssistantDockComponent {
     const splitter = event.target as HTMLElement;
     splitter.setPointerCapture(event.pointerId);
     splitter.focus({ preventScroll: true });
-    this.dragging = true;
+    this.dragged = splitter;
   }
 
   protected drag(event: PointerEvent): void {
-    if (!this.dragging) return;
+    if (!this.dragged || event.currentTarget !== this.dragged) return;
     const { left, right, top, bottom } = this.host.nativeElement.getBoundingClientRect();
     const size = {
       right: right - event.clientX,
@@ -152,8 +153,8 @@ export class AssistantDockComponent {
   }
 
   protected endDrag(): void {
-    if (!this.dragging) return;
-    this.dragging = false;
+    if (!this.dragged) return;
+    this.dragged = null;
     this.dock.resize(this.layout().size);
   }
 

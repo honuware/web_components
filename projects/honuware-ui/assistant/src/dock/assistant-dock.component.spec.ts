@@ -185,6 +185,29 @@ describe('AssistantDockComponent', () => {
       fixture.detectChanges();
       expect(drag(0, 400).height).toBe(300);
     });
+
+    it('is let go when the panel closes in the middle of a drag', () => {
+      const { fixture, dock, labelled, host, box, find, key } = render(2000);
+      spyOn(HTMLElement.prototype, 'setPointerCapture');
+      const send = (type: string, x: number) => {
+        labelled('Resize')!.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, cancelable: true, button: 0, clientX: find('.shell')!.getBoundingClientRect().left + x }));
+        fixture.detectChanges();
+      };
+      send('pointerdown', 1600);
+      send('pointermove', 1500);
+      expect(box(host).width).toBe(500);
+      key(labelled('Resize')!, 'Escape');
+      expect(dock.isOpen()).toBeFalse();
+      dock.open();
+      fixture.detectChanges();
+      send('pointermove', 1300);
+      expect(box(host).width).toBe(500);
+      // And it can be dragged again.
+      send('pointerdown', 1500);
+      send('pointermove', 1400);
+      expect(box(host).width).toBe(600);
+    });
   });
 
   describe('its Dock button', () => {
