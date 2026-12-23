@@ -8,6 +8,8 @@ import { formatVideoTime } from '../video-time';
 // A player lands a little before where it was sent. Until it's past the start,
 // the chapter that was chosen is still the one it's in.
 const LANDING_SECONDS = 1;
+// For this long after a jump, a player may still say where it was before.
+const SETTLING_MS = 500;
 
 /**
  * A video's chapters: the one playing now is marked, each can be jumped to, and
@@ -30,7 +32,9 @@ export class HwVideoChaptersComponent {
 
   protected readonly ready = signal(false);
   private readonly time = signal(0);
+  /** The chapter that was jumped to, until the video has come to it or gone elsewhere. */
   private readonly jumpedTo = signal<number | null>(null);
+  private jumpedAt = 0;
 
   protected readonly parts = computed(() => this.chapters().map((chapter, index, all) => ({
     title: chapter.title,
@@ -42,10 +46,11 @@ export class HwVideoChaptersComponent {
 
   /** The chapter playing now, or -1 before the first. */
   protected readonly current = computed(() => {
-    const [parts, time, jumpedTo] = [this.parts(), this.time(), this.jumpedTo()];
-    if (jumpedTo !== null && parts[jumpedTo] && time < parts[jumpedTo].start
-      && time >= parts[jumpedTo].start - LANDING_SECONDS) {
-      return jumpedTo;
+    const [parts, time] = [this.parts(), this.time()];
+    // A section that repeats is jumped to each time it starts again.
+    const landing = [this.jumpedTo(), this.looped()].find((index) => index !== null && this.isJustBefore(index, time));
+    if (landing !== null && landing !== undefined) {
+      return landing;
     }
     let current = -1;
     parts.forEach((part, index) => {
@@ -69,6 +74,7 @@ export class HwVideoChaptersComponent {
       const read = () => {
         this.ready.set(adapter.ready);
         this.time.set(adapter.currentTime);
+        this.forgetJump(adapter);
       };
       untracked(() => {
         this.jumpedTo.set(null);
@@ -83,6 +89,7 @@ export class HwVideoChaptersComponent {
     const part = this.parts()[index];
     const loop = this.loop();
     this.jumpedTo.set(index);
+    this.jumpedAt = Date.now();
     if (this.looped() >= 0) {
       loop.loopPart(part.start, part.end);
     } else if (loop.looping()) {
@@ -94,6 +101,20 @@ export class HwVideoChaptersComponent {
     }
     this.adapter().seek(part.start);
     this.adapter().play();
+  }
+
+  /** Or the end of the chapter before it would count as this one for as long as the video is open. */
+  private forgetJump(adapter: VideoPlayerAdapter): void {
+    const index = this.jumpedTo();
+    if (index !== null && adapter.state !== 'buffering' && Date.now() >= this.jumpedAt + SETTLING_MS
+      && !this.isJustBefore(index, adapter.currentTime)) {
+      this.jumpedTo.set(null);
+    }
+  }
+
+  private isJustBefore(index: number, time: number): boolean {
+    const start = this.parts()[index]?.start;
+    return start !== undefined && time < start && time >= start - LANDING_SECONDS;
   }
 
   protected toggleLoop(): void {

@@ -103,6 +103,33 @@ describe('HwVideoChaptersComponent', () => {
         expect(marked()).toBe(1);
       });
 
+      it('marks the chapter before one that was jumped to earlier, right to its end', () => {
+        open();
+        click(chapters()[1]);
+        playTo(39.6);
+        playTo(20);
+        playTo(39.5);
+        expect(marked()).withContext('gone back just after landing').toBe(0);
+
+        click(chapters()[1]);
+        playTo(45);
+        playTo(39.5);
+        expect(marked()).toBe(0);
+        click(loop());
+        expect(page.textContent).toContain('Loop: 0:10 to 0:40');
+      });
+
+      it('keeps the section that repeats marked as it starts again', () => {
+        open();
+        click(chapters()[1]);
+        click(loop());
+        playTo(60);
+        playTo(90);
+        expect(time()).toBe(40);
+        playTo(39.8);
+        expect(marked()).toBe(1);
+      });
+
       it('loops the section playing now, and stops when pressed again', () => {
         open();
         click(chapters()[1]);
