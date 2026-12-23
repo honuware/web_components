@@ -39,14 +39,15 @@ what you need (each is independently tree-shakeable, `sideEffects: false`):
 | Entry | Summary |
 |---|---|
 | `@honuware/ui/foundation` | Toast, confirm-dialog, animations, date utils, `sanitizeReturnUrl` |
-| `@honuware/ui/access` | `CrudAccess`/`AuthAccess`/`PhotoAccess`/`ImageUploadSettingsAccess`/`VideoAccess` seams + tokens, DTOs, error stack, `CsrfInterceptor`, `PhotoUrlBuilder`, HTTP impls, `provideHonuwareAccess()` |
+| `@honuware/ui/access` | `CrudAccess`/`AuthAccess`/`PhotoAccess`/`ImageUploadSettingsAccess`/`VideoAccess`/`LiveAccess` seams + tokens, DTOs, error stack, `CsrfInterceptor`, `PhotoUrlBuilder`, HTTP impls, `provideHonuwareAccess()` |
 | `@honuware/ui/controls` | Schema-driven field controls, `hw-composite-control`, `hw-fk-picker` |
 | `@honuware/ui/photos` | `hw-photo-upload` (drag-drop, client resize, deferred/avatar modes, upload-limit check), `prepareImageForUpload()`, `hw-image-upload-settings` |
 | `@honuware/ui/auth` | `AuthService`, route guards, `ErrorInterceptor`, login/register/verify pages, `AUTH_ROUTES` |
 | `@honuware/ui/crud` | The generic table editor: `DatabaseSchemaService`, containers, pages, `CRUD_EDITOR_ROUTES` |
-| `@honuware/ui/video` | `hw-video-player` (YouTube or a file, with speed, loop and mirror), `hw-video-list`, `hw-video-watch`, `hw-video-manage` with its form and share links |
+| `@honuware/ui/video` | `hw-video-player` (YouTube or a file, with speed, loop, mirror and chapters), `hw-video-list`, `hw-video-watch`, `hw-video-manage` with its form, chapters and share links |
+| `@honuware/ui/live` | `hw-live-list`, `hw-live-player` (countdown, broadcast, recording), joining on camera (`hw-raise-hand`, `hw-guest-stage`, `hw-guest-view` for OBS), `hw-host-queue` and `hw-host-room` |
 | `@honuware/ui/square` | `SquarePaymentService` + `SQUARE_CONFIG` (no internal deps) |
-| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess`/`MockVideoAccess` + `FakeVideoMedia` + `provideHonuwareAccessMock()` |
+| `@honuware/ui/testing` | In-memory `MockCrudAccess`/`MockAuthAccess`/`MockPhotoAccess`/`MockImageUploadSettingsAccess`/`MockVideoAccess`/`MockLiveAccess` + `FakeVideoMedia`/`FakeLiveMedia`/`FakePeerLinks` + `provideHonuwareAccessMock()` |
 
 ## Layering
 
@@ -57,8 +58,9 @@ ng-packagr's build-time cycle detection **and** by ESLint `no-restricted-imports
 ```
 foundation → access → { controls, photos, auth } → crud
 video       (on foundation + access + controls)
+live        (on foundation + access + video)
 square      (standalone — depends on nothing internal)
-testing     (depends on access + auth, and on video for types)
+testing     (depends on access + auth, and on video and live for types)
 ```
 
 Library code may never import from a consuming app.

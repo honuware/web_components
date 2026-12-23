@@ -1,0 +1,82 @@
+<section class="host-room" aria-label="Room">
+  <p class="host-room__message" role="status">
+    @switch (state()) {
+      @case ('taken') { The room is already open in another window. Close it there to open it here. }
+      @case ('over') { This session is over, and the room is closed. }
+      @case ('open') { The room is open. Keep this page open while guests are on. }
+    }
+  </p>
+
+  @if (state() === 'closed' || state() === 'open') {
+    <p class="host-room__headphones">Wear headphones: you hear your guests from this page, and without them they hear themselves.</p>
+  }
+
+  @if (state() === 'closed') {
+    <button mat-raised-button color="primary" type="button" [disabled]="opening()" disabledInteractive (click)="open()">
+      Open the room
+    </button>
+  }
+
+  @if (problem()) {
+    <p class="host-room__problem" role="alert">{{ problem() }}</p>
+  }
+
+  @if (state() === 'open') {
+    @if (stream(); as stream) {
+      <video
+        class="host-room__picture"
+        [hwMediaStream]="stream"
+        [muted]="true"
+        autoplay
+        playsinline
+        aria-label="What your guests see"
+      ></video>
+    } @else if (problem()) {
+      <button mat-stroked-button type="button" (click)="change()">Turn on camera and microphone</button>
+    }
+    @if (devices().cameras.length > 0) {
+      <label class="host-room__device">
+        <span>Camera your guests see</span>
+        <select (change)="chooseCamera($event.target)">
+          @for (camera of devices().cameras; track camera.id) {
+            <option [value]="camera.id" [selected]="isUsing('video', camera.id)">{{ camera.label }}</option>
+          }
+        </select>
+      </label>
+      <p class="host-room__hint">Choose OBS's virtual camera to show them the finished picture.</p>
+      <label class="host-room__device">
+        <span>Microphone</span>
+        <select (change)="chooseMicrophone($event.target)">
+          @for (microphone of devices().microphones; track microphone.id) {
+            <option [value]="microphone.id" [selected]="isUsing('audio', microphone.id)">{{ microphone.label }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    <h2 class="host-room__title">In the room</h2>
+    @if (rows().length === 0) {
+      <p class="host-room__hint">No guests yet. They come in when you bring them on.</p>
+    } @else {
+      <ul class="host-room__guests" aria-label="Guests in the room">
+        @for (guest of rows(); track guest.id) {
+          <li>
+            <span class="host-room__name">{{ guest.name }}</span>
+            <span class="host-room__state" aria-live="polite">{{ guest.text }}</span>
+            @if (guest.isBlocked) {
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Try again with ' + guest.name"
+                (click)="tryAgain(guest.id)"
+              >
+                Try again
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+    <button mat-stroked-button type="button" (click)="close()">Close the room</button>
+  }
+</section>
