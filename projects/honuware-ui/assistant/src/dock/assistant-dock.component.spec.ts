@@ -61,8 +61,8 @@ describe('AssistantDockComponent', () => {
       const [rect, from] = [one.getBoundingClientRect(), shell.getBoundingClientRect()];
       return { left: rect.left - from.left, top: rect.top - from.top, width: rect.width, height: rect.height };
     };
-    const key = (target: EventTarget, name: string) => {
-      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+    const key = (target: EventTarget, name: string, more: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more });
       target.dispatchEvent(event);
       fixture.detectChanges();
       return event;
@@ -439,6 +439,23 @@ describe('AssistantDockComponent', () => {
     fixture.detectChanges();
     key(document.body, 'Escape');
     expect(dock.isOpen()).toBeFalse();
+  });
+
+  it('stays open on an Esc that something inside has used', () => {
+    const { dock, input, key } = render(1440);
+    const use = (event: Event) => event.preventDefault();
+    input()!.addEventListener('keydown', use);
+    key(input()!, 'Escape');
+    expect(dock.isOpen()).toBeTrue();
+    input()!.removeEventListener('keydown', use);
+    key(input()!, 'Escape');
+    expect(dock.isOpen()).toBeFalse();
+  });
+
+  it("stays open on an Esc that drops an input method's word", () => {
+    const { dock, input, key } = render(1440);
+    key(input()!, 'Escape', { isComposing: true });
+    expect(dock.isOpen()).toBeTrue();
   });
 
   it('starts a new conversation, and not while one is being answered', () => {
