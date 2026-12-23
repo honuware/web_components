@@ -135,8 +135,9 @@ export class AssistantPanelComponent implements OnInit {
   /** Enter sends, and Shift+Enter starts a new line. */
   protected enter(event: Event): void {
     const key = event as KeyboardEvent;
-    // Enter also picks a word in an input method's list.
-    if (key.shiftKey || key.isComposing) return;
+    // Enter also picks a word in an input method's list. Safari has ended the
+    // composition by then (WebKit bug 165004), and only the old key code tells.
+    if (key.shiftKey || key.isComposing || key.keyCode === 229) return;
     this.submit(event);
   }
 

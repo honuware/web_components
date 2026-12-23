@@ -258,6 +258,17 @@ describe('AssistantPanelComponent', () => {
       expect(input().value).toBe('');
     });
 
+    it("doesn't send on the Enter that picks an input method's word in Safari", () => {
+      const { input, type, press } = render();
+      type('こんにちは');
+      // Safari has ended the composition by then, and only the key code tells.
+      expect(press({ isComposing: false, keyCode: 229 }).defaultPrevented).toBeFalse();
+      expect(api.named('sendMessage')).toEqual([]);
+      expect(input().value).toBe('こんにちは');
+      press({ keyCode: 13 });
+      expect(api.named('sendMessage')[0][2]).toBe('こんにちは');
+    });
+
     it('sends with its button, which is off when there is nothing to send', () => {
       const { button, type } = render();
       expect(button('Send')!.getAttribute('aria-disabled')).toBe('true');
