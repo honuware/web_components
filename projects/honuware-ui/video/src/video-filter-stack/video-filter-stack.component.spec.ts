@@ -178,7 +178,8 @@ describe('HwVideoFilterStackComponent', () => {
       ...VIDEOS, video(3, { instructors: [{ person_id: 4, name: 'PJ Perry' }] }),
     ]));
     document.body.appendChild(page);
-    click('Instructor');
+    page.querySelector<HTMLButtonElement>('.video-filter__toggle')!.click();
+    fixture.detectChanges();
     click('Add filter');
     expect(offered()).toContain('Category');
     // PJ, who has no video in a category.

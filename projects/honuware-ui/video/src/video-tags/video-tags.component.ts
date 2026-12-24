@@ -1,4 +1,5 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, booleanAttribute, inject, input, signal,
 } from '@angular/core';
@@ -254,7 +255,7 @@ export class HwVideoTagsComponent {
    * can't be changed or sent again, but the page can be left: the answer is then
    * said on whichever page is open, and changes nothing else there.
    */
-  private send(order: TagOrder, videoIds: number[] | null, done: string, failed: (error: any, here: boolean) => void): void {
+  private send(order: TagOrder, videoIds: number[] | null, done: string, failed: (error: HttpErrorResponse, here: boolean) => void): void {
     if (this.sending()) {
       return;
     }

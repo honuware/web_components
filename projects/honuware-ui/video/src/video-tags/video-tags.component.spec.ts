@@ -198,8 +198,9 @@ describe('HwVideoTagsComponent', () => {
       const { left, top } = target.getBoundingClientRect();
       const touch = (type: string, y: number) => {
         const finger = new Touch({ identifier: 1, target, clientX: left + 5, clientY: y, pageX: left + 5, pageY: y });
+        const down = type === 'touchend' ? [] : [finger];
         const event = new TouchEvent(type, {
-          bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [finger], changedTouches: [finger],
+          bubbles: true, cancelable: true, touches: down, targetTouches: down, changedTouches: [finger],
         });
         target.dispatchEvent(event);
         return event.defaultPrevented;
