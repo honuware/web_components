@@ -5,7 +5,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ManagedVideo } from '@honuware/ui/access';
 import { ConfirmDialogComponent } from '@honuware/ui/foundation';
 import { FakeVideoMedia, MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
@@ -368,6 +368,24 @@ describe('HwVideoManageComponent', () => {
       expect(titles()).toEqual(['Mine']);
       expect(Array.from(rows()[0].querySelectorAll('button')).map((one) => one.textContent!.trim())).toEqual(['Edit', 'Chapters']);
       expect(button('Add video')).toBeUndefined();
+    });
+
+    it('lists all their videos, however many pages the server gives them in', () => {
+      const many = Array.from({ length: 201 }, (_, index) => ({ id: index + 1, title: `Video ${index + 1}`, instructors: [JENN], added_at: index + 1 }));
+      open(many, null, 3);
+      expect(titles().length).toBe(201);
+      expect(titles()[200]).toBe('Video 1');
+      expect(new Set(titles()).size).toBe(201);
+    });
+
+    it('says so when a later page of their videos could not be loaded, rather than leave some out', () => {
+      const many = Array.from({ length: 101 }, (_, index) => ({ id: index + 1, instructors: [JENN] }));
+      const ask = MockVideoAccess.prototype.listVideoLibraryVideos;
+      spyOn(MockVideoAccess.prototype, 'listVideoLibraryVideos').and.callFake(function (this: MockVideoAccess, query, page, pageSize) {
+        return page === 2 ? throwError(() => ({ status: 500 })) : ask.call(this, query, page, pageSize);
+      });
+      open(many, null, 3);
+      expect(page.textContent).toContain("The videos couldn't be loaded.");
     });
 
     it('opens the form for what an instructor may change', () => {

@@ -17,7 +17,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { HONUWARE_VIDEO_ACCESS, ManagedVideo, VideoStatus, VideoSummary } from '@honuware/ui/access';
 import { ConfirmDialogComponent, ConfirmDialogData } from '@honuware/ui/foundation';
-import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
 import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from '../video-filter-stack/video-filter-stack.component';
@@ -37,7 +37,7 @@ const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-/** The most the server gives in one page, which is more than one instructor has. */
+/** The most the server gives in one page. */
 const INSTRUCTOR_PAGE = 100;
 
 /** A video as the library gives it, for the form and the chapter editor, which take a manager's. */
@@ -112,9 +112,9 @@ export class HwVideoManageComponent {
     const instructor = this.instructorPersonId();
     const videos: Observable<ManagedVideo[]> = instructor === null ? this.access.listManagedVideos()
       // Only managers may list every video, so an instructor's come from the library's question.
-      : this.access.listVideoLibraryVideos({ stack: `instructor:${instructor}` }, 1, INSTRUCTOR_PAGE)
+      : this.videosOf(instructor, 1)
         .pipe(
-          map(({ items }) => items.map(asManaged)),
+          map((videos) => videos.map(asManaged)),
           // The server knows no instructor it has no video for: that is none, not a failure.
           catchError((error) => (error?.status === 400 ? of([]) : throwError(() => error))),
         );
@@ -125,6 +125,15 @@ export class HwVideoManageComponent {
         this.loadFailed.set(true);
       },
     });
+  }
+
+  /** The instructor's videos from `page` on: the filters work on the whole list. */
+  private videosOf(instructor: number, page: number): Observable<VideoSummary[]> {
+    return this.access.listVideoLibraryVideos({ stack: `instructor:${instructor}` }, page, INSTRUCTOR_PAGE).pipe(
+      switchMap(({ items, total }) => (items.length === 0 || page * INSTRUCTOR_PAGE >= total ? of(items)
+        // A video added meanwhile moves the others on, so one can come twice.
+        : this.videosOf(instructor, page + 1).pipe(
+          map((rest) => [...items, ...rest.filter(({ id }) => !items.some((video) => video.id === id))])))));
   }
 
   protected onFiltersChange(changed: VideoStackFilter[]): void {
