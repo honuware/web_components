@@ -181,7 +181,7 @@ They need `provideRouter()` for their links, and the Material Icons font.
 
 ### Videos
 
-Give `hw-video-list` the page a card opens (`watchPage`, default `/videos`), `hw-video-watch` a `videoId` or a `shareToken`, and `hw-video-manage` the page that opens a share link (`sharePage`, default `/videos/shared`; the token goes after it as one more path segment).
+Give `hw-video-list` the page a card opens (`watchPage`, default `/videos`), `hw-video-watch` a `videoId` or a `shareToken`, and `hw-video-manage` the page that opens a share link (`sharePage`, default `/videos/shared`; the token goes after it as one more path segment). `hw-video-watch` draws the page's `h1`: the video's title, or the message when it can't show one, so the page needs no heading of its own.
 
 YouTube plays in a `https://www.youtube-nocookie.com` frame, controlled by messages, and no YouTube script is loaded. A site's security policy needs that host in `frame-src` and nothing in `script-src`; a video file needs its host in `media-src`.
 
