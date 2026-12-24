@@ -14,6 +14,8 @@ import { AssistantFeedbackComponent } from './assistant-feedback.component';
 const STILL_WORKING_AFTER_S = 15;
 const COUNT_FROM = ASSISTANT_LONGEST_MESSAGE - 200;
 const FEW_MESSAGES = 5;
+/** How often it asks whether a limit it shows still holds, while it's in view. */
+export const ASSISTANT_LIMIT_CHECK_MS = 30 * 1000;
 
 /**
  * The conversation: the notice, the messages, the cards and the input. Its
@@ -28,6 +30,11 @@ const FEW_MESSAGES = 5;
   templateUrl: './assistant-panel.component.html',
   styleUrls: ['./assistant-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(focusin)': 'cameIn($event)',
+    '(document:visibilitychange)': 'checkLimit()',
+    '(window:focus)': 'checkLimit()',
+  },
 })
 export class AssistantPanelComponent implements OnInit {
   /** The studio's privacy page, once it has one. It opens in a new tab. */
@@ -84,6 +91,7 @@ export class AssistantPanelComponent implements OnInit {
 
   constructor() {
     this.countSecondsWhileWorking();
+    this.askAboutTheLimitWhileItShows();
     this.keepTheQuestionInView();
     effect(() => {
       // What the keyboard is on goes when one of these changes, so it moves to what comes instead.
@@ -109,7 +117,9 @@ export class AssistantPanelComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.assistant.start();
+    // Opened again: a limit it knew of may have been raised while it was closed.
+    if (this.assistant.phase() === 'ready') this.checkLimit();
+    else this.assistant.start();
   }
 
   /**
@@ -125,6 +135,17 @@ export class AssistantPanelComponent implements OnInit {
     // that's on, unless the person has gone back to the page by then.
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     this.assistant.acknowledgeNotice();
+  }
+
+  /** The keyboard came into the panel from the page. */
+  protected cameIn(event: FocusEvent): void {
+    const from = event.relatedTarget;
+    if (!(from instanceof Node) || !this.host.nativeElement.contains(from)) this.checkLimit();
+  }
+
+  /** Not behind another tab or window: nobody reads it there, and coming back asks. */
+  protected checkLimit(): void {
+    if (document.visibilityState === 'visible') this.assistant.checkLimit();
   }
 
   protected submit(event: Event): void {
@@ -171,6 +192,20 @@ export class AssistantPanelComponent implements OnInit {
       if (!this.assistant.working()) return;
       untracked(() => this.seconds.set(0));
       timer = setInterval(() => this.seconds.update((seconds) => seconds + 1), 1000);
+    });
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /**
+   * A limit can be raised (the studio's allowance, on its settings page) while
+   * the panel sits open beside the page, with nothing done in it.
+   */
+  private askAboutTheLimitWhileItShows(): void {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    effect(() => {
+      clearInterval(timer);
+      if (!this.assistant.limited()) return;
+      timer = setInterval(() => this.checkLimit(), ASSISTANT_LIMIT_CHECK_MS);
     });
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }

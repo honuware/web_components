@@ -542,6 +542,128 @@ describe('AssistantService', () => {
     });
   });
 
+  describe('a limit', () => {
+    const RESTING = { limit: 'budget', message: 'The helpdesk is resting. More on the 1st.' };
+    const startWith = (status: Partial<AssistantStatus>) => {
+      api.status = of(fakeStatus(status));
+      assistant.start();
+    };
+
+    it('goes when the server says it has been raised', () => {
+      startWith({ limit: RESTING, messages_left: 0 });
+      expect(assistant.limited()).toBeTrue();
+      api.status = of(fakeStatus({ messages_left: 12 }));
+      assistant.checkLimit();
+      expect(assistant.status()?.limit).toBeNull();
+      expect(assistant.messagesLeft()).toBe(12);
+      expect(assistant.limited()).toBeFalse();
+      expect(api.named('getStatus').length).toBe(2);
+    });
+
+    it('stays while the server says it holds', () => {
+      startWith({ limit: RESTING });
+      assistant.checkLimit();
+      expect(assistant.status()?.limit).toEqual(RESTING);
+      expect(assistant.limited()).toBeTrue();
+    });
+
+    it('is not asked about when none is known of', () => {
+      startWith({ messages_left: 1 });
+      expect(assistant.limited()).toBeFalse();
+      assistant.checkLimit();
+      expect(api.named('getStatus').length).toBe(1);
+    });
+
+    it('is asked about when no messages are left', () => {
+      startWith({ messages_left: 0 });
+      expect(assistant.limited()).toBeTrue();
+      api.status = of(fakeStatus({ messages_left: 30 }));
+      assistant.checkLimit();
+      expect(assistant.messagesLeft()).toBe(30);
+    });
+
+    it('that turned a message away goes with what was said of it', () => {
+      assistant.start();
+      api.reply = httpError(429, 'assistant_limit', 'The helpdesk is resting. More on the 1st.');
+      send('Hi');
+      expect(assistant.problem()).toBe('The helpdesk is resting. More on the 1st.');
+      expect(assistant.limited()).toBeTrue();
+      api.status = of(fakeStatus({ limit: RESTING }));
+      assistant.checkLimit();
+      expect(assistant.problem()).toBe('The helpdesk is resting. More on the 1st.');
+      api.status = of(fakeStatus());
+      assistant.checkLimit();
+      expect(assistant.problem()).toBe('');
+      expect(assistant.limited()).toBeFalse();
+      expect(assistant.draft()).toBe('Hi');
+    });
+
+    it('leaves another problem alone', () => {
+      startWith({ limit: RESTING });
+      api.reply = httpError(503, 'assistant_busy');
+      send('Hi');
+      api.status = of(fakeStatus());
+      assistant.checkLimit();
+      expect(assistant.problem()).toBe('Busy, try again in a moment.');
+      expect(assistant.limited()).toBeFalse();
+    });
+
+    it('is asked about once at a time, and again after an answer that failed', () => {
+      startWith({ limit: RESTING });
+      const held = new Subject<AssistantStatus>();
+      api.status = held;
+      assistant.checkLimit();
+      assistant.checkLimit();
+      expect(api.named('getStatus').length).toBe(2);
+      held.error({ status: 500 });
+      expect(assistant.status()?.limit).toEqual(RESTING);
+      expect(assistant.problem()).toBe('');
+      api.status = of(fakeStatus());
+      assistant.checkLimit();
+      expect(assistant.limited()).toBeFalse();
+    });
+
+    it('is not asked about while a message is on its way, nor before it is ready', () => {
+      assistant.checkLimit();
+      expect(api.calls).toEqual([]);
+      startWith({ limit: RESTING });
+      api.reply = new Subject<AssistantReply>();
+      send('Hi');
+      assistant.checkLimit();
+      expect(api.named('getStatus').length).toBe(1);
+    });
+
+    it('keeps what a reply said when the answer about it comes later', () => {
+      startWith({ limit: RESTING });
+      const held = new Subject<AssistantStatus>();
+      api.status = held;
+      assistant.checkLimit();
+      api.reply = of(fakeReply({ messages_left: 3 }));
+      send('Hi');
+      held.next(fakeStatus({ limit: RESTING, messages_left: 0 }));
+      expect(assistant.status()?.limit).toBeNull();
+      expect(assistant.messagesLeft()).toBe(3);
+    });
+
+    it('closes the helpdesk when it has been switched off meanwhile', () => {
+      startWith({ limit: RESTING });
+      api.status = of({ available: false });
+      assistant.checkLimit();
+      expect(assistant.phase()).toBe('unavailable');
+    });
+
+    it('can be asked about again after sign-out cut an answer off', () => {
+      startWith({ limit: RESTING });
+      api.status = new Subject<AssistantStatus>();
+      assistant.checkLimit();
+      assistant.reset();
+      startWith({ limit: RESTING });
+      api.status = of(fakeStatus());
+      assistant.checkLimit();
+      expect(assistant.limited()).toBeFalse();
+    });
+  });
+
   it('starts a new conversation with the next message', () => {
     assistant.start();
     send('Hi');
