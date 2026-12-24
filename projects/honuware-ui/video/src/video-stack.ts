@@ -84,6 +84,51 @@ export function isNewVideo(video: VideoSummary, newDays: number, now = Date.now(
   return typeof video.added_at === 'number' && video.added_at >= now * 1000 - newDays * MICROSECONDS_PER_DAY;
 }
 
+/** The year, month and day picked in a Date filter; a day needs its month and a month its year. */
+export interface VideoDateChoice {
+  year: number | null;
+  month: number | null;
+  day: number | null;
+}
+
+/** What a Date filter shows and leaves: the years with videos, then the months of the year, then the days of the month. */
+export interface VideosByDate<T extends VideoSummary> {
+  /** The date picked, less any part that has no videos. */
+  date: VideoDateChoice;
+  years: VideoLibraryGroup[];
+  months: VideoLibraryGroup[];
+  days: VideoLibraryGroup[];
+  videos: T[];
+}
+
+/** Narrows `videos` by when they were added, by the day it was where the viewer is, as a card says it. */
+export function narrowByDate<T extends VideoSummary>(videos: readonly T[], picked: VideoDateChoice): VideosByDate<T> {
+  const left: VideosByDate<T> = { date: { year: null, month: null, day: null }, years: [], months: [], days: [], videos: [...videos] };
+  const parts = [
+    { part: 'year', groups: 'years', of: (added: Date) => added.getFullYear() },
+    { part: 'month', groups: 'months', of: (added: Date) => added.getMonth() + 1 },
+    { part: 'day', groups: 'days', of: (added: Date) => added.getDate() },
+  ] as const;
+  for (const { part, groups, of } of parts) {
+    // One that was never on the site has no date.
+    const partOf = (video: T) => (typeof video.added_at === 'number' ? of(new Date(video.added_at / 1000)) : null);
+    const counts = new Map<number, number>();
+    for (const id of left.videos.map(partOf)) {
+      if (id !== null) {
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+    }
+    left[groups] = [...counts].sort(([a], [b]) => b - a).map(([id, count]) => ({ id, name: String(id), count }));
+    const value = picked[part];
+    if (value === null || !counts.has(value)) {
+      break;
+    }
+    left.date[part] = value;
+    left.videos = left.videos.filter((video) => partOf(video) === value);
+  }
+  return left;
+}
+
 /**
  * The videos a stack leaves. Within a filter any choice matches, and each filter
  * narrows the one before it; one with nothing picked narrows nothing.

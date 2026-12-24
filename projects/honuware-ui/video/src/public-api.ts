@@ -32,9 +32,9 @@ export type { VideoEmbed, VideoPlaybackOptions } from './video-url';
 export { formatVideoTime } from './video-time';
 export {
   MAX_STACK_CHOICES, MAX_STACK_LEVELS, VIDEO_STACK_LABELS, filterVideosByStack, formatVideoStack, isGroupingKind, isNewVideo,
-  parseVideoStack, suggestFromVideos, videoChoices,
+  narrowByDate, parseVideoStack, suggestFromVideos, videoChoices,
 } from './video-stack';
-export type { VideoStackKind, VideoStackLevel } from './video-stack';
+export type { VideoDateChoice, VideoStackKind, VideoStackLevel, VideosByDate } from './video-stack';
 export { HwVideoCardComponent, formatAddedDate } from './video-card/video-card.component';
 export { HwVideoFilterComponent } from './video-filter/video-filter.component';
 export type { VideoFilterSuggest } from './video-filter/video-filter.component';

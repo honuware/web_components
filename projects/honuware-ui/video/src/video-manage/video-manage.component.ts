@@ -23,7 +23,7 @@ import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-e
 import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from '../video-filter-stack/video-filter-stack.component';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent, HwVideoShareDialogData } from '../video-share-dialog/video-share-dialog.component';
-import { filterVideosByStack, suggestFromVideos } from '../video-stack';
+import { VideoDateChoice, VideoStackLevel, filterVideosByStack, narrowByDate, suggestFromVideos } from '../video-stack';
 import { parseVideoUrl } from '../video-url';
 import { whoCanWatchLabel } from '../who-can-watch';
 
@@ -32,6 +32,10 @@ const STATUS_LABELS: Readonly<Record<VideoStatus, string>> = {
   draft: 'Not on the site',
   archived: 'Archived',
 };
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 /** The most the server gives in one page, which is more than one instructor has. */
 const INSTRUCTOR_PAGE = 100;
@@ -45,7 +49,8 @@ function asManaged(video: VideoSummary): ManagedVideo {
  * Every video, with what a manager does to them: **Add video**, **Edit**,
  * **Chapters**, **Share links** and **Delete**. The server's routes need the `manage_videos`
  * permission; this doesn't hide itself, so put it on a page only managers reach.
- * The filter stack above the list narrows it by instructor, category and tag.
+ * The filter stack above the list narrows it by instructor, category and tag, and
+ * by when a video was added.
  *
  * With `instructorPersonId` it is for an instructor who doesn't manage videos:
  * the videos they are an instructor of that visitors can see, each with
@@ -68,6 +73,8 @@ export class HwVideoManageComponent {
   readonly instructorPersonId = input(null, {
     transform: (value: unknown) => (value === null || value === undefined || value === '' ? null : numberAttribute(value)),
   });
+  /** How many days a video counts as new: the app's setting, for the New Videos filter. */
+  readonly newDays = input(5, { transform: numberAttribute });
 
   protected readonly videos = signal<ManagedVideo[] | null>(null);
   protected readonly loadFailed = signal(false);
@@ -78,12 +85,14 @@ export class HwVideoManageComponent {
   protected readonly status = signal('');
   protected readonly problem = signal('');
   protected readonly filters = signal<VideoStackFilter[]>([]);
-  /** The videos the filters leave. */
-  protected readonly shown = computed(() => filterVideosByStack(
-    this.videos() ?? [], this.filters().map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) }))));
+  protected readonly monthNames = MONTHS;
+  private readonly pickedDate = signal<VideoDateChoice>({ year: null, month: null, day: null });
+  /** Date, the last filter: what it offers, and the videos it and the others leave. */
+  protected readonly byDate = computed(() => narrowByDate(
+    this.narrow(this.filters().map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) }))), this.pickedDate()));
   /** The filters' choices come from the videos listed, drafts and all, not from what visitors see. */
   protected readonly suggest: VideoStackSuggest = (left, kind, text, limit) =>
-    of(suggestFromVideos(filterVideosByStack(this.videos() ?? [], left), left, kind, text, limit));
+    of(suggestFromVideos(this.narrow(left), left, kind, text, limit));
 
   private readonly access = inject(HONUWARE_VIDEO_ACCESS);
   private readonly dialog = inject(MatDialog);
@@ -114,6 +123,18 @@ export class HwVideoManageComponent {
         this.loadFailed.set(true);
       },
     });
+  }
+
+  /** Picks a year, a month or a day, and clears what is under it. */
+  protected pickDate(part: keyof VideoDateChoice, value: string): void {
+    const picked = Number(value) || null;
+    const { year, month } = this.byDate().date;
+    this.pickedDate.set(part === 'year' ? { year: picked, month: null, day: null }
+      : part === 'month' ? { year, month: picked, day: null } : { year, month, day: picked });
+  }
+
+  private narrow(levels: VideoStackLevel[]): ManagedVideo[] {
+    return filterVideosByStack(this.videos() ?? [], levels, this.newDays());
   }
 
   protected stateOf(video: ManagedVideo): string {

@@ -277,7 +277,51 @@ describe('HwVideoManageComponent', () => {
       expect(titles().length).toBe(4);
     });
 
-    it('offers the choices of the videos listed, drafts as well, and has no Date', () => {
+    it('counts a video as new for the days the app says', () => {
+      const daysAgo = (days: number) => (Date.now() - days * 24 * 60 * 60 * 1000) * 1000;
+      open([{ title: 'Ten days old', added_at: daysAgo(10) }, { title: 'Twenty days old', added_at: daysAgo(20) }]);
+      setFilters([{ kind: 'new', picked: [] }]);
+      expect(titles()).toEqual([]);
+      fixture.componentRef.setInput('newDays', 14);
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Ten days old']);
+    });
+
+    it('narrows by date as the last filter: a year, then a month, then a day, only those with videos', () => {
+      const on = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime() * 1000;
+      open([
+        { title: 'Old', instructors: [JENN], added_at: on(2025, 6, 1) },
+        { title: 'March 10', instructors: [PJ], added_at: on(2026, 3, 10) },
+        { title: 'March 14', instructors: [JENN], added_at: on(2026, 3, 14) },
+        { title: 'May', instructors: [JENN], added_at: on(2026, 5, 2) },
+        { title: 'Never on the site', status: 'draft', added_at: null },
+      ]);
+      const list = (part: string) => page.querySelector<HTMLSelectElement>(`.video-manage__dates select[aria-label="${part}"]`);
+      const options = (part: string) => Array.from(list(part)!.options).map((option) => option.textContent!.trim());
+      const pick = (part: string, value: string) => {
+        list(part)!.value = value;
+        list(part)!.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+      expect(options('Year')).toEqual(['Any year', '2026 (3)', '2025 (1)']);
+      expect(list('Month')).toBeNull();
+      pick('Year', '2026');
+      expect(titles()).toEqual(['May', 'March 14', 'March 10']);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('3 videos');
+      expect(options('Month')).toEqual(['Any month', 'May (1)', 'March (2)']);
+      pick('Month', '3');
+      expect(options('Day')).toEqual(['Any day', '14 (1)', '10 (1)']);
+      pick('Day', '10');
+      expect(titles()).toEqual(['March 10']);
+      // A day the other filters leave no videos in is left out, and its month stays.
+      setFilters([{ kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] }]);
+      expect(list('Day')!.value).toBe('');
+      expect(titles()).toEqual(['March 14']);
+      pick('Year', '');
+      expect(titles()).toEqual(['May', 'March 14', 'Old']);
+    });
+
+    it('offers the choices of the videos listed, drafts as well, and leaves Date to the list', () => {
       open(FILED);
       const instance = stack().componentInstance as HwVideoFilterStackComponent;
       expect(instance.showDate()).toBeFalse();

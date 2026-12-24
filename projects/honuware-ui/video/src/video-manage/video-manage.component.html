@@ -33,11 +33,36 @@
           [showDate]="false"
           (filtersChange)="filters.set($event)"
         />
+        <div class="video-manage__dates" role="group" aria-label="Date added">
+          <span class="video-manage__dates-label">Date</span>
+          <select aria-label="Year" (change)="pickDate('year', $any($event.target).value)">
+            <option value="" [selected]="byDate().date.year === null">Any year</option>
+            @for (year of byDate().years; track year.id) {
+              <option [value]="year.id" [selected]="year.id === byDate().date.year">{{ year.id }} ({{ year.count }})</option>
+            }
+          </select>
+          @if (byDate().date.year !== null) {
+            <select aria-label="Month" (change)="pickDate('month', $any($event.target).value)">
+              <option value="" [selected]="byDate().date.month === null">Any month</option>
+              @for (month of byDate().months; track month.id) {
+                <option [value]="month.id" [selected]="month.id === byDate().date.month">{{ monthNames[month.id - 1] }} ({{ month.count }})</option>
+              }
+            </select>
+          }
+          @if (byDate().date.month !== null) {
+            <select aria-label="Day" (change)="pickDate('day', $any($event.target).value)">
+              <option value="" [selected]="byDate().date.day === null">Any day</option>
+              @for (day of byDate().days; track day.id) {
+                <option [value]="day.id" [selected]="day.id === byDate().date.day">{{ day.id }} ({{ day.count }})</option>
+              }
+            </select>
+          }
+        </div>
         <p class="video-manage__count" aria-live="polite">
-          {{ filters().length === 0 ? '' : shown().length === 1 ? '1 video' : shown().length + ' videos' }}
+          {{ filters().length === 0 && byDate().date.year === null ? '' : byDate().videos.length === 1 ? '1 video' : byDate().videos.length + ' videos' }}
         </p>
         <ul class="video-manage__videos" aria-label="Videos">
-          @for (video of shown(); track video.id) {
+          @for (video of byDate().videos; track video.id) {
             <li>
               <div class="video-manage__about">
                 <span class="video-manage__title">{{ video.title }}</span>
