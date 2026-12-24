@@ -190,6 +190,31 @@ describe('HwVideoTagsComponent', () => {
     expect(access.tagOrders.get(1)).toEqual([13, 12, 11, 14]);
   });
 
+  it('scrolls the page for a finger that swipes over a video, and drags only by the handle', () => {
+    open();
+    click('Put Beginner Handstand Progression in order');
+    /** Whether a finger that moves up from `target` is kept from scrolling the page. */
+    const swipe = (target: Element): boolean => {
+      const { left, top } = target.getBoundingClientRect();
+      const touch = (type: string, y: number) => {
+        const finger = new Touch({ identifier: 1, target, clientX: left + 5, clientY: y, pageX: left + 5, pageY: y });
+        const event = new TouchEvent(type, {
+          bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [finger], changedTouches: [finger],
+        });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      touch('touchstart', top + 5);
+      const kept = [touch('touchmove', top - 15), touch('touchmove', top - 40)].some((prevented) => prevented);
+      touch('touchend', top - 40);
+      return kept;
+    };
+    const row = page.querySelector('[data-video="13"]')!;
+    expect(swipe(row.querySelector('.video-tags__name')!)).toBeFalse();
+    expect(swipe(row)).toBeFalse();
+    expect(swipe(row.querySelector('.video-tags__handle')!)).toBeTrue();
+  });
+
   it('shows the videos as they now are when the tag gained one meanwhile', () => {
     open();
     click('Put Beginner Handstand Progression in order');

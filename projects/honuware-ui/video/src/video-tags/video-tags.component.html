@@ -2,7 +2,7 @@
   @if (ordering(); as order) {
     <h2 class="video-tags__heading" tabindex="-1">Put {{ order.tag.name }} in order</h2>
     <p class="video-tags__hint">
-      Visitors see these videos in this order, with no numbers. Drag a video, or use its Up and Down buttons, then save.
+      Visitors see these videos in this order, with no numbers. Drag a video by its handle, or use its Up and Down buttons, then save.
     </p>
     <p class="video-tags__status" aria-live="polite">{{ status() }}</p>
     @if (problem()) {
@@ -15,6 +15,10 @@
       <ol class="video-tags__rows" [attr.aria-label]="'Videos of ' + order.tag.name + ', in order'" cdkDropList (cdkDropListDropped)="dropped($event)">
         @for (video of order.inOrder; track video.id; let index = $index) {
           <li cdkDrag [attr.data-video]="video.id">
+            <!-- Only this drags, so that a finger anywhere else on the row scrolls the page. -->
+            <span class="video-tags__handle" cdkDragHandle aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14" /></svg>
+            </span>
             <span class="video-tags__about">
               <span class="video-tags__name">{{ index + 1 }}. {{ titleOf(video) }}</span>
               @if (noteOf(video)) {

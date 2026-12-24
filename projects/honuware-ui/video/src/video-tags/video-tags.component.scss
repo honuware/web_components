@@ -24,8 +24,24 @@
   @include manage.rows;
 }
 
-ol.video-tags__rows > li {
+.video-tags__handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--theme-text-muted, #4b5563);
   cursor: grab;
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
 }
 
 .video-tags__about {

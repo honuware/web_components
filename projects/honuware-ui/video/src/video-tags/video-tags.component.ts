@@ -1,4 +1,4 @@
-import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, booleanAttribute, inject, input, signal,
 } from '@angular/core';
@@ -28,7 +28,7 @@ interface TagOrder {
 @Component({
   selector: 'hw-video-tags',
   standalone: true,
-  imports: [CdkDrag, CdkDropList],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './video-tags.component.html',
   styleUrls: ['./video-tags.component.scss'],
