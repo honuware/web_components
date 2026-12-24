@@ -6,10 +6,10 @@ import {
   ASSISTANT_API, ASSISTANT_NAVIGATION, ASSISTANT_PAGE_CONTEXT, AssistantActionError,
 } from './assistant-tokens';
 import {
-  ASSISTANT_CARD_LIFE_MS, ASSISTANT_CONVERSATION_STORAGE_KEY, AssistantCardEntry, AssistantReplyEntry,
-  AssistantService,
+  ASSISTANT_CARD_LIFE_MS, AssistantCardEntry, AssistantReplyEntry, AssistantService,
 } from './assistant.service';
 import { AssistantConversation, AssistantReply, AssistantStatus } from './assistant.types';
+import { ASSISTANT_CONVERSATION_STORAGE_KEY } from './saved-conversation';
 
 const CARD = { action_id: 5, card: { title: 'Change it' }, expires_us: 0 };
 const OPEN = { type: 'open_page', route: 'calendar', path: '/calendar', state: {} };
@@ -36,8 +36,7 @@ describe('AssistantService', () => {
     assistant.sendDraft();
   };
 
-  beforeEach(() => {
-    localStorage.clear();
+  const setUp = () => {
     api = new FakeAssistantApi();
     adapters = new FakeAdapters();
     TestBed.configureTestingModule({
@@ -48,6 +47,11 @@ describe('AssistantService', () => {
       ],
     });
     assistant = TestBed.inject(AssistantService);
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    setUp();
   });
 
   afterEach(() => localStorage.clear());
@@ -121,6 +125,77 @@ describe('AssistantService', () => {
       expect(assistant.problem()).toContain("couldn't be loaded");
       send('Hi');
       expect(api.named('sendMessage')[0][1]).toBe(9);
+    });
+
+    describe('after a reload', () => {
+      /** The page is loaded again: nothing is left but what the browser and the server kept. */
+      const reload = (messages: AssistantConversation['messages'], waiting = false) => {
+        TestBed.resetTestingModule();
+        setUp();
+        api.conversation = of({ conversation_id: 7, open: true, card: waiting ? CARD : null, messages });
+        assistant.start();
+      };
+      const message = (id: number, role: 'user' | 'assistant', text: string) =>
+        ({ id, role, text, created_us: id, feedback: null });
+      const done = () => assistant.entries().map((entry) =>
+        entry.kind === 'reply' ? `${entry.text} [${entry.steps.join(' · ')}]` : entry.kind);
+      const replyWith = (changes: Partial<AssistantReply>) => {
+        api.reply = of(fakeReply(changes));
+        send('Hi');
+      };
+
+      it('still says what was done for each answer', () => {
+        assistant.start();
+        replyWith({ message_id: 2, text: 'Here.', steps: ['Looked up memberships', 'Opened a page'] });
+        replyWith({ message_id: 4, text: 'Hello.' });
+        replyWith({ message_id: 6, text: 'There.', steps: ['Opened a page'] });
+        const before = done();
+        const messages = [
+          message(1, 'user', 'Hi'), message(2, 'assistant', 'Here.'), message(3, 'user', 'Hi'),
+          message(4, 'assistant', 'Hello.'), message(5, 'user', 'Hi'), message(6, 'assistant', 'There.'),
+        ];
+        reload(messages);
+        expect(done()).toEqual([
+          'user', 'Here. [Looked up memberships · Opened a page]', 'user', 'Hello. []',
+          'user', 'There. [Opened a page]',
+        ]);
+        expect(done()).toEqual(before);
+        reload(messages);
+        expect(done()).withContext('a second reload').toEqual(before);
+      });
+
+      it('says it where an answer was only a card', fakeAsync(() => {
+        assistant.start();
+        replyWith({ message_id: 2, text: '', steps: ['Looked up classes'], card: CARD });
+        reload([message(1, 'user', 'Hi')], true);
+        expect(done()).toEqual(['user', ' [Looked up classes]', 'card']);
+        reload([message(1, 'user', 'Hi'), message(3, 'user', 'No'), message(4, 'assistant', 'Fine.')]);
+        expect(done()).toEqual(['user', ' [Looked up classes]', 'user', 'Fine. []']);
+        flush();
+      }));
+
+      it('says what was done in another tab too', () => {
+        assistant.start();
+        replyWith({ message_id: 2, steps: ['Opened a page'] });
+        // The other tab was opened on the same conversation, and went on in it.
+        localStorage.setItem(ASSISTANT_CONVERSATION_STORAGE_KEY,
+          '{"id":7,"steps":{"2":["Opened a page"],"4":["Looked up classes"]}}');
+        replyWith({ message_id: 6, steps: ['Pointed it out'] });
+        reload([2, 4, 6].map((id) => message(id, 'assistant', 'Ok')));
+        expect(done()).toEqual(['Ok [Opened a page]', 'Ok [Looked up classes]', 'Ok [Pointed it out]']);
+      });
+
+      it('says nothing of an earlier conversation', () => {
+        assistant.start();
+        replyWith({ message_id: 2, steps: ['Opened a page'] });
+        replyWith({ conversation_id: 8, new_conversation: true, message_id: 4 });
+        expect(savedId()).toBe('8');
+        replyWith({ conversation_id: 8, message_id: 6, steps: ['Looked up classes'] });
+        assistant.newConversation();
+        expect(savedId()).toBeNull();
+        replyWith({ conversation_id: 9, message_id: 8 });
+        expect(savedId()).toBe('9');
+      });
     });
 
     it('works without the catalog', () => {
@@ -712,6 +787,8 @@ describe('AssistantService', () => {
 
   it('forgets everything at sign-out, and an answer on its way', fakeAsync(() => {
     assistant.start();
+    api.reply = of(fakeReply({ steps: ['Opened a page'] }));
+    send('Hello');
     const held = new Subject<AssistantReply>();
     api.reply = held;
     send('Hi');

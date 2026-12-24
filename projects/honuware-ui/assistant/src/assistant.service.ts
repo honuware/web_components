@@ -18,8 +18,8 @@ import {
   isShowChoicesAction,
   readCard,
 } from './assistant.types';
-import { readStored, store } from './browser-storage';
 import { AssistantDockService } from './dock/assistant-dock.service';
+import { readSavedConversation, saveConversation } from './saved-conversation';
 
 /** The longest message the server takes, in characters. */
 export const ASSISTANT_LONGEST_MESSAGE = 2000;
@@ -27,9 +27,6 @@ export const ASSISTANT_LONGEST_MESSAGE = 2000;
 export const ASSISTANT_LONGEST_NOTE = 1000;
 /** How long a card waits for an answer. The server has the last word on it. */
 export const ASSISTANT_CARD_LIFE_MS = 10 * 60 * 1000;
-
-/** Where the open conversation's id is kept, so a reload finds it again. */
-export const ASSISTANT_CONVERSATION_STORAGE_KEY = 'hw.assistant.conversation';
 
 const MOST_FAILURES = 10;
 
@@ -150,6 +147,8 @@ export class AssistantService {
   });
 
   private conversationId: number | null = null;
+  /** What was done in it, by the message it was answered with: the server doesn't keep that. */
+  private stepsDone: ReadonlyMap<number, readonly string[]> = new Map();
   private failures: AssistantActionFailure[] = [];
   private requests = new Subscription();
   private readonly cardTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -170,8 +169,8 @@ export class AssistantService {
       this.takeStatus(status);
       if (!status.available) return;
       this.loadCatalog();
-      const saved = Number(readStored(ASSISTANT_CONVERSATION_STORAGE_KEY));
-      if (Number.isSafeInteger(saved) && saved > 0) this.loadConversation(saved);
+      const saved = readSavedConversation();
+      if (saved) this.loadConversation(saved.id);
       else this.phaseNow.set('ready');
     }, () => this.phaseNow.set('failed'));
   }
@@ -414,6 +413,7 @@ export class AssistantService {
     this.failures = this.failures.filter((failure) => !sent.includes(failure));
     if (reply.new_conversation && asked) this.addNotice(NEW_CONVERSATION, asked);
     this.rememberConversation(reply.conversation_id);
+    if (reply.steps.length) this.rememberSteps(reply.message_id, reply.steps);
     if (asked) {
       // Typing instead of answering a card cancels it.
       for (const entry of this.entriesNow()) {
@@ -472,10 +472,21 @@ export class AssistantService {
 
   private showConversation(conversation: AssistantConversation): void {
     this.rememberConversation(conversation.conversation_id);
-    this.entriesNow.set(conversation.messages.map((message): AssistantEntry =>
-      message.role === 'user'
-        ? { kind: 'user', key: this.nextKey(), text: message.text }
-        : { ...this.replyEntry(message.id, message.text), feedback: message.feedback }));
+    const entries = conversation.messages.map((message) => ({
+      id: message.id,
+      entry: message.role === 'user'
+        ? { kind: 'user', key: this.nextKey(), text: message.text } as const
+        : {
+          ...this.replyEntry(message.id, message.text, this.stepsDone.get(message.id)),
+          feedback: message.feedback,
+        },
+    }));
+    // An answer without words, only a card, isn't among the messages. What was done for it still is.
+    const shown = new Set(entries.map(({ id }) => id));
+    for (const [id, steps] of this.stepsDone) {
+      if (!shown.has(id)) entries.push({ id, entry: this.replyEntry(id, '', steps) });
+    }
+    this.entriesNow.set(entries.sort((one, other) => one.id - other.id).map(({ entry }) => entry));
     if (conversation.card) this.addCard(conversation.card);
     this.anchorNow.set(this.entriesNow().at(-1)?.key ?? null);
   }
@@ -512,10 +523,10 @@ export class AssistantService {
   // ---- Entries ----
 
   private replyEntry(
-    messageId: number, text: string, steps: string[] = [], choices: string[] = [],
+    messageId: number, text: string, steps: readonly string[] = [], choices: string[] = [],
   ): AssistantReplyEntry {
     return {
-      kind: 'reply', key: this.nextKey(), messageId, text, steps, choices,
+      kind: 'reply', key: this.nextKey(), messageId, text, steps: [...steps], choices,
       feedback: null, savingFeedback: false, noteSent: false,
     };
   }
@@ -581,8 +592,20 @@ export class AssistantService {
   // ---- The rest ----
 
   private rememberConversation(id: number | null): void {
+    // Another tab may have gone on in the same one.
+    const saved = readSavedConversation();
+    this.stepsDone = new Map([
+      ...(id !== null && id === saved?.id ? saved.steps : []),
+      ...(id !== null && id === this.conversationId ? this.stepsDone : []),
+    ]);
     this.conversationId = id;
-    store(ASSISTANT_CONVERSATION_STORAGE_KEY, id === null ? null : String(id));
+    saveConversation(id === null ? null : { id, steps: this.stepsDone });
+  }
+
+  private rememberSteps(messageId: number, steps: string[]): void {
+    if (this.conversationId === null) return;
+    this.stepsDone = new Map([...this.stepsDone, [messageId, steps]]);
+    saveConversation({ id: this.conversationId, steps: this.stepsDone });
   }
 
   private forgetConversation(): void {
