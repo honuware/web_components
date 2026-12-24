@@ -645,6 +645,26 @@ describe('AssistantService', () => {
       expect(assistant.messagesLeft()).toBe(3);
     });
 
+    it('keeps what the answer to a card said when the answer about it comes later', fakeAsync(() => {
+      for (const confirm of [true, false]) {
+        assistant.reset();
+        startWith({});
+        api.reply = of(fakeReply({ card: CARD, messages_left: 0 }));
+        send('Change it');
+        expect(assistant.limited()).toBeTrue();
+        const held = new Subject<AssistantStatus>();
+        api.status = held;
+        assistant.checkLimit();
+        api.answered = of(fakeReply({ text: 'Done.', messages_left: 4 }));
+        if (confirm) assistant.confirm(5);
+        else assistant.cancel(5);
+        held.next(fakeStatus({ limit: RESTING, messages_left: 0 }));
+        expect(assistant.status()?.limit).withContext(String(confirm)).toBeNull();
+        expect(assistant.messagesLeft()).withContext(String(confirm)).toBe(4);
+      }
+      flush();
+    }));
+
     it('closes the helpdesk when it has been switched off meanwhile', () => {
       startWith({ limit: RESTING });
       api.status = of({ available: false });
