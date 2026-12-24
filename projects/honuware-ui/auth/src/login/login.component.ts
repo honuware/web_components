@@ -101,6 +101,9 @@ export class LoginComponent {
       next: () => {
         this.signingIn = false;
         forgetReturnUrl();  // used once
+        // Whatever a toast was about is done with once they are in: "Email
+        // verified — please log in." would follow them to the next page.
+        this.toastService.dismiss();
         if (this.authService.authData.isAuth && this.authService.authData.mustChangePassword) {
           this.router.navigateByUrl(this.authRoutes.mustChangePasswordPath);
         } else {
