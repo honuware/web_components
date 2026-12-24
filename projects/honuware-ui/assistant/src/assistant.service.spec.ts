@@ -665,6 +665,22 @@ describe('AssistantService', () => {
       flush();
     }));
 
+    it('leaves the notice acknowledged when the answer about it was read before Got it', () => {
+      const notice = { needed: true, version: 11, text: 'Read me' };
+      startWith({ notice, limit: RESTING });
+      const held = new Subject<AssistantStatus>();
+      api.status = held;
+      assistant.checkLimit();
+      assistant.acknowledgeNotice();
+      expect(assistant.needsNotice()).toBeFalse();
+      held.next(fakeStatus({ notice, messages_left: 12 }));
+      expect(assistant.needsNotice()).toBeFalse();
+      expect(assistant.canSend()).toBeTrue();
+      // What was asked about is still taken.
+      expect(assistant.status()?.limit).toBeNull();
+      expect(assistant.messagesLeft()).toBe(12);
+    });
+
     it('closes the helpdesk when it has been switched off meanwhile', () => {
       startWith({ limit: RESTING });
       api.status = of({ available: false });

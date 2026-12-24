@@ -267,7 +267,10 @@ export class AssistantService {
       this.checkingLimit = false;
       // A turn sent meanwhile knows more than this answer does.
       if (turns !== this.turnsSent) return;
-      this.takeStatus(status);
+      // Only the limit was asked about. The notice is as it's known here: this answer may
+      // have been read before Got it reached the server.
+      const notice = this.statusNow()?.notice;
+      this.takeStatus(status.available && notice ? { ...status, notice } : status);
       if (status.available && !status.limit && told !== '' && this.problemNow() === told) {
         this.problemNow.set('');
       }
