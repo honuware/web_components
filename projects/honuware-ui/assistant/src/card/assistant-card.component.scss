@@ -22,6 +22,11 @@
   font-size: 1.0625rem;
 }
 
+.assistant-card__line {
+  // A server may send several lines as one text: "Kind", "Page", each on its own.
+  white-space: pre-line;
+}
+
 .assistant-card__label {
   font-weight: 600;
 }
