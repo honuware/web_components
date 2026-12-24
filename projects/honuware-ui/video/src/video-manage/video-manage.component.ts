@@ -75,6 +75,8 @@ export class HwVideoManageComponent {
   });
   /** How many days a video counts as new: the app's setting, for the New Videos filter. */
   readonly newDays = input(5, { transform: numberAttribute });
+  /** The studio's time zone, for **Date**: the app's setting, as on `hw-video-library`. */
+  readonly timeZone = input('UTC');
 
   protected readonly videos = signal<ManagedVideo[] | null>(null);
   protected readonly loadFailed = signal(false);
@@ -91,7 +93,7 @@ export class HwVideoManageComponent {
   private readonly pickedDate = signal<VideoDateChoice>({ year: null, month: null, day: null });
   /** Date, the last filter: what it offers, and the videos it and the others leave. */
   protected readonly byDate = computed(() => narrowByDate(
-    this.narrow(this.filters().map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) }))), this.pickedDate()));
+    this.narrow(this.filters().map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) }))), this.pickedDate(), this.timeZone()));
   /** The filters' choices come from the videos listed, drafts and all, not from what visitors see. */
   protected readonly suggest: VideoStackSuggest = (left, kind, text, limit) =>
     of(suggestFromVideos(this.narrow(left), left, kind, text, limit));

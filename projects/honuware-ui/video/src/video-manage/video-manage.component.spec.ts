@@ -288,7 +288,7 @@ describe('HwVideoManageComponent', () => {
     });
 
     it('narrows by date as the last filter: a year, then a month, then a day, only those with videos', () => {
-      const on = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime() * 1000;
+      const on = (year: number, month: number, day: number) => Date.UTC(year, month - 1, day, 12) * 1000;
       open([
         { title: 'Old', instructors: [JENN], added_at: on(2025, 6, 1) },
         { title: 'March 10', instructors: [PJ], added_at: on(2026, 3, 10) },
@@ -319,6 +319,21 @@ describe('HwVideoManageComponent', () => {
       expect(titles()).toEqual(['March 14']);
       pick('Year', '');
       expect(titles()).toEqual(['May', 'March 14', 'Old']);
+    });
+
+    it("counts a video's date in the studio's time zone, as the videos page does", () => {
+      // March 1 in UTC, still Feb 28 in New York.
+      open([{ title: 'Late Class', added_at: Date.UTC(2026, 2, 1, 2) * 1000 }]);
+      const year = page.querySelector<HTMLSelectElement>('.video-manage__dates select[aria-label="Year"]')!;
+      year.value = '2026';
+      year.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      const months = () => Array.from(page.querySelector<HTMLSelectElement>('.video-manage__dates select[aria-label="Month"]')!.options)
+        .map((option) => option.textContent!.trim());
+      expect(months()).toEqual(['Any month', 'March (1)']);
+      fixture.componentRef.setInput('timeZone', 'America/New_York');
+      fixture.detectChanges();
+      expect(months()).toEqual(['Any month', 'February (1)']);
     });
 
     it('takes out later choices that an earlier filter no longer leaves, and says which', () => {

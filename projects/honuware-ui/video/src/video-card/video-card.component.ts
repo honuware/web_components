@@ -25,6 +25,8 @@ export class HwVideoCardComponent {
   readonly watchPage = input('/videos');
   /** How many days a video counts as new: the app's setting, which the server's New Videos filter uses too. */
   readonly newDays = input(5, { transform: numberAttribute });
+  /** The studio's time zone, for the day a card was added: the app's setting, which the server's Date uses too. */
+  readonly timeZone = input('UTC');
   /** The tag whose group the card is in, which the watch page then uses for **Next in**. */
   readonly fromTagId = input<number | null>(null);
 
@@ -40,16 +42,20 @@ export class HwVideoCardComponent {
     return video.finished ? 'Watched' : (video.position_ms ?? 0) > 0 ? 'Started' : isNewVideo(video, this.newDays()) ? 'New' : '';
   });
   protected readonly instructors = computed(() => (this.video().instructors ?? []).map(({ name }) => name).join(', '));
-  protected readonly added = computed(() => formatAddedDate(this.video().added_at));
+  protected readonly added = computed(() => formatAddedDate(this.video().added_at, this.timeZone()));
   protected readonly link = computed(() => [this.watchPage(), this.video().id]);
   protected readonly linkParams = computed(() => (this.fromTagId() ? { tag: this.fromTagId() } : null));
 
   private readonly photoUrls = inject(PhotoUrlBuilder);
 }
 
-/** "Mar 14, 2026" in the visitor's own language, or empty for a video that was never on the site. */
-export function formatAddedDate(microseconds: number | null | undefined): string {
+/**
+ * "Mar 14, 2026" in the visitor's own language, or empty for a video that was
+ * never on the site. It is the day it was in `timeZone`, the studio's, as the
+ * server's years, months and days are.
+ */
+export function formatAddedDate(microseconds: number | null | undefined, timeZone = 'UTC'): string {
   return typeof microseconds === 'number'
-    ? new Date(microseconds / 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    ? new Date(microseconds / 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: timeZone || 'UTC' })
     : '';
 }

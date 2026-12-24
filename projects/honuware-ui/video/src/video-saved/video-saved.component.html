@@ -15,7 +15,7 @@
         <ul class="video-saved__videos" aria-label="Saved videos">
           @for (video of all.videos; track video.id) {
             <li>
-              <hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" />
+              <hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" [timeZone]="timeZone()" />
               <button type="button" [attr.aria-label]="'Remove ' + video.title + ' from Saved'" (click)="remove(video)">Remove</button>
             </li>
           }

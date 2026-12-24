@@ -92,7 +92,7 @@
       } @else {
         <ul class="video-library__cards" [attr.aria-busy]="node.turning()">
           @for (video of videos; track video.id) {
-            <li><hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" [fromTagId]="node.tagId" /></li>
+            <li><hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" [timeZone]="timeZone()" [fromTagId]="node.tagId" /></li>
           }
         </ul>
         @if (pageCount(node) > 1) {

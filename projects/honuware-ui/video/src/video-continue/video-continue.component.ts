@@ -21,6 +21,8 @@ export class HwVideoContinueComponent {
   /** The site's page for one video; a card links to it with the video's ID after it. */
   readonly watchPage = input('/videos');
   readonly newDays = input(5, { transform: numberAttribute });
+  /** The studio's time zone, for the day a card was added: the app's setting, which the server's Date uses too. */
+  readonly timeZone = input('UTC');
 
   protected readonly videos = signal<VideoSummary[]>([]);
 

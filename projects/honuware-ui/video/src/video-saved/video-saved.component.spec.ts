@@ -9,7 +9,7 @@ describe('HwVideoSavedComponent', () => {
   let access: MockVideoAccess;
   let fixture: ComponentFixture<HwVideoSavedComponent>;
   let page: HTMLElement;
-  const VIDEOS: Partial<ManagedVideo>[] = [{ id: 1, title: 'One' }, { id: 2, title: 'Two' }, { id: 3, title: 'Three' }];
+  const VIDEOS: Partial<ManagedVideo>[] = [{ id: 1, title: 'One', added_at: Date.UTC(2026, 2, 1, 2) * 1000 }, { id: 2, title: 'Two' }, { id: 3, title: 'Three' }];
 
   function show(signedIn = true, saved: number[] = [1, 3], failure: { status: number } | null = null): void {
     TestBed.configureTestingModule({
@@ -50,6 +50,17 @@ describe('HwVideoSavedComponent', () => {
     expect(Array.from(page.querySelectorAll('h2')).map((heading) => heading.textContent)).toEqual(['Saved videos', 'Saved views']);
     expect(hrefs('.video-saved__videos').sort()).toEqual(['/watch/1', '/watch/3']);
     expect(hrefs('.video-saved__views').sort()).toEqual(['/library?q=fabric', '/library?stack=instructor:3;category:1']);
+  });
+
+  it("gives a card's date where the studio is", () => {
+    show(true, [1]);
+    // Feb 28 in New York, March 1 in UTC.
+    const format = { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' } as const;
+    const added = () => page.querySelector('.video-card__added')!.textContent;
+    expect(added()).toContain(new Date(Date.UTC(2026, 2, 1)).toLocaleDateString(undefined, format));
+    fixture.componentRef.setInput('timeZone', 'America/New_York');
+    fixture.detectChanges();
+    expect(added()).toContain(new Date(Date.UTC(2026, 1, 28)).toLocaleDateString(undefined, format));
   });
 
   it('says how to save when nothing is saved', () => {

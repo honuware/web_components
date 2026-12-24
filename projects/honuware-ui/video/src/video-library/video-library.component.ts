@@ -115,6 +115,8 @@ export class HwVideoLibraryComponent implements OnInit {
   readonly signedIn = input(false, { transform: booleanAttribute });
   /** How many days a video counts as new: the app's setting, for the mark on a card. */
   readonly newDays = input(5, { transform: numberAttribute });
+  /** The studio's time zone, for the day a card was added: the app's setting, which the server's Date uses too. */
+  readonly timeZone = input('UTC');
   /** A view was saved, with its ID. */
   readonly viewSaved = output<number>();
 

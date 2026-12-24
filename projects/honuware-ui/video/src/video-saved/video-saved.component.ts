@@ -29,6 +29,8 @@ export class HwVideoSavedComponent {
   /** The site's page with hw-video-library on it, which a saved view opens. */
   readonly libraryPage = input('/videos');
   readonly newDays = input(5, { transform: numberAttribute });
+  /** The studio's time zone, for the day a card was added: the app's setting, which the server's Date uses too. */
+  readonly timeZone = input('UTC');
 
   protected readonly saved = signal<{ videos: VideoSummary[]; views: VideoSavedView[] } | null>(null);
   protected readonly loadFailed = signal(false);

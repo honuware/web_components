@@ -101,17 +101,24 @@ export interface VideosByDate<T extends VideoSummary> {
   videos: T[];
 }
 
-/** Narrows `videos` by when they were added, by the day it was where the viewer is, as a card says it. */
-export function narrowByDate<T extends VideoSummary>(videos: readonly T[], picked: VideoDateChoice): VideosByDate<T> {
+/**
+ * Narrows `videos` by when they were added: the day it was in `timeZone`, the
+ * studio's, as the server counts it and a card says it.
+ */
+export function narrowByDate<T extends VideoSummary>(videos: readonly T[], picked: VideoDateChoice, timeZone = 'UTC'): VideosByDate<T> {
+  const format = new Intl.DateTimeFormat('en-US', {
+    calendar: 'gregory', numberingSystem: 'latn', timeZone: timeZone || 'UTC', year: 'numeric', month: 'numeric', day: 'numeric',
+  });
   const left: VideosByDate<T> = { date: { year: null, month: null, day: null }, years: [], months: [], days: [], videos: [...videos] };
   const parts = [
-    { part: 'year', groups: 'years', of: (added: Date) => added.getFullYear() },
-    { part: 'month', groups: 'months', of: (added: Date) => added.getMonth() + 1 },
-    { part: 'day', groups: 'days', of: (added: Date) => added.getDate() },
+    { part: 'year', groups: 'years' },
+    { part: 'month', groups: 'months' },
+    { part: 'day', groups: 'days' },
   ] as const;
-  for (const { part, groups, of } of parts) {
+  for (const { part, groups } of parts) {
     // One that was never on the site has no date.
-    const partOf = (video: T) => (typeof video.added_at === 'number' ? of(new Date(video.added_at / 1000)) : null);
+    const partOf = (video: T) => (typeof video.added_at === 'number'
+      ? Number(format.formatToParts(new Date(video.added_at / 1000)).find(({ type }) => type === part)!.value) : null);
     const counts = new Map<number, number>();
     for (const id of left.videos.map(partOf)) {
       if (id !== null) {

@@ -40,6 +40,18 @@ describe('HwVideoCardComponent', () => {
     expect(text('mark')).toBeUndefined();
   });
 
+  it("gives the day it was added where the studio is, not where the visitor is", () => {
+    // March 1 in UTC and in London, still Feb 28 in New York.
+    const late = Date.UTC(2026, 2, 1, 2) * 1000;
+    const day = (month: number, date: number) => new Date(Date.UTC(2026, month - 1, date))
+      .toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    show({ added_at: late });
+    expect(text('added')).toBe(`Added ${day(3, 1)}`);
+    fixture.componentRef.setInput('timeZone', 'America/New_York');
+    fixture.detectChanges();
+    expect(text('added')).toBe(`Added ${day(2, 28)}`);
+  });
+
   it('does without what an older server never sent', () => {
     show({});
     expect(page.querySelector('.video-card__about')).toBeNull();

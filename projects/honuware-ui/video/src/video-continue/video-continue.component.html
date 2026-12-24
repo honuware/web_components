@@ -3,7 +3,7 @@
     <h2 id="video-continue-heading" class="video-continue__heading">Continue watching</h2>
     <ul class="video-continue__videos">
       @for (video of videos(); track video.id) {
-        <li><hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" /></li>
+        <li><hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" [timeZone]="timeZone()" /></li>
       }
     </ul>
   </section>

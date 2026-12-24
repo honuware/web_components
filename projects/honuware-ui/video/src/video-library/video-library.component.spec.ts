@@ -727,6 +727,22 @@ describe('HwVideoLibraryComponent', () => {
     expect(opened()).toBe(80);
   });
 
+  it("gives a video's card the day its Date has it under, which is the studio's", async () => {
+    // Feb 28 in New York, March 1 in UTC. The server here counts in UTC.
+    const edge = [{ title: 'Late Class', added_at: Date.UTC(2026, 2, 1, 2) * 1000 }];
+    await start('/', {}, { videos: edge });
+    expect(options('Year')).toEqual(['Any year', '2026 (1)']);
+    await pick('Year', '2026');
+    expect(options('Month')).toEqual(['Any month', 'March (1)']);
+    const added = () => page.querySelector('.video-card__added')!.textContent!;
+    const day = (date: number) => new Date(Date.UTC(2026, date === 1 ? 2 : 1, date))
+      .toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    expect(added()).toContain(day(1));
+    fixture.componentRef.setInput('timeZone', 'America/New_York');
+    await settle();
+    expect(added()).toContain(day(28));
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });
