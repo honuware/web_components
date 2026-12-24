@@ -417,4 +417,14 @@ describe('AssistantPanelComponent', () => {
     }
     expect(getComputedStyle(find('[role=log]')!).overflowY).toBe('auto');
   });
+
+  it('has a Privacy policy link a finger can tap, under the message box and in the notice', () => {
+    const { element } = render({ notice: { needed: true, version: 11, text: NOTICE_TEXT } }, '/privacy');
+    const links = Array.from(element.querySelectorAll('a'));
+    expect(links.map((link) => link.closest('section, [data-test="footer"]')?.tagName)).toEqual(['SECTION', 'P']);
+    for (const link of links) {
+      const { width, height } = link.getBoundingClientRect();
+      expect(Math.min(width, height)).withContext(link.parentElement!.className).toBeGreaterThanOrEqual(44);
+    }
+  });
 });
