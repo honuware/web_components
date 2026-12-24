@@ -125,6 +125,108 @@ describe('VideoHttpAccess', () => {
     expectRequest('GET', '/api/video_chapter_kinds').flush({ items: [{ id: 1, name: 'Demo' }] });
     expect(names).toEqual(['Demo']);
   });
+
+  it('asks the library with only the parts the question has', () => {
+    let kind: string | undefined;
+    access.listVideoLibraryGroups({ stack: 'instructor:3,4;new', open: '3', year: 2026, month: null, search: '' })
+      .subscribe((answer) => (kind = answer.kind));
+    expectRequest('GET', '/api/video_library_groups?stack=instructor:3,4;new&open=3&year=2026')
+      .flush({ kind: 'month', groups: [] });
+    expect(kind).toBe('month');
+
+    let total: number | undefined;
+    access.listVideoLibraryVideos({ search: 'foot locks', year: 2026, month: 3, day: 14 }, 2, 20)
+      .subscribe((page) => (total = page.total));
+    expectRequest('GET', '/api/video_library_videos?year=2026&month=3&day=14&search=foot%20locks&page=2&page_size=20')
+      .flush({ items: [], total: 21 });
+    expect(total).toBe(21);
+
+    access.listVideoLibrarySuggestions({ stack: 'tag:7' }, 'tag', 'begin', 10).subscribe();
+    expectRequest('GET', '/api/video_library_suggestions?stack=tag:7&kind=tag&text=begin&limit=10').flush({ items: [], total: 0 });
+    access.listVideoLibrarySuggestions({}, 'instructor', '', 10).subscribe();
+    expectRequest('GET', '/api/video_library_suggestions?kind=instructor&limit=10').flush({ items: [], total: 0 });
+  });
+
+  it('asks what to go on with and what comes next', () => {
+    let ids: number[] | undefined;
+    access.listContinueWatching().subscribe((videos) => (ids = videos.map((video) => video.id)));
+    expectRequest('GET', '/api/video_library_continue').flush({ items: [{ id: 4 }] });
+    expect(ids).toEqual([4]);
+
+    access.listNextVideos(7, 3).subscribe();
+    expectRequest('GET', '/api/video_library_next?video_id=7&tag_id=3').flush({ items: [] });
+    access.listNextVideos(7).subscribe();
+    expectRequest('GET', '/api/video_library_next?video_id=7').flush({ items: [] });
+  });
+
+  it('POSTs the position in whole milliseconds, and Mark as watched without one', () => {
+    let finished: boolean | undefined;
+    access.saveVideoProgress(7, 65000.4, 120000).subscribe((progress) => (finished = progress.finished));
+    expectRequest('POST', '/api/video_progress', { video_id: 7, position_ms: 65000, duration_ms: 120000 })
+      .flush({ id: 7, finished: false, position_ms: 65000 });
+    expect(finished).toBeFalse();
+    access.saveVideoProgress(7, 0).subscribe();
+    expectRequest('POST', '/api/video_progress', { video_id: 7, position_ms: 0 }).flush({});
+    access.markVideoWatched(7, false).subscribe();
+    expectRequest('POST', '/api/video_progress', { video_id: 7, watched: false }).flush({});
+  });
+
+  it('saves and unsaves videos and views', () => {
+    access.saveVideo(7).subscribe();
+    expectRequest('POST', '/api/video_save', { video_id: 7 }).flush({ id: 7 });
+    access.unsaveVideo(7).subscribe();
+    expectRequest('POST', '/api/video_unsave', { video_id: 7 }).flush({ id: 7 });
+    access.listSavedVideos().subscribe();
+    expectRequest('GET', '/api/video_saved').flush({ items: [] });
+    access.listSavedVideoViews().subscribe();
+    expectRequest('GET', '/api/video_saved_views').flush({ items: [] });
+    let id: number | undefined;
+    access.saveVideoView({ name: 'Rope', stack: 'category:1', search: '' }).subscribe((saved) => (id = saved));
+    expectRequest('POST', '/api/video_saved_view_save', { name: 'Rope', stack: 'category:1', search: '' }).flush({ id: 5 });
+    expect(id).toBe(5);
+    access.deleteVideoView(5).subscribe();
+    expectRequest('POST', '/api/video_saved_view_delete', { id: 5 }).flush({ id: 5 });
+  });
+
+  it('manages categories', () => {
+    let names: string[] | undefined;
+    access.listVideoCategories().subscribe((categories) => (names = categories.map((category) => category.name)));
+    expectRequest('GET', '/api/video_categories').flush({ items: [{ id: 1, name: 'Rope' }] });
+    expect(names).toEqual(['Rope']);
+    let id: number | undefined;
+    access.saveVideoCategory('Fabric').subscribe((saved) => (id = saved));
+    expectRequest('POST', '/api/video_category_save', { name: 'Fabric' }).flush({ id: 2 });
+    expect(id).toBe(2);
+    access.saveVideoCategory('Silks', 2).subscribe();
+    expectRequest('POST', '/api/video_category_save', { id: 2, name: 'Silks' }).flush({ id: 2 });
+    access.reorderVideoCategories([2, 1]).subscribe();
+    expectRequest('POST', '/api/video_categories_reorder', { ids: [2, 1] }).flush({});
+    access.deleteVideoCategory(2).subscribe();
+    expectRequest('POST', '/api/video_category_delete', { id: 2 }).flush({ id: 2 });
+  });
+
+  it('manages tags and their order', () => {
+    access.listVideoTags().subscribe();
+    expectRequest('GET', '/api/video_tags').flush({ items: [] });
+    access.renameVideoTag(3, 'Handstand').subscribe();
+    expectRequest('POST', '/api/video_tag_rename', { id: 3, name: 'Handstand' }).flush({ id: 3 });
+    access.mergeVideoTags(3, 4).subscribe();
+    expectRequest('POST', '/api/video_tag_merge', { id: 3, into_id: 4 }).flush({ id: 4 });
+    access.deleteVideoTag(3).subscribe();
+    expectRequest('POST', '/api/video_tag_delete', { id: 3 }).flush({ id: 3 });
+    let name: string | undefined;
+    access.listVideoTagVideos(4).subscribe((answer) => (name = answer.tag.name));
+    expectRequest('GET', '/api/video_tag_videos/4').flush({ tag: { id: 4, name: 'Handstand' }, items: [] });
+    expect(name).toBe('Handstand');
+    access.saveVideoTagOrder(4, [9, 7]).subscribe();
+    expectRequest('POST', '/api/video_tag_order_save', { tag_id: 4, video_ids: [9, 7] }).flush({ id: 4 });
+    access.saveVideoTagOrder(4, null).subscribe();
+    expectRequest('POST', '/api/video_tag_order_save', { tag_id: 4, ordered: false }).flush({ id: 4 });
+    let people: number[] | undefined;
+    access.listVideoInstructorChoices().subscribe((choices) => (people = choices.map((choice) => choice.person_id)));
+    expectRequest('GET', '/api/video_instructor_choices').flush({ items: [{ person_id: 12, name: 'Jenn Bruyer' }] });
+    expect(people).toEqual([12]);
+  });
 });
 
 describe('HONUWARE_VIDEO_ACCESS', () => {

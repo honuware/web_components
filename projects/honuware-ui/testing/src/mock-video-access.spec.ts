@@ -211,3 +211,264 @@ describe('MockVideoAccess chapters', () => {
     expect(valueOf(new MockVideoAccess({ videos, isManager: true }).getVideo(1)).id).toBe(1);
   });
 });
+
+describe('MockVideoAccess, finding videos', () => {
+  const JENN = { person_id: 3, name: 'Jenn Bruyer' };
+  const PJ = { person_id: 4, name: 'PJ Perry' };
+  const ROPE = { id: 1, name: 'Rope' };
+  const FABRIC = { id: 2, name: 'Fabric' };
+  const HANDSTAND = { id: 7, name: 'Handstand' };
+  const BEGINNER = { id: 8, name: 'Beginner Handstand Progression' };
+  const on = (year: number, month: number, day: number) => Date.UTC(year, month - 1, day, 12) * 1000;
+
+  function library(options: ConstructorParameters<typeof MockVideoAccess>[0] = {}): MockVideoAccess {
+    return new MockVideoAccess({
+      videos: [
+        { id: 1, title: 'Rope One', instructors: [JENN], category: ROPE, tags: [HANDSTAND, BEGINNER], added_at: on(2026, 3, 14) },
+        { id: 2, title: 'Fabric One', instructors: [JENN, PJ], category: FABRIC, tags: [HANDSTAND], added_at: on(2026, 3, 20) },
+        { id: 3, title: 'Rope Two', instructors: [PJ], category: ROPE, tags: [HANDSTAND, BEGINNER], added_at: on(2025, 11, 2) },
+        { id: 4, title: 'Plain', added_at: on(2024, 1, 5) },
+        { id: 5, title: 'Secret', visibility: 'private', instructors: [{ person_id: 9, name: 'Hidden Teacher' }], tags: [{ id: 9, name: 'Secret Tag' }] },
+        { id: 6, title: 'Draft', status: 'draft', category: { id: 3, name: 'Drafts' } },
+      ],
+      ...options,
+    });
+  }
+  const ids = (page: { items: { id: number }[] }) => page.items.map((video) => video.id);
+
+  it('gives the next filter\'s groups with their counts, a video under each group it belongs to', () => {
+    const access = library();
+    expect(valueOf(access.listVideoLibraryGroups({ stack: 'instructor:3,4;category:1,2' }))).toEqual({
+      kind: 'instructor', groups: [{ id: 3, name: 'Jenn Bruyer', count: 2 }, { id: 4, name: 'PJ Perry', count: 2 }],
+    });
+    expect(valueOf(access.listVideoLibraryGroups({ stack: 'instructor:3,4;category:1,2', open: '4' })).groups)
+      .toEqual([{ id: 1, name: 'Rope', count: 1 }, { id: 2, name: 'Fabric', count: 1 }]);
+    // A chosen group with no videos is left out.
+    expect(valueOf(access.listVideoLibraryGroups({ stack: 'tag:8;category:1,2', open: '8' })).groups)
+      .toEqual([{ id: 1, name: 'Rope', count: 2 }]);
+  });
+
+  it('gives years, then months, then days, newest first, once every filter is opened', () => {
+    const access = library();
+    expect(valueOf(access.listVideoLibraryGroups({}))).toEqual({
+      kind: 'year', groups: [{ id: 2026, name: '2026', count: 2 }, { id: 2025, name: '2025', count: 1 }, { id: 2024, name: '2024', count: 1 }],
+    });
+    expect(valueOf(access.listVideoLibraryGroups({ year: 2026 }))).toEqual({ kind: 'month', groups: [{ id: 3, name: '3', count: 2 }] });
+    expect(valueOf(access.listVideoLibraryGroups({ year: 2026, month: 3 })).groups.map((group) => group.id)).toEqual([20, 14]);
+    expect(valueOf(access.listVideoLibraryGroups({ stack: 'instructor:3,4', open: '4' })).groups.map((group) => group.id)).toEqual([2026, 2025]);
+    expect(refusalOf(access.listVideoLibraryGroups({ year: 2026, month: 3, day: 14 })).error.field).toBe('day');
+  });
+
+  it('lists a page of what the question leaves, newest first, or in the last ordered tag\'s order', () => {
+    const access = library({ tagOrders: { 8: [3, 1] } });
+    expect(ids(valueOf(access.listVideoLibraryVideos({}, 1, 20)))).toEqual([2, 1, 3, 4]);
+    expect(valueOf(access.listVideoLibraryVideos({}, 2, 3))).toEqual(jasmine.objectContaining({ total: 4 }));
+    expect(ids(valueOf(access.listVideoLibraryVideos({}, 2, 3)))).toEqual([4]);
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'instructor:3,4;category:1,2', open: '3;2' }, 1, 20)))).toEqual([2]);
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'tag:7;tag:8' }, 1, 20)))).toEqual([3, 1]);
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'tag:7' }, 1, 20)))).toEqual([2, 1, 3]);
+    expect(ids(valueOf(access.listVideoLibraryVideos({ year: 2026, month: 3, day: 14 }, 1, 20)))).toEqual([1]);
+    expect(ids(valueOf(access.listVideoLibraryVideos({ search: 'pj rope' }, 1, 20)))).toEqual([3]);
+    expect(valueOf(access.listVideoLibraryVideos({}, 1, 20)).items[0]).toEqual(jasmine.objectContaining({
+      instructors: [JENN, PJ], category: FABRIC, tags: [HANDSTAND], added_at: on(2026, 3, 20), saved: false, finished: false, position_ms: 0,
+    }));
+    expect(refusalOf(access.listVideoLibraryVideos({}, 0, 20)).error.field).toBe('page');
+  });
+
+  it('narrows to new videos, and to those the viewer has not finished', () => {
+    const access = library({ watched: { 1: { finished: true }, 2: { position_ms: 5000 } } });
+    access.videos.find((video) => video.id === 4)!.added_at = Date.now() * 1000;
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'new' }, 1, 20)))).toEqual([4]);
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'unwatched' }, 1, 20)))).toEqual([4, 2, 3]);
+    access.viewerPersonId = null;
+    expect(valueOf(access.listVideoLibraryVideos({ stack: 'unwatched' }, 1, 20)).total).toBe(4);
+    expect(valueOf(access.listVideoLibraryVideos({}, 1, 1)).items[0].saved).toBeUndefined();
+  });
+
+  it('suggests what the filters before leave, with how many there are in all', () => {
+    const access = library();
+    expect(valueOf(access.listVideoLibrarySuggestions({}, 'instructor', '', 10))).toEqual({
+      items: [{ id: 3, name: 'Jenn Bruyer', count: 2 }, { id: 4, name: 'PJ Perry', count: 2 }], total: 2,
+    });
+    expect(valueOf(access.listVideoLibrarySuggestions({ stack: 'tag:7' }, 'tag', '', 10)).items).toEqual([{ ...BEGINNER, count: 2 }]);
+    expect(valueOf(access.listVideoLibrarySuggestions({ stack: 'category:2' }, 'tag', 'hand', 10))).toEqual({
+      items: [{ ...HANDSTAND, count: 1 }], total: 1,
+    });
+    expect(refusalOf(access.listVideoLibrarySuggestions({}, 'year' as 'tag', '', 10)).error.field).toBe('kind');
+    expect(refusalOf(access.listVideoLibrarySuggestions({}, 'tag', '', 51)).error.field).toBe('limit');
+  });
+
+  it('never tells of a video the viewer may not watch: no group, count, suggestion or ID', () => {
+    const access = library();
+    expect(valueOf(access.listVideoLibrarySuggestions({}, 'instructor', 'hidden', 10)).items).toEqual([]);
+    expect(valueOf(access.listVideoLibrarySuggestions({}, 'tag', '', 10)).total).toBe(2);
+    expect(valueOf(access.listVideoLibrarySuggestions({}, 'category', '', 10)).total).toBe(2);
+    // Answered as an ID that doesn't exist is.
+    expect(refusalOf(access.listVideoLibraryGroups({ stack: 'tag:9' })).error)
+      .toEqual(jasmine.objectContaining({ field: 'stack', detail: 'There is no tag 9.' }));
+    expect(refusalOf(access.listVideoLibraryGroups({ stack: 'tag:999' })).error.detail).toBe('There is no tag 999.');
+    expect(refusalOf(access.listVideoLibraryVideos({ stack: 'category:3' }, 1, 20)).error.detail).toBe('There is no category 3.');
+  });
+
+  it('refuses a question the server would, naming the part', () => {
+    const access = library();
+    const field = (query: Parameters<MockVideoAccess['listVideoLibraryGroups']>[0]) =>
+      refusalOf(access.listVideoLibraryGroups(query)).error.field;
+    expect(field({ stack: 'colour:1' })).toBe('stack');
+    expect(field({ stack: 'tag:x' })).toBe('stack');
+    expect(field({ stack: 'tag' })).toBe('stack');
+    expect(field({ stack: 'new:1' })).toBe('stack');
+    expect(field({ stack: 'tag:7;tag:7;tag:7;tag:7;tag:7;tag:7;tag:7' })).toBe('stack');
+    expect(field({ stack: 'tag:7', open: '8' })).toBe('open');
+    expect(field({ open: '7' })).toBe('open');
+    expect(field({ month: 3 })).toBe('month');
+    expect(field({ year: 2026, day: 3 })).toBe('day');
+    expect(field({ year: 2026, month: 2, day: 30 })).toBe('day');
+    expect(field({ search: 'x'.repeat(101) })).toBe('search');
+  });
+
+  it('keeps how far the viewer got, finished at 90 percent or by Mark as watched', () => {
+    const access = library();
+    expect(valueOf(access.saveVideoProgress(1, 30000, 100000))).toEqual({ id: 1, finished: false, position_ms: 30000 });
+    expect(ids({ items: valueOf(access.listContinueWatching()) })).toEqual([1]);
+    expect(valueOf(access.saveVideoProgress(1, 90000, 100000)).finished).toBeTrue();
+    // Watching again moves the position and leaves it finished.
+    expect(valueOf(access.saveVideoProgress(1, 1000, 100000))).toEqual({ id: 1, finished: true, position_ms: 1000 });
+    expect(valueOf(access.listContinueWatching())).toEqual([]);
+    expect(valueOf(access.markVideoWatched(1, false)).finished).toBeFalse();
+    expect(valueOf(access.markVideoWatched(2, true))).toEqual({ id: 2, finished: true, position_ms: 0 });
+    valueOf(access.saveVideoProgress(3, 2000));
+    expect(ids({ items: valueOf(access.listContinueWatching()) })).toEqual([3, 1]);
+    expect(refusalOf(access.saveVideoProgress(5, 1000)).status).toBe(404);
+    expect(refusalOf(access.saveVideoProgress(1, -1)).error.field).toBe('position_ms');
+  });
+
+  it('keeps nothing for a visitor', () => {
+    const access = library({ viewerPersonId: null });
+    for (const call of [
+      access.saveVideoProgress(1, 1000), access.markVideoWatched(1, true), access.saveVideo(1), access.unsaveVideo(1),
+      access.listSavedVideos(), access.listSavedVideoViews(), access.saveVideoView({ name: 'Rope', stack: '', search: '' }),
+      access.deleteVideoView(1),
+    ]) {
+      expect(refusalOf(call).status).toBe(401);
+    }
+    expect(valueOf(access.listContinueWatching())).toEqual([]);
+    expect(access.watches.size).toBe(0);
+  });
+
+  it('gives what follows a video in a tag\'s order, skipping what the viewer may not watch', () => {
+    const access = library({ tagOrders: { 8: [1, 5, 3], 7: [2, 1] } });
+    access.videos.find((video) => video.id === 5)!.tags.push({ ...BEGINNER });
+    const next = valueOf(access.listNextVideos(1));
+    expect(next.map((item) => [item.tag.name, item.video?.id ?? null])).toEqual([['Handstand', null], ['Beginner Handstand Progression', 3]]);
+    expect(valueOf(access.listNextVideos(1, 8)).map((item) => item.video?.id)).toEqual([3]);
+    expect(valueOf(access.listNextVideos(4))).toEqual([]);
+    expect(refusalOf(access.listNextVideos(5)).status).toBe(404);
+  });
+
+  it('saves videos and named views', () => {
+    const access = library({ saved: [4] });
+    valueOf(access.saveVideo(1));
+    expect(ids({ items: valueOf(access.listSavedVideos()) })).toEqual([1, 4]);
+    expect(valueOf(access.listSavedVideos())[0].saved).toBeTrue();
+    valueOf(access.unsaveVideo(4));
+    expect(ids({ items: valueOf(access.listSavedVideos()) })).toEqual([1]);
+    expect(refusalOf(access.saveVideo(5)).status).toBe(404);
+
+    const id = valueOf(access.saveVideoView({ name: ' Rope ', stack: 'category:1', search: 'knot' }));
+    expect(valueOf(access.listSavedVideoViews())).toEqual([{ id, name: 'Rope', stack: 'category:1', search: 'knot' }]);
+    expect(refusalOf(access.saveVideoView({ name: 'rope', stack: '', search: '' })).error.field).toBe('name');
+    expect(refusalOf(access.saveVideoView({ name: '', stack: '', search: '' })).error.field).toBe('name');
+    expect(refusalOf(access.saveVideoView({ name: 'Bad', stack: 'colour', search: '' })).error.field).toBe('stack');
+    expect(valueOf(access.saveVideoView({ id, name: 'Ropes', stack: 'category:1', search: '' }))).toBe(id);
+    expect(valueOf(access.listSavedVideoViews())[0].name).toBe('Ropes');
+    expect(refusalOf(access.saveVideoView({ id: 999, name: 'x', stack: '', search: '' })).status).toBe(404);
+    valueOf(access.deleteVideoView(id));
+    expect(valueOf(access.listSavedVideoViews())).toEqual([]);
+    expect(refusalOf(access.deleteVideoView(id)).status).toBe(404);
+  });
+
+  it('manages categories, and refuses to delete one in use', () => {
+    const access = library({ categories: ['Yoga'] });
+    expect(valueOf(access.listVideoCategories()).map((category) => [category.name, category.video_count]))
+      .toEqual([['Yoga', 0], ['Rope', 2], ['Fabric', 1], ['Drafts', 1]]);
+    const yoga = valueOf(access.listVideoCategories())[0].id;
+    const added = valueOf(access.saveVideoCategory(' Strength '));
+    expect(refusalOf(access.saveVideoCategory('strength')).error.field).toBe('name');
+    expect(refusalOf(access.saveVideoCategory(' ')).error.field).toBe('name');
+    expect(refusalOf(access.saveVideoCategory('x', 999)).status).toBe(404);
+    valueOf(access.saveVideoCategory('Ropes', 1));
+    expect(valueOf(access.getVideo(1)).category).toEqual({ id: 1, name: 'Ropes' });
+    expect(refusalOf(access.reorderVideoCategories([1, 2])).status).toBe(409);
+    valueOf(access.reorderVideoCategories([added, 3, 2, 1, yoga]));
+    expect(valueOf(access.listVideoCategories()).map((category) => category.name)).toEqual(['Strength', 'Drafts', 'Fabric', 'Ropes', 'Yoga']);
+    expect(refusalOf(access.deleteVideoCategory(1))).toEqual(jasmine.objectContaining({
+      status: 409, error: jasmine.objectContaining({ detail: '2 videos are in this category. Move them to another first.' }),
+    }));
+    valueOf(access.deleteVideoCategory(yoga));
+    expect(refusalOf(access.deleteVideoCategory(yoga)).status).toBe(404);
+  });
+
+  it('renames, merges and deletes tags', () => {
+    const access = library({ tagOrders: { 7: [2, 1, 3] } });
+    expect(valueOf(access.listVideoTags())).toEqual([
+      { id: 8, name: 'Beginner Handstand Progression', video_count: 2, ordered: false },
+      { id: 7, name: 'Handstand', video_count: 3, ordered: true },
+      { id: 9, name: 'Secret Tag', video_count: 1, ordered: false },
+    ]);
+    valueOf(access.renameVideoTag(7, 'Handstands'));
+    expect(valueOf(access.getVideo(2)).tags).toEqual([{ id: 7, name: 'Handstands' }]);
+    expect(refusalOf(access.renameVideoTag(8, 'handstands')).error.detail).toContain('Merge the two instead');
+    expect(refusalOf(access.renameVideoTag(999, 'x')).status).toBe(404);
+    expect(refusalOf(access.mergeVideoTags(7, 7)).error.field).toBe('into_id');
+    // The tag that stays keeps its order; the other's videos come after.
+    valueOf(access.mergeVideoTags(9, 7));
+    expect(access.tagOrders.get(7)).toEqual([2, 1, 3, 5]);
+    expect(valueOf(access.listVideoTags()).map((tag) => tag.name)).toEqual(['Beginner Handstand Progression', 'Handstands']);
+    valueOf(access.deleteVideoTag(7));
+    expect(valueOf(access.getVideo(1)).tags).toEqual([BEGINNER]);
+    expect(refusalOf(access.deleteVideoTag(7)).status).toBe(404);
+  });
+
+  it('keeps a tag\'s order whole, and answers the list as it is when one was missed', () => {
+    const access = library();
+    expect(valueOf(access.listVideoTagVideos(8)).items.map((item) => [item.id, item.position])).toEqual([[3, null], [1, null]]);
+    valueOf(access.saveVideoTagOrder(8, [1, 3]));
+    expect(valueOf(access.listVideoTagVideos(8))).toEqual({
+      tag: BEGINNER,
+      items: [
+        { id: 1, title: 'Rope One', status: 'ready', hidden: false, position: 1 },
+        { id: 3, title: 'Rope Two', status: 'ready', hidden: false, position: 2 },
+      ],
+    });
+    const missed = refusalOf(access.saveVideoTagOrder(8, [1])) as unknown as { status: number; error: { items: { id: number }[] } };
+    expect(missed.status).toBe(409);
+    expect(missed.error.items.map((item) => item.id)).toEqual([1, 3]);
+    valueOf(access.saveVideoTagOrder(8, null));
+    expect(valueOf(access.listVideoTags()).find((tag) => tag.id === 8)!.ordered).toBeFalse();
+    expect(refusalOf(access.listVideoTagVideos(999)).status).toBe(404);
+    expect(refusalOf(access.saveVideoTagOrder(999, [])).status).toBe(404);
+  });
+
+  it('files a video by a save, leaving alone what the save leaves out', () => {
+    const access = library({ instructorChoices: [{ person_id: 12, name: 'Ada Lake' }] });
+    expect(valueOf(access.listVideoInstructorChoices()).map((choice) => choice.name))
+      .toEqual(['Ada Lake', 'Hidden Teacher', 'Jenn Bruyer', 'PJ Perry']);
+    const id = valueOf(access.createVideo({ ...INPUT, instructor_person_ids: [12], category_id: 2, tag_names: ['handstand', 'Brand New'] }));
+    const made = valueOf(access.listManagedVideos()).find((video) => video.id === id)!;
+    expect(made.instructors).toEqual([{ person_id: 12, name: 'Ada Lake' }]);
+    expect(made.category).toEqual(FABRIC);
+    expect(made.tags!.map((tag) => tag.name)).toEqual(['Handstand', 'Brand New']);
+
+    valueOf(access.updateVideo(id, INPUT));
+    expect(valueOf(access.listManagedVideos()).find((video) => video.id === id)!.tags!.length).toBe(2);
+    // An instructor's save: only what they may change, the rest as it was.
+    valueOf(access.updateVideo(id, { title: 'Renamed', description: 'By its teacher.', category_id: null, tag_names: [] }));
+    const changed = valueOf(access.listManagedVideos()).find((video) => video.id === id)!;
+    expect([changed.title, changed.category, changed.tags, changed.source_url, changed.instructors!.length])
+      .toEqual(['Renamed', null, [], INPUT.source_url, 1]);
+    expect(refusalOf(access.updateVideo(id, { ...INPUT, category_id: 999 })).error.field).toBe('category_id');
+    expect(refusalOf(access.updateVideo(id, { ...INPUT, instructor_person_ids: [999] })).error.field).toBe('instructor_person_ids');
+    expect(refusalOf(access.createVideo({ ...INPUT, tag_names: [' '] })).error.field).toBe('tag_names');
+  });
+});
