@@ -49,3 +49,56 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.video-form__instructors {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-control, 6px);
+
+  legend {
+    padding: 0 4px;
+    color: var(--theme-text-muted, #4b5563);
+    font-size: 0.875rem;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    // A finger's size (WCAG 2.5.5).
+    min-height: 44px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--theme-primary, #3f51b5);
+  }
+}
+
+.video-form__tags {
+  display: flex;
+  flex-direction: column;
+}
+
+.video-form__tag-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,14 +1,16 @@
 @if (editing(); as form) {
   <h2 class="video-manage__form-title" tabindex="-1">{{ form.video ? 'Edit video' : 'Add video' }}</h2>
-  <hw-video-form [video]="form.video" (saved)="onSaved()" (cancelled)="closeForm()" />
+  <hw-video-form [video]="form.video" [instructorMode]="instructorPersonId() !== null" (saved)="onSaved()" (cancelled)="closeForm()" />
 } @else if (editingChapters(); as video) {
   <h2 class="video-manage__form-title" tabindex="-1">Chapters of {{ video.title }}</h2>
   <hw-video-chapter-editor [video]="video" (saved)="onSaved()" (cancelled)="closeForm()" />
 } @else {
   <div class="video-manage">
-    <button mat-raised-button color="primary" type="button" class="video-manage__add" (click)="open(null)">
-      Add video
-    </button>
+    @if (instructorPersonId() === null) {
+      <button mat-raised-button color="primary" type="button" class="video-manage__add" (click)="open(null)">
+        Add video
+      </button>
+    }
 
     <p class="video-manage__status" aria-live="polite">{{ status() }}</p>
     @if (problem()) {
@@ -20,10 +22,51 @@
       <button mat-stroked-button type="button" (click)="load()">Try again</button>
     } @else if (videos(); as rows) {
       @if (rows.length === 0) {
-        <p class="video-manage__empty">No videos yet. Add one from a YouTube link.</p>
+        <p class="video-manage__empty">
+          {{ instructorPersonId() === null ? 'No videos yet. Add one from a YouTube link.' : 'None of the videos on the site has you as an instructor.' }}
+        </p>
       } @else {
+        <hw-video-filter-stack
+          class="video-manage__filters"
+          [filters]="filters()"
+          [suggest]="suggest"
+          [signedIn]="true"
+          [showDate]="false"
+          (filtersChange)="onFiltersChange($event)"
+        />
+        @if (notice()) {
+          <p class="video-manage__notice" role="status">{{ notice() }}</p>
+        }
+        <div class="video-manage__dates" role="group" aria-label="Date added">
+          <span class="video-manage__dates-label">Date</span>
+          <select aria-label="Year" (change)="pickDate('year', $any($event.target).value)">
+            <option value="" [selected]="byDate().date.year === null">Any year</option>
+            @for (year of byDate().years; track year.id) {
+              <option [value]="year.id" [selected]="year.id === byDate().date.year">{{ year.id }} ({{ year.count }})</option>
+            }
+          </select>
+          @if (byDate().date.year !== null) {
+            <select aria-label="Month" (change)="pickDate('month', $any($event.target).value)">
+              <option value="" [selected]="byDate().date.month === null">Any month</option>
+              @for (month of byDate().months; track month.id) {
+                <option [value]="month.id" [selected]="month.id === byDate().date.month">{{ monthNames[month.id - 1] }} ({{ month.count }})</option>
+              }
+            </select>
+          }
+          @if (byDate().date.month !== null) {
+            <select aria-label="Day" (change)="pickDate('day', $any($event.target).value)">
+              <option value="" [selected]="byDate().date.day === null">Any day</option>
+              @for (day of byDate().days; track day.id) {
+                <option [value]="day.id" [selected]="day.id === byDate().date.day">{{ day.id }} ({{ day.count }})</option>
+              }
+            </select>
+          }
+        </div>
+        <p class="video-manage__count" aria-live="polite">
+          {{ filters().length === 0 && byDate().date.year === null ? '' : byDate().videos.length === 1 ? '1 video' : byDate().videos.length + ' videos' }}
+        </p>
         <ul class="video-manage__videos" aria-label="Videos">
-          @for (video of rows; track video.id) {
+          @for (video of byDate().videos; track video.id) {
             <li>
               <div class="video-manage__about">
                 <span class="video-manage__title">{{ video.title }}</span>
@@ -41,22 +84,24 @@
                 >
                   Chapters
                 </button>
-                <button
-                  mat-stroked-button
-                  type="button"
-                  [attr.aria-label]="'Share links for ' + video.title"
-                  (click)="share(video)"
-                >
-                  Share links
-                </button>
-                <button
-                  mat-stroked-button
-                  type="button"
-                  [attr.aria-label]="'Delete ' + video.title"
-                  (click)="askToDelete(video)"
-                >
-                  Delete
-                </button>
+                @if (instructorPersonId() === null) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [attr.aria-label]="'Share links for ' + video.title"
+                    (click)="share(video)"
+                  >
+                    Share links
+                  </button>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [attr.aria-label]="'Delete ' + video.title"
+                    (click)="askToDelete(video)"
+                  >
+                    Delete
+                  </button>
+                }
               </div>
             </li>
           }

@@ -1,0 +1,105 @@
+@use '../manage' as manage;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.video-tags {
+  @include manage.page;
+}
+
+.video-tags__heading,
+.video-tags__subheading {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.video-tags__subheading {
+  font-size: 1rem;
+}
+
+.video-tags__rows {
+  @include manage.rows;
+}
+
+.video-tags__handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--theme-text-muted, #4b5563);
+  cursor: grab;
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+}
+
+.video-tags__about {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.video-tags__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.video-tags__count,
+.video-tags__empty,
+.video-tags__hint {
+  @include manage.muted;
+}
+
+.video-tags__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.video-tags__status:empty {
+  display: none;
+}
+
+.video-tags__error {
+  @include manage.error;
+}
+
+// The row under the pointer while it is dragged, and the gap it leaves.
+.cdk-drag-preview {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-surface, #ffffff);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+.cdk-drop-list-dragging > li:not(.cdk-drag-placeholder) {
+  transition: transform 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drop-list-dragging > li:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
+}

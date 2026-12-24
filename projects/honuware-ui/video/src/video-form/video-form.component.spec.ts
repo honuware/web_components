@@ -5,10 +5,10 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { FkPickerComponent } from '@honuware/ui/controls';
-import { FkOptionsResponse, HONUWARE_CRUD_ACCESS, ManagedVideo, VideoInput, VideoVisibility } from '@honuware/ui/access';
-import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { FkOptionsResponse, HONUWARE_CRUD_ACCESS, InstructorVideoInput, ManagedVideo, VideoInput, VideoVisibility } from '@honuware/ui/access';
+import { MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { By } from '@angular/platform-browser';
-import { Subject, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { VIDEO_URL_HELP } from '../video-url';
 import { HwVideoFormComponent } from './video-form.component';
@@ -22,11 +22,11 @@ describe('HwVideoFormComponent', () => {
   let loader: HarnessLoader;
   let saved: number[];
 
-  function open(video: Partial<ManagedVideo> | null = null): void {
+  function open(video: Partial<ManagedVideo> | null = null, extra: MockVideoAccessOptions = {}, instructorMode = false): void {
     TestBed.configureTestingModule({
       imports: [HwVideoFormComponent, NoopAnimationsModule],
       providers: [provideHonuwareAccessMock({
-        video: { videos: video ? [video] : [] },
+        video: { videos: video ? [video] : [], ...extra },
         crud: {
           schema: {
             root_tables: [], nested_tables: [], tables: [],
@@ -44,6 +44,7 @@ describe('HwVideoFormComponent', () => {
     if (video) {
       fixture.componentRef.setInput('video', access.videos[0]);
     }
+    fixture.componentRef.setInput('instructorMode', instructorMode);
     fixture.detectChanges();
   }
 
@@ -67,7 +68,7 @@ describe('HwVideoFormComponent', () => {
   const drawn = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
 
   async function chooseWhoCanWatch(label: string): Promise<void> {
-    await (await loader.getHarness(MatSelectHarness)).clickOptions({ text: label });
+    await (await loader.getHarness(MatSelectHarness.with({ selector: '[formControlName=visibility]' }))).clickOptions({ text: label });
   }
 
   function choosePermission(id: string): void {
@@ -79,7 +80,7 @@ describe('HwVideoFormComponent', () => {
     open();
     const labels = Array.from(page.querySelectorAll('mat-label, mat-slide-toggle, button[type=submit]'))
       .map((label) => label.textContent!.trim());
-    expect(labels).toEqual(['Title', 'Video link', 'Description', 'Show on the site', 'Who can watch', 'Save']);
+    expect(labels).toEqual(['Title', 'Video link', 'Description', 'Category', 'Add a tag', 'Show on the site', 'Who can watch', 'Save']);
   });
 
   it('adds a video off the site and for managers, until told otherwise', () => {
@@ -97,6 +98,9 @@ describe('HwVideoFormComponent', () => {
       visibility: 'private',
       permission_ids: [],
       duration_ms: null,
+      category_id: null,
+      tag_names: [],
+      instructor_person_ids: [],
     });
     expect(saved).toEqual([access.videos[0].id]);
   });
@@ -120,7 +124,7 @@ describe('HwVideoFormComponent', () => {
 
   it('offers just those choices for who can watch', async () => {
     open();
-    const select = await loader.getHarness(MatSelectHarness);
+    const select = await loader.getHarness(MatSelectHarness.with({ selector: '[formControlName=visibility]' }));
     await select.open();
     const offered = await Promise.all((await select.getOptions()).map((option) => option.getText()));
     expect(offered).toEqual(choices.map(([label]) => label));
@@ -378,6 +382,197 @@ describe('HwVideoFormComponent', () => {
       expect(access.videos[0].permission_ids).toEqual([]);
       await chooseWhoCanWatch('People with a permission');
       expect(page.querySelector('.video-form__chosen')!.textContent).toContain('gold');
+    });
+  });
+
+  describe('how a video is filed', () => {
+    const JENN = { person_id: 3, name: 'Jenn Bruyer' };
+    const PJ = { person_id: 4, name: 'PJ Perry' };
+    const ROPE = { id: 1, name: 'Rope' };
+    const HANDSTAND = { id: 7, name: 'Handstand' };
+    const OTHERS: Partial<ManagedVideo>[] = [
+      { id: 1, instructors: [JENN, PJ], category: ROPE, tags: [HANDSTAND, { id: 8, name: 'Beginner Handstand Progression' }] },
+      { id: 2, tags: [HANDSTAND] },
+    ];
+    const FILED: Partial<ManagedVideo> = { id: 9, title: 'Foot Locks', source_url: LINK, instructors: [PJ], category: ROPE, tags: [HANDSTAND] };
+    const boxes = () => Array.from(page.querySelectorAll<HTMLInputElement>('.video-form__instructors input'));
+    const tagBox = () => page.querySelector<HTMLInputElement>('.video-form__tag-text')!;
+    const offered = () => Array.from(page.querySelectorAll('.video-form__tag-choices button')).map((choice) => choice.textContent!.trim());
+    const tags = () => Array.from(page.querySelectorAll('ul[aria-label="Tags of this video"] li > span')).map((tag) => tag.textContent);
+    function typeTag(text: string): void {
+      tagBox().value = text;
+      tagBox().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+    function chooseTag(name: string): void {
+      Array.from(page.querySelectorAll<HTMLButtonElement>('.video-form__tag-choices button'))
+        .find((choice) => choice.textContent!.trim() === name)!.click();
+      fixture.detectChanges();
+    }
+    const category = () => loader.getHarness(MatSelectHarness.with({ selector: ':not([formControlName])' }));
+
+    it('stops at 30 tags, and says so beside them', () => {
+      open(FILED as ManagedVideo, { videos: OTHERS });
+      for (let added = 1; added < 30; added++) {
+        typeTag(`Tag ${added}`);
+        chooseTag(`Add "Tag ${added}"`);
+      }
+      expect(tags().length).toBe(30);
+      typeTag('One more');
+      chooseTag('Add "One more"');
+      expect(tags().length).toBe(30);
+      expect(page.querySelector('.video-form__tags [role=alert]')!.textContent).toBe('A video has 30 tags at most.');
+    });
+
+    it('shows beside the tags what the server finds wrong with them', () => {
+      open(FILED as ManagedVideo, { videos: OTHERS });
+      access.failNextWith = { status: 400, error: { field: 'tag_names', detail: 'A tag needs a name.' } };
+      save();
+      fixture.detectChanges();
+      expect(page.querySelector('.video-form__tags [role=alert]')!.textContent).toBe('A tag needs a name.');
+    });
+
+    it('adds a video with its instructors, one category or none, and tags', async () => {
+      open(null, { videos: OTHERS, categories: ['Fabric'] });
+      type('title', 'Foot Locks');
+      type('link', LINK);
+      expect(page.querySelector('.video-form__instructors legend')!.textContent).toBe('Instructors');
+      expect(Array.from(page.querySelectorAll('.video-form__instructors label')).map((label) => label.textContent!.trim()))
+        .toEqual(['Jenn Bruyer', 'PJ Perry']);
+      boxes()[1].click();
+      const select = await category();
+      await select.open();
+      expect(await Promise.all((await select.getOptions()).map((option) => option.getText()))).toEqual(['None', 'Fabric', 'Rope']);
+      await select.clickOptions({ text: 'Rope' });
+      typeTag('hand');
+      chooseTag('Handstand');
+      typeTag('Wrist Care');
+      chooseTag('Add "Wrist Care"');
+      expect(tags()).toEqual(['Handstand', 'Wrist Care']);
+      const create = spyOn(access, 'createVideo').and.callThrough();
+      save();
+      expect(create.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+        instructor_person_ids: [4], category_id: 1, tag_names: ['Handstand', 'Wrist Care'],
+      }));
+      const made = access.videos[0];
+      expect([made.instructors, made.category, made.tags.map((tag) => tag.name)]).toEqual([[PJ], ROPE, ['Handstand', 'Wrist Care']]);
+    });
+
+    it('suggests existing tags first, and offers Add only for a name no tag has', () => {
+      open(null, { videos: OTHERS });
+      expect(page.querySelector('.video-form__tag-choices')).toBeNull();
+      typeTag('hand');
+      expect(offered()).toEqual(['Handstand', 'Beginner Handstand Progression', 'Add "hand"']);
+      // The same name, however it's capitalised, is the tag that is there.
+      typeTag(' handstand ');
+      expect(offered()).toEqual(['Handstand', 'Beginner Handstand Progression']);
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      tagBox().dispatchEvent(enter);
+      fixture.detectChanges();
+      expect(enter.defaultPrevented).toBeTrue();
+      expect(tags()).toEqual(['Handstand']);
+      expect(tagBox().value).toBe('');
+      // One the video already has isn't offered again, or added twice.
+      typeTag('HANDSTAND');
+      expect(offered()).toEqual(['Beginner Handstand Progression']);
+      tagBox().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(tags()).toEqual(['Handstand']);
+    });
+
+    it('sends a tag that was typed and not yet added, and refuses one too long', () => {
+      open(null, { videos: OTHERS });
+      type('title', 'Foot Locks');
+      type('link', LINK);
+      typeTag('x'.repeat(51));
+      const create = spyOn(access, 'createVideo').and.callThrough();
+      save();
+      expect(create).not.toHaveBeenCalled();
+      expect(errors()).toEqual(['A tag is 50 characters at most.']);
+      typeTag('handstand');
+      save();
+      expect((create.calls.mostRecent().args[0] as VideoInput).tag_names).toEqual(['Handstand']);
+    });
+
+    it('shows how the video is filed, and takes a tag, the category and an instructor off', async () => {
+      open(FILED, { videos: [...OTHERS, FILED] });
+      expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+      expect(await (await category()).getValueText()).toBe('Rope');
+      expect(tags()).toEqual(['Handstand']);
+      boxes()[1].click();
+      await (await category()).clickOptions({ text: 'None' });
+      button('Remove').click();
+      fixture.detectChanges();
+      save();
+      const changed = access.videos[0];
+      expect([changed.instructors, changed.category, changed.tags]).toEqual([[], null, []]);
+    });
+
+    it('shows an instructor of the video who can no longer be chosen, to be taken off', () => {
+      const choices = spyOn(MockVideoAccess.prototype, 'listVideoInstructorChoices').and.returnValue(of([JENN]));
+      open({ ...FILED, instructors: [JENN, PJ] });
+      const names = () => Array.from(page.querySelectorAll('.video-form__instructors label')).map((label) => label.textContent!.trim());
+      expect(names()).toEqual(['Jenn Bruyer', 'PJ Perry']);
+      expect(boxes().map((box) => box.checked)).toEqual([true, true]);
+      boxes()[1].click();
+      fixture.detectChanges();
+      // Still there, so that it can be undone.
+      expect(names()).toEqual(['Jenn Bruyer', 'PJ Perry']);
+      save();
+      expect(access.videos[0].instructors).toEqual([JENN]);
+
+      // The same when nobody at all can be chosen.
+      choices.and.returnValue(of([]));
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      open(FILED);
+      expect(names()).toEqual(['PJ Perry']);
+    });
+
+    it('leaves alone what it could not load the choices for', () => {
+      TestBed.resetTestingModule();
+      open(FILED, { videos: [...OTHERS, FILED] });
+      fixture.destroy();
+      const failing = () => throwError(() => ({ status: 500 }));
+      spyOn(access, 'listVideoCategories').and.callFake(failing);
+      spyOn(access, 'listVideoInstructorChoices').and.callFake(failing);
+      fixture = TestBed.createComponent(HwVideoFormComponent);
+      page = fixture.nativeElement;
+      fixture.componentRef.setInput('video', access.videos[0]);
+      fixture.detectChanges();
+      expect(page.querySelector('.video-form__instructors')).toBeNull();
+      expect(page.textContent).not.toContain('Category');
+      const update = spyOn(access, 'updateVideo').and.callThrough();
+      save();
+      const sent = update.calls.mostRecent().args[1] as VideoInput;
+      expect('category_id' in sent || 'instructor_person_ids' in sent).toBeFalse();
+      expect([access.videos[0].instructors, access.videos[0].category]).toEqual([[PJ], ROPE]);
+    });
+
+    it('shows an instructor only what they may change, and sends only that', async () => {
+      open(FILED, { videos: [...OTHERS, FILED] }, true);
+      const labels = Array.from(page.querySelectorAll('mat-label, mat-slide-toggle, legend, button[type=submit]'))
+        .map((label) => label.textContent!.trim());
+      expect(labels).toEqual(['Title', 'Description', 'Category', 'Add a tag', 'Save']);
+      type('title', 'Foot Locks, slowly');
+      await (await category()).clickOptions({ text: 'None' });
+      typeTag('Beginner');
+      chooseTag('Beginner Handstand Progression');
+      const update = spyOn(access, 'updateVideo').and.callThrough();
+      save();
+      expect(update.calls.mostRecent().args).toEqual([9, {
+        title: 'Foot Locks, slowly', description: '', category_id: null, tag_names: ['Handstand', 'Beginner Handstand Progression'],
+      } as InstructorVideoInput]);
+      expect(saved).toEqual([9]);
+      // What isn't theirs is as it was.
+      expect([access.videos[0].source_url, access.videos[0].instructors]).toEqual([LINK, [PJ]]);
+    });
+
+    it('tells an instructor what they may change when the server refuses the save', () => {
+      open(FILED, {}, true);
+      spyOn(access, 'updateVideo').and.returnValue(throwError(() => ({ status: 403, error: { detail: 'Only someone who manages videos can change status.' } })));
+      save();
+      expect(errors()).toEqual(['You can change only the title, description, category and tags of this video.']);
     });
   });
 

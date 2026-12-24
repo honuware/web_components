@@ -1,0 +1,78 @@
+<div class="video-stack">
+  <ul class="video-stack__filters" aria-label="Filters">
+    @for (item of shown(); track item.key; let index = $index) {
+      <li class="video-stack__filter" [attr.data-filter]="item.key">
+        @if (item.suggest; as suggest) {
+          <hw-video-filter
+            [label]="item.name"
+            [picked]="item.filter.picked"
+            [suggest]="suggest"
+            [startOpen]="item.key === lastAdded()"
+            (pickedChange)="setPicked(index, $event)"
+          />
+        } @else {
+          <span class="video-stack__plain">{{ item.name }}</span>
+        }
+        <span class="video-stack__tools">
+          <!-- Left on, so the focus stays on a button that has reached the end. -->
+          <button
+            type="button"
+            [attr.data-move]="item.key + ':-1'"
+            [attr.aria-label]="'Move ' + item.name + ' left'"
+            [attr.aria-disabled]="!canMove(index, -1)"
+            (click)="move(index, -1)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <button
+            type="button"
+            [attr.data-move]="item.key + ':1'"
+            [attr.aria-label]="'Move ' + item.name + ' right'"
+            [attr.aria-disabled]="!canMove(index, 1)"
+            (click)="move(index, 1)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+          <button type="button" [attr.aria-label]="'Remove ' + item.name" (click)="remove(index)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </span>
+      </li>
+    }
+    @if (showDate()) {
+      <li class="video-stack__filter video-stack__filter--date">
+        <span class="video-stack__plain">Date</span>
+        <span class="video-stack__hint">Always last: pick a year, month or day in any group.</span>
+      </li>
+    }
+  </ul>
+
+  <div class="video-stack__actions" (keydown)="onAddKeydown($event)">
+    <button
+      type="button"
+      class="video-stack__add-button"
+      [attr.aria-expanded]="offered() !== null"
+      [attr.aria-disabled]="full()"
+      (click)="toggleAdd()"
+    >
+      Add filter
+    </button>
+    @if (filters().length > 0) {
+      <button type="button" class="video-stack__clear" (click)="clear()">Clear all</button>
+    }
+    @if (full()) {
+      <span class="video-stack__hint">A stack takes {{ most }} filters at most.</span>
+    }
+    @if (offered(); as kinds) {
+      @if (kinds.length === 0) {
+        <p class="video-stack__hint" role="status">There is nothing more to filter by.</p>
+      } @else {
+        <ul class="video-stack__kinds" aria-label="Filters to add">
+          @for (kind of kinds; track kind.kind) {
+            <li><button type="button" (click)="add(kind.kind)">{{ kind.label }}</button></li>
+          }
+        </ul>
+      }
+    }
+  </div>
+</div>

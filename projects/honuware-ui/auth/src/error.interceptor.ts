@@ -17,6 +17,7 @@ import {
   HONUWARE_API_BASE,
   ProblemDetails,
   SIGNED_OUT_IS_AN_ANSWER,
+  SIGNING_OUT_CAN_WAIT,
   readCsrfCookie,
 } from '@honuware/ui/access';
 import { AUTH_ROUTES, AuthRoutes } from './auth-routes';
@@ -125,6 +126,10 @@ export class ErrorInterceptor implements HttpInterceptor {
   }
 
   private signOut(request: HttpRequest<unknown>): void {
+    // Even signing out would change the page they are on.
+    if (request.context.get(SIGNING_OUT_CAN_WAIT)) {
+      return;
+    }
     this.injector.get(AuthService).clearSignIn();
     // Nobody may have been signed in at all, and the page has something to say
     // to them itself.

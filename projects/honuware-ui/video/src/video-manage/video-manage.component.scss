@@ -25,6 +25,7 @@
 }
 
 .video-manage__empty,
+.video-manage__notice,
 .video-manage__state {
   color: var(--theme-text-muted, #4b5563);
 }
@@ -76,4 +77,35 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.video-manage__filters {
+  width: 100%;
+}
+
+.video-manage__dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  select {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid var(--theme-border, #d1d5db);
+    border-radius: var(--radius-control, 6px);
+    background: var(--theme-surface, #ffffff);
+    color: inherit;
+    font: inherit;
+  }
+}
+
+.video-manage__dates-label {
+  font-weight: 600;
+}
+
+.video-manage__count:empty {
+  display: none;
 }

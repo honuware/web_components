@@ -7,6 +7,7 @@
     }
   </mat-form-field>
 
+  @if (!instructorMode()) {
   <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
     <mat-label>Video link</mat-label>
     <input
@@ -23,6 +24,7 @@
       <mat-error>{{ message }}</mat-error>
     }
   </mat-form-field>
+  }
 
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Description</mat-label>
@@ -32,6 +34,74 @@
     }
   </mat-form-field>
 
+  @if (!instructorMode() && instructorsShown()?.length) {
+    <fieldset class="video-form__instructors">
+      <legend>Instructors</legend>
+      @for (choice of instructorsShown(); track choice.person_id) {
+        <label>
+          <input
+            type="checkbox"
+            [checked]="instructorIds().includes(choice.person_id)"
+            (change)="setInstructor(choice.person_id, $any($event.target).checked)"
+          />
+          <span>{{ choice.name }}</span>
+        </label>
+      }
+    </fieldset>
+  }
+
+  @if (categories(); as choices) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Category</mat-label>
+      <mat-select [value]="categoryId()" (selectionChange)="categoryId.set($event.value)">
+        <mat-option [value]="null">None</mat-option>
+        @for (category of choices; track category.id) {
+          <mat-option [value]="category.id">{{ category.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+
+  <div class="video-form__tags" [attr.data-problem]="tagProblem() ? '' : null">
+    @if (tags().length > 0) {
+      <ul class="video-form__chosen" aria-label="Tags of this video">
+        @for (tag of tags(); track tag) {
+          <li>
+            <span>{{ tag }}</span>
+            <button mat-button type="button" [attr.aria-label]="'Remove the tag ' + tag" (click)="removeTag(tag)">Remove</button>
+          </li>
+        }
+      </ul>
+    }
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Add a tag</mat-label>
+      <input
+        matInput
+        class="video-form__tag-text"
+        autocomplete="off"
+        maxlength="50"
+        [value]="tagText()"
+        (input)="tagText.set($any($event.target).value)"
+        (keydown)="onTagKeydown($event)"
+      />
+      <mat-hint>Pick one that's there, or add a new one.</mat-hint>
+    </mat-form-field>
+    @if (tagSuggestions().length > 0 || newTagName()) {
+      <ul class="video-form__tag-choices" aria-label="Tags to add">
+        @for (tag of tagSuggestions(); track tag.id) {
+          <li><button mat-stroked-button type="button" (click)="addTag(tag.name)">{{ tag.name }}</button></li>
+        }
+        @if (newTagName(); as name) {
+          <li><button mat-stroked-button type="button" (click)="addTag(name)">Add "{{ name }}"</button></li>
+        }
+      </ul>
+    }
+    @if (tagProblem()) {
+      <p class="video-form__error" role="alert">{{ tagProblem() }}</p>
+    }
+  </div>
+
+  @if (!instructorMode()) {
   <mat-slide-toggle formControlName="showOnSite">Show on the site</mat-slide-toggle>
 
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -77,6 +147,8 @@
         <p class="video-form__error" role="alert">{{ permissionProblem() }}</p>
       }
     </div>
+  }
+
   }
 
   @if (saveError()) {

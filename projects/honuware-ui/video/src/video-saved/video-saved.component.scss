@@ -1,0 +1,68 @@
+@use '../manage' as manage;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.video-saved {
+  @include manage.page;
+
+  align-items: stretch;
+}
+
+.video-saved__heading {
+  font-size: 1.125rem;
+}
+
+.video-saved__videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  hw-video-card {
+    width: 100%;
+  }
+}
+
+.video-saved__views {
+  @include manage.rows;
+}
+
+.video-saved__view {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 10px 0;
+  color: var(--theme-link, #1d4ed8);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.video-saved__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.video-saved__empty {
+  @include manage.muted;
+}
+
+.video-saved__status:empty {
+  display: none;
+}
+
+.video-saved__error {
+  @include manage.error;
+}

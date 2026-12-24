@@ -30,6 +30,8 @@ export interface VideoPlayerAdapter {
   play(): void;
   pause(): void;
   seek(seconds: number): void;
+  /** Where a video that hasn't played yet is to start, without starting it. */
+  openAt(seconds: number): void;
   setRate(rate: number): void;
   setMuted(muted: boolean): void;
   /** Stops listening. The element it was given is left to whoever made it. */

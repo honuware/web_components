@@ -5,10 +5,11 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ManagedVideo } from '@honuware/ui/access';
 import { ConfirmDialogComponent } from '@honuware/ui/foundation';
 import { FakeVideoMedia, MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
+import { HwVideoFilterStackComponent, VideoStackFilter } from '../video-filter-stack/video-filter-stack.component';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent } from '../video-share-dialog/video-share-dialog.component';
 import { HwVideoManageComponent } from './video-manage.component';
@@ -19,7 +20,7 @@ describe('HwVideoManageComponent', () => {
   let page: HTMLElement;
   let openDialog: jasmine.Spy;
 
-  function open(videos: Partial<ManagedVideo>[], failure: { status: number } | null = null): void {
+  function open(videos: Partial<ManagedVideo>[], failure: { status: number } | null = null, instructorPersonId: number | null = null): void {
     TestBed.configureTestingModule({
       imports: [HwVideoManageComponent, NoopAnimationsModule],
       providers: [
@@ -31,6 +32,7 @@ describe('HwVideoManageComponent', () => {
     answerDialog(undefined);
     access.failNextWith = failure;
     fixture = TestBed.createComponent(HwVideoManageComponent);
+    fixture.componentRef.setInput('instructorPersonId', instructorPersonId);
     page = fixture.nativeElement;
     fixture.detectChanges();
   }
@@ -150,7 +152,9 @@ describe('HwVideoManageComponent', () => {
     fixture.detectChanges();
     click('Share links');
     expect(openDialog.calls.mostRecent().args[0]).toBe(HwVideoShareDialogComponent);
-    expect(openDialog.calls.mostRecent().args[1].data).toEqual({ video: access.videos[0], sharePage: '/shared' });
+    expect(openDialog.calls.mostRecent().args[1].data).toEqual({
+      video: jasmine.objectContaining({ ...access.videos[0] }), sharePage: '/shared',
+    });
   });
 
   describe('Delete', () => {
@@ -240,5 +244,205 @@ describe('HwVideoManageComponent', () => {
     click('Chapters');
     expect(page.querySelector('h2')!.textContent).toBe(`Chapters of ${'x'.repeat(200)}`);
     expect(page.scrollWidth).toBeLessThanOrEqual(320);
+  });
+
+  describe('the filter stack', () => {
+    const JENN = { person_id: 3, name: 'Jenn Bruyer' };
+    const PJ = { person_id: 4, name: 'PJ Perry' };
+    const ROPE = { id: 1, name: 'Rope' };
+    const FABRIC = { id: 2, name: 'Fabric' };
+    const FILED: Partial<ManagedVideo>[] = [
+      { title: 'Jenn Rope', instructors: [JENN], category: ROPE },
+      { title: 'Jenn Fabric Draft', instructors: [JENN], category: FABRIC, status: 'draft' },
+      { title: 'PJ Rope', instructors: [PJ], category: ROPE },
+      { title: 'Unfiled' },
+    ];
+    const stack = () => fixture.debugElement.query(By.directive(HwVideoFilterStackComponent));
+    function setFilters(filters: unknown[]): void {
+      stack().triggerEventHandler('filtersChange', filters);
+      fixture.detectChanges();
+    }
+
+    it('narrows the list by each filter, and says how many videos are left', () => {
+      open(FILED);
+      expect(titles().length).toBe(4);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('');
+      setFilters([{ kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] }]);
+      expect(titles()).toEqual(['Jenn Fabric Draft', 'Jenn Rope']);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('2 videos');
+      setFilters([{ kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] }, { kind: 'category', picked: [ROPE] }]);
+      expect(titles()).toEqual(['Jenn Rope']);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('1 video');
+      setFilters([]);
+      expect(titles().length).toBe(4);
+    });
+
+    it('counts a video as new for the days the app says', () => {
+      const daysAgo = (days: number) => (Date.now() - days * 24 * 60 * 60 * 1000) * 1000;
+      open([{ title: 'Ten days old', added_at: daysAgo(10) }, { title: 'Twenty days old', added_at: daysAgo(20) }]);
+      setFilters([{ kind: 'new', picked: [] }]);
+      expect(titles()).toEqual([]);
+      fixture.componentRef.setInput('newDays', 14);
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Ten days old']);
+    });
+
+    it('narrows by date as the last filter: a year, then a month, then a day, only those with videos', () => {
+      const on = (year: number, month: number, day: number) => Date.UTC(year, month - 1, day, 12) * 1000;
+      open([
+        { title: 'Old', instructors: [JENN], added_at: on(2025, 6, 1) },
+        { title: 'March 10', instructors: [PJ], added_at: on(2026, 3, 10) },
+        { title: 'March 14', instructors: [JENN], added_at: on(2026, 3, 14) },
+        { title: 'May', instructors: [JENN], added_at: on(2026, 5, 2) },
+        { title: 'Never on the site', status: 'draft', added_at: null },
+      ]);
+      const list = (part: string) => page.querySelector<HTMLSelectElement>(`.video-manage__dates select[aria-label="${part}"]`);
+      const options = (part: string) => Array.from(list(part)!.options).map((option) => option.textContent!.trim());
+      const pick = (part: string, value: string) => {
+        list(part)!.value = value;
+        list(part)!.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+      expect(options('Year')).toEqual(['Any year', '2026 (3)', '2025 (1)']);
+      expect(list('Month')).toBeNull();
+      pick('Year', '2026');
+      expect(titles()).toEqual(['May', 'March 14', 'March 10']);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('3 videos');
+      expect(options('Month')).toEqual(['Any month', 'May (1)', 'March (2)']);
+      pick('Month', '3');
+      expect(options('Day')).toEqual(['Any day', '14 (1)', '10 (1)']);
+      pick('Day', '10');
+      expect(titles()).toEqual(['March 10']);
+      // A day the other filters leave no videos in is left out, and its month stays.
+      setFilters([{ kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] }]);
+      expect(list('Day')!.value).toBe('');
+      expect(titles()).toEqual(['March 14']);
+      pick('Year', '');
+      expect(titles()).toEqual(['May', 'March 14', 'Old']);
+    });
+
+    it("counts a video's date in the studio's time zone, as the videos page does", () => {
+      // March 1 in UTC, still Feb 28 in New York.
+      open([{ title: 'Late Class', added_at: Date.UTC(2026, 2, 1, 2) * 1000 }]);
+      const year = page.querySelector<HTMLSelectElement>('.video-manage__dates select[aria-label="Year"]')!;
+      year.value = '2026';
+      year.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      const months = () => Array.from(page.querySelector<HTMLSelectElement>('.video-manage__dates select[aria-label="Month"]')!.options)
+        .map((option) => option.textContent!.trim());
+      expect(months()).toEqual(['Any month', 'March (1)']);
+      fixture.componentRef.setInput('timeZone', 'America/New_York');
+      fixture.detectChanges();
+      expect(months()).toEqual(['Any month', 'February (1)']);
+    });
+
+    it("offers Haven't Watched, which leaves out what the manager finished", async () => {
+      open([{ id: 1, title: 'Watched' }, { id: 2, title: 'Not Yet' }]);
+      access.markVideoWatched(1, true).subscribe();
+      (fixture.componentInstance as unknown as { load(): void }).load();
+      fixture.detectChanges();
+      click('Add filter');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      click("Haven't Watched");
+      expect(titles()).toEqual(['Not Yet']);
+    });
+
+    it('takes out later choices that an earlier filter no longer leaves, and says which', () => {
+      const YOGA = { id: 3, name: 'Yoga' };
+      const jenn = { kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] };
+      open([...FILED, { title: 'PJ Yoga', instructors: [PJ], category: YOGA }]);
+      const notice = () => page.querySelector('.video-manage__notice');
+      setFilters([{ kind: 'instructor', picked: [{ id: 4, name: 'PJ Perry' }] }, { kind: 'category', picked: [ROPE, YOGA] }]);
+      expect(titles()).toEqual(['PJ Yoga', 'PJ Rope']);
+      expect(notice()).toBeNull();
+      setFilters([jenn, { kind: 'category', picked: [ROPE, YOGA] }]);
+      expect((stack().componentInstance as HwVideoFilterStackComponent).filters()).toEqual(
+        [jenn, { kind: 'category', picked: [ROPE] }] as VideoStackFilter[]);
+      expect(titles()).toEqual(['Jenn Rope']);
+      expect(notice()!.textContent).toBe('Taken out, as no videos match now: Yoga.');
+      expect(notice()!.getAttribute('role')).toBe('status');
+      // With none of its picks left, the filter goes too.
+      setFilters([jenn, { kind: 'category', picked: [YOGA] }]);
+      expect((stack().componentInstance as HwVideoFilterStackComponent).filters()).toEqual([jenn] as VideoStackFilter[]);
+      expect(titles()).toEqual(['Jenn Fabric Draft', 'Jenn Rope']);
+      setFilters([]);
+      expect(notice()).toBeNull();
+    });
+
+    it('offers the choices of the videos listed, drafts as well, and leaves Date to the list', () => {
+      open(FILED);
+      const instance = stack().componentInstance as HwVideoFilterStackComponent;
+      expect(instance.showDate()).toBeFalse();
+      let names: string[] = [];
+      instance.suggest()([{ kind: 'instructor', ids: [3] }], 'category', '', 10)
+        .subscribe(({ items }) => (names = items.map(({ name, count }) => `${name} ${count}`)));
+      expect(names).toEqual(['Fabric 1', 'Rope 1']);
+    });
+  });
+
+  describe('for an instructor who does not manage videos', () => {
+    const JENN = { person_id: 3, name: 'Jenn Bruyer' };
+    const MINE: Partial<ManagedVideo>[] = [
+      { id: 1, title: 'Mine', instructors: [JENN] },
+      { id: 2, title: 'Somebody else\'s', instructors: [{ person_id: 4, name: 'PJ Perry' }] },
+    ];
+
+    it('lists only their videos, each with Edit and Chapters and nothing else', () => {
+      const managed = spyOn(MockVideoAccess.prototype, 'listManagedVideos').and.callThrough();
+      open(MINE, null, 3);
+      expect(managed).not.toHaveBeenCalled();
+      expect(titles()).toEqual(['Mine']);
+      expect(Array.from(rows()[0].querySelectorAll('button')).map((one) => one.textContent!.trim())).toEqual(['Edit', 'Chapters']);
+      expect(button('Add video')).toBeUndefined();
+    });
+
+    it('lists all their videos, however many pages the server gives them in', () => {
+      const many = Array.from({ length: 201 }, (_, index) => ({ id: index + 1, title: `Video ${index + 1}`, instructors: [JENN], added_at: index + 1 }));
+      open(many, null, 3);
+      expect(titles().length).toBe(201);
+      expect(titles()[200]).toBe('Video 1');
+      expect(new Set(titles()).size).toBe(201);
+    });
+
+    it('says so when a later page of their videos could not be loaded, rather than leave some out', () => {
+      const many = Array.from({ length: 101 }, (_, index) => ({ id: index + 1, instructors: [JENN] }));
+      const ask = MockVideoAccess.prototype.listVideoLibraryVideos;
+      spyOn(MockVideoAccess.prototype, 'listVideoLibraryVideos').and.callFake(function (this: MockVideoAccess, query, page, pageSize) {
+        return page === 2 ? throwError(() => ({ status: 500 })) : ask.call(this, query, page, pageSize);
+      });
+      open(many, null, 3);
+      expect(page.textContent).toContain("The videos couldn't be loaded.");
+    });
+
+    it('opens the form for what an instructor may change', () => {
+      open(MINE, null, 3);
+      click('Edit');
+      expect(form().instructorMode()).toBeTrue();
+      expect(form().video()!.id).toBe(1);
+    });
+
+    it('gives the focus to their first video when the form closes, as there is no Add video', async () => {
+      open(MINE, null, 3);
+      document.body.appendChild(page);
+      click('Edit');
+      form().cancelled.emit();
+      fixture.detectChanges();
+      await new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+      expect(document.activeElement).toBe(button('Edit'));
+      page.remove();
+    });
+
+    it('says when their videos could not be loaded', () => {
+      open(MINE, { status: 500 }, 3);
+      expect(page.textContent).toContain("The videos couldn't be loaded.");
+      click('Try again');
+      expect(titles()).toEqual(['Mine']);
+    });
+
+    it('says so when no video has them', () => {
+      open(MINE, null, 9);
+      expect(page.textContent).toContain('None of the videos on the site has you as an instructor.');
+    });
   });
 });

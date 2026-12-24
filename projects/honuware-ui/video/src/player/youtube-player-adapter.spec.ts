@@ -70,6 +70,44 @@ describe('YouTubePlayerAdapter', () => {
     ].map((command) => ({ event: 'command', ...command, id: 1, channel: 'widget' })));
   });
 
+  it('keeps the place to open at until the video plays, as YouTube would start it, and goes there then', () => {
+    frame.load();
+    adapter.openAt(65);
+    expect(frame.commands).not.toContain('seekTo');
+    expect(adapter.state).toBe('unstarted');
+    expect(adapter.currentTime).toBe(65);
+    // YouTube still says it is at the start.
+    frame.report({ currentTime: 0, playerState: 5 });
+    expect(adapter.currentTime).toBe(65);
+    // Started in its own picture, which the page isn't told of beforehand.
+    frame.report({ currentTime: 0, playerState: 1 });
+    expect(frame.info.currentTime).toBe(65);
+    expect(adapter.currentTime).toBe(65);
+    // Only the once.
+    frame.report({ currentTime: 70 });
+    adapter.pause();
+    adapter.play();
+    expect(frame.commands.filter((command) => command === 'seekTo').length).toBe(1);
+    expect(adapter.currentTime).toBe(70);
+  });
+
+  it('goes back to the start of a video that waits to open further on without playing it, and anywhere else at once', () => {
+    frame.load();
+    adapter.openAt(65);
+    adapter.seek(0);
+    expect(frame.commands).not.toContain('seekTo');
+    expect(adapter.currentTime).toBe(0);
+    adapter.play();
+    expect(frame.commands).not.toContain('seekTo');
+
+    frame.load({ playerState: -1, currentTime: 0 });
+    adapter.openAt(65);
+    adapter.seek(30);
+    expect(frame.info.currentTime).toBe(30);
+    expect(adapter.currentTime).toBe(30);
+    expect(frame.commands.filter((command) => command === 'seekTo').length).toBe(1);
+  });
+
   it('says what the frame reports', () => {
     frame.load();
     const states: [number, string][] = [

@@ -1,0 +1,93 @@
+@use '../controls' as controls;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.video-card {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-surface, #ffffff);
+  color: var(--theme-text, #1f2937);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--theme-surface-tint, #f3f4f6);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary, #3f51b5);
+    outline-offset: 2px;
+  }
+}
+
+.video-card__poster {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  background: var(--theme-surface-subtle, #f9fafb);
+  color: var(--theme-text-muted, #4b5563);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  svg {
+    width: 48px;
+    height: 48px;
+    fill: currentColor;
+  }
+}
+
+.video-card__length,
+.video-card__mark {
+  position: absolute;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+}
+
+.video-card__length {
+  right: 8px;
+  // The theme's reversed pair, as it sits on a photo and not on the page.
+  background: var(--theme-inverse-surface, #1f2937);
+  color: var(--theme-on-inverse-surface, #ffffff);
+  font-variant-numeric: tabular-nums;
+}
+
+.video-card__mark {
+  left: 8px;
+  background: var(--theme-primary, #3f51b5);
+  color: var(--theme-on-primary, #ffffff);
+  font-weight: 600;
+}
+
+.video-card__spoken {
+  @include controls.visually-hidden;
+}
+
+.video-card__title {
+  display: block;
+  padding: 12px 12px 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.video-card__about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 0 12px 12px;
+  color: var(--theme-text-muted, #4b5563);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}

@@ -29,12 +29,25 @@ import {
 } from './live.types';
 import {
   CreatedVideoShareLink,
+  InstructorVideoInput,
   ManagedVideo,
+  VideoCategory,
   VideoInput,
   VideoChapterInput,
   VideoChapterKind,
+  VideoInstructor,
+  VideoLibraryGroups,
+  VideoLibraryKind,
+  VideoLibraryQuery,
+  VideoLibrarySuggestions,
+  VideoNext,
   VideoPage,
+  VideoProgress,
+  VideoSavedView,
   VideoShareLink,
+  VideoSummary,
+  VideoTag,
+  VideoTagVideos,
   WatchableVideo,
 } from './video.types';
 
@@ -123,13 +136,37 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess,
   getVideoByShare(token: string): Observable<WatchableVideo> { return this.serialize(() => this.video.getVideoByShare(token)); }
   listManagedVideos(): Observable<ManagedVideo[]> { return this.serialize(() => this.video.listManagedVideos()); }
   createVideo(video: VideoInput): Observable<number> { return this.serialize(() => this.video.createVideo(video)); }
-  updateVideo(id: number, video: VideoInput): Observable<void> { return this.serialize(() => this.video.updateVideo(id, video)); }
+  updateVideo(id: number, video: VideoInput | InstructorVideoInput): Observable<void> { return this.serialize(() => this.video.updateVideo(id, video)); }
   deleteVideo(id: number): Observable<void> { return this.serialize(() => this.video.deleteVideo(id)); }
   listVideoShareLinks(videoId: number): Observable<VideoShareLink[]> { return this.serialize(() => this.video.listVideoShareLinks(videoId)); }
   createVideoShareLink(videoId: number, days: number): Observable<CreatedVideoShareLink> { return this.serialize(() => this.video.createVideoShareLink(videoId, days)); }
   revokeVideoShareLink(id: number): Observable<void> { return this.serialize(() => this.video.revokeVideoShareLink(id)); }
   saveVideoChapters(videoId: number, chapters: VideoChapterInput[]): Observable<void> { return this.serialize(() => this.video.saveVideoChapters(videoId, chapters)); }
   listVideoChapterKinds(): Observable<VideoChapterKind[]> { return this.serialize(() => this.video.listVideoChapterKinds()); }
+  listVideoLibraryGroups(query: VideoLibraryQuery): Observable<VideoLibraryGroups> { return this.serialize(() => this.video.listVideoLibraryGroups(query)); }
+  listVideoLibraryVideos(query: VideoLibraryQuery, page: number, pageSize: number): Observable<VideoPage> { return this.serialize(() => this.video.listVideoLibraryVideos(query, page, pageSize)); }
+  listVideoLibrarySuggestions(query: VideoLibraryQuery, kind: VideoLibraryKind, text: string, limit: number): Observable<VideoLibrarySuggestions> { return this.serialize(() => this.video.listVideoLibrarySuggestions(query, kind, text, limit)); }
+  listContinueWatching(): Observable<VideoSummary[]> { return this.serialize(() => this.video.listContinueWatching()); }
+  listNextVideos(videoId: number, tagId?: number | null): Observable<VideoNext[]> { return this.serialize(() => this.video.listNextVideos(videoId, tagId)); }
+  saveVideoProgress(videoId: number, positionMs: number, durationMs?: number | null): Observable<VideoProgress> { return this.serialize(() => this.video.saveVideoProgress(videoId, positionMs, durationMs)); }
+  markVideoWatched(videoId: number, watched: boolean): Observable<VideoProgress> { return this.serialize(() => this.video.markVideoWatched(videoId, watched)); }
+  saveVideo(videoId: number): Observable<void> { return this.serialize(() => this.video.saveVideo(videoId)); }
+  unsaveVideo(videoId: number): Observable<void> { return this.serialize(() => this.video.unsaveVideo(videoId)); }
+  listSavedVideos(): Observable<VideoSummary[]> { return this.serialize(() => this.video.listSavedVideos()); }
+  listSavedVideoViews(): Observable<VideoSavedView[]> { return this.serialize(() => this.video.listSavedVideoViews()); }
+  saveVideoView(view: { id?: number; name: string; stack: string; search: string }): Observable<number> { return this.serialize(() => this.video.saveVideoView(view)); }
+  deleteVideoView(viewId: number): Observable<void> { return this.serialize(() => this.video.deleteVideoView(viewId)); }
+  listVideoCategories(): Observable<VideoCategory[]> { return this.serialize(() => this.video.listVideoCategories()); }
+  saveVideoCategory(name: string, id?: number): Observable<number> { return this.serialize(() => this.video.saveVideoCategory(name, id)); }
+  reorderVideoCategories(ids: number[]): Observable<void> { return this.serialize(() => this.video.reorderVideoCategories(ids)); }
+  deleteVideoCategory(id: number): Observable<void> { return this.serialize(() => this.video.deleteVideoCategory(id)); }
+  listVideoTags(): Observable<VideoTag[]> { return this.serialize(() => this.video.listVideoTags()); }
+  renameVideoTag(id: number, name: string): Observable<void> { return this.serialize(() => this.video.renameVideoTag(id, name)); }
+  mergeVideoTags(id: number, intoId: number): Observable<void> { return this.serialize(() => this.video.mergeVideoTags(id, intoId)); }
+  deleteVideoTag(id: number): Observable<void> { return this.serialize(() => this.video.deleteVideoTag(id)); }
+  listVideoInstructorChoices(): Observable<VideoInstructor[]> { return this.serialize(() => this.video.listVideoInstructorChoices()); }
+  listVideoTagVideos(tagId: number): Observable<VideoTagVideos> { return this.serialize(() => this.video.listVideoTagVideos(tagId)); }
+  saveVideoTagOrder(tagId: number, videoIds: number[] | null): Observable<void> { return this.serialize(() => this.video.saveVideoTagOrder(tagId, videoIds)); }
 
   // --- LiveAccess ---
   listLiveSessions(): Observable<LiveSessionSummary[]> { return this.serialize(() => this.live.listLiveSessions()); }
