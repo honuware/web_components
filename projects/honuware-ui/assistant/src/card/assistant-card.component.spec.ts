@@ -38,6 +38,16 @@ describe('AssistantCardComponent', () => {
       .toBe(element.querySelector('h3')!.id);
   });
 
+  it('keeps the line breaks of a text the server sends as one', () => {
+    const height = (words: string) =>
+      render({}, { title: 'Send it', lines: [words] }).element
+        .querySelector('.assistant-card__line')!.getBoundingClientRect().height;
+    const one = height('Kind');
+    expect(one).toBeGreaterThan(0);
+    // Five short lines, one of them blank: they'd fit on one line without their breaks.
+    expect(height('Kind\nPage\nWords\n\nFrom')).toBeCloseTo(5 * one, 0);
+  });
+
   it('leaves out the headings with nothing under them', () => {
     expect(render().element.querySelectorAll('p:not(:empty), ul, blockquote').length).toBe(0);
   });

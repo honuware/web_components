@@ -108,7 +108,7 @@ export class HelpdeskComponent {}
 - **CSS variables,** each with a default: `--assistant-panel-z` (200: above sticky bars, below menus), `--assistant-sheet-z` (1050: the phone's sheet, over the header), and `--assistant-launcher-bottom` and `--assistant-launcher-right` (16px), to keep the button clear of a bar along the bottom.
 - **Icons** need the Material Icons font, as the sign-in pages do.
 
-A link in a reply is a link only when `GET /api/assistant/routes` lists its page for this person; any other is plain text, and so is all HTML. A confirm card shows `title`, and where the server sends them `lines`, `affected`, `unaffected`, `notifies` (lists of text) and `message`. A cart action is `{ type: 'add_to_cart', lines: [...] }`, its lines for the app's cart adapter to read.
+A link in a reply is a link only when `GET /api/assistant/routes` lists its page for this person; any other is plain text, and so is all HTML. A confirm card shows `title`, and where the server sends them `lines`, `affected`, `unaffected`, `notifies` (lists of text) and `message`. Line breaks inside a text of `lines` and in `message` are kept. A cart action is `{ type: 'add_to_cart', lines: [...] }`, its lines for the app's cart adapter to read.
 
 ## Theming
 
