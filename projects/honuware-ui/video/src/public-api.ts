@@ -8,6 +8,7 @@
  * `hw-` prefix.
  */
 export { HwVideoPlayerComponent } from './player/video-player.component';
+export type { VideoPosition } from './player/video-player.component';
 export { HwVideoListComponent } from './video-list/video-list.component';
 export { HwVideoWatchComponent } from './video-watch/video-watch.component';
 export { HwVideoManageComponent } from './video-manage/video-manage.component';
@@ -42,3 +43,5 @@ export type { VideoStackFilter, VideoStackSuggest } from './video-filter-stack/v
 export { HwVideoLibraryComponent } from './video-library/video-library.component';
 export { HwVideoCategoriesComponent } from './video-categories/video-categories.component';
 export { HwVideoTagsComponent } from './video-tags/video-tags.component';
+export { HwVideoContinueComponent } from './video-continue/video-continue.component';
+export { HwVideoSavedComponent } from './video-saved/video-saved.component';

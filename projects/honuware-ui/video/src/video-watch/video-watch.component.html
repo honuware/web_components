@@ -1,13 +1,46 @@
 @if (video(); as video) {
   <article class="video-watch">
     <h1 class="video-watch__title">{{ video.title }}</h1>
+    @if (personal() && resumedAt() !== null) {
+      <p class="video-watch__resume" role="status">
+        Picking up at {{ resumedText() }}.
+        <button mat-stroked-button type="button" (click)="startOver()">Start over</button>
+      </p>
+    }
     <hw-video-player
       [playback]="video.playback"
       [title]="video.title"
       [posterUrl]="posterUrl()"
       [showCaptions]="showCaptions()"
       [chapters]="video.chapters"
+      [startAt]="personal() ? (resumedAt() ?? 0) : 0"
+      (position)="onPosition(video, $event)"
     />
+    @if (personal()) {
+      <div class="video-watch__actions">
+        <button mat-stroked-button type="button" (click)="toggleSaved(video)">{{ saved() ? 'Remove from Saved' : 'Save' }}</button>
+        <button mat-stroked-button type="button" (click)="toggleWatched(video)">
+          {{ watched() ? 'Mark as not watched' : 'Mark as watched' }}
+        </button>
+      </div>
+      <p class="video-watch__status" aria-live="polite">{{ status() }}</p>
+      @if (actionProblem()) {
+        <p class="video-watch__error" role="alert">{{ actionProblem() }}</p>
+      }
+      @if (next().length > 0) {
+        <ul class="video-watch__next" aria-label="Next videos">
+          @for (one of next(); track one.tag.id) {
+            <li>
+              <a [routerLink]="[watchPage(), one.video.id]" [queryParams]="{ tag: one.tag.id }">
+                <!-- The space is for a screen reader, which reads the two as one name. -->
+                <span class="video-watch__next-tag">Next in {{ one.tag.name }}</span>&ngsp;
+                <span class="video-watch__next-title">{{ one.video.title }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    }
     @if (video.description) {
       <p class="video-watch__description">{{ video.description }}</p>
     }

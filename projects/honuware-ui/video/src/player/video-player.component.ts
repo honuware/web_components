@@ -3,12 +3,15 @@ import {
   Component,
   ElementRef,
   NgZone,
+  OnDestroy,
   ViewEncapsulation,
   booleanAttribute,
   computed,
   effect,
   inject,
   input,
+  numberAttribute,
+  output,
   signal,
   untracked,
   viewChild,
@@ -52,7 +55,7 @@ const ARROW_KEY_SECONDS = 5;
   styleUrls: ['./video-player.component.scss'],
   host: { '(document:fullscreenchange)': 'readFullScreen()' },
 })
-export class HwVideoPlayerComponent {
+export class HwVideoPlayerComponent implements OnDestroy {
   readonly playback = input.required<PlaybackDescriptor | null>();
   /** What the video is called, for people using a screen reader. */
   readonly title = input('Video');
@@ -74,6 +77,14 @@ export class HwVideoPlayerComponent {
    * change while the video plays, without restarting it.
    */
   readonly live = input(false, { transform: booleanAttribute });
+  /** The second to open at, for somebody who had started the video before. Read when the video is ready. */
+  readonly startAt = input(0, { transform: numberAttribute });
+  /**
+   * How far the viewer has got: about every 15 seconds while it plays, when it
+   * pauses or ends, and on leaving. Only with the player's own controls. Whoever
+   * listens decides whether to keep it; nothing here waits for them.
+   */
+  readonly position = output<VideoPosition>();
 
   // Compared by what it plays, so a page that asks the server again and gets an
   // equal descriptor doesn't restart the video.
@@ -248,6 +259,58 @@ export class HwVideoPlayerComponent {
     this.fullScreen.set(!!document.fullscreenElement && document.fullscreenElement === this.root()?.nativeElement);
   }
 
+  /** Moves the video to `seconds`, as **Start over** does with 0. */
+  seekTo(seconds: number): void {
+    this.seek(seconds);
+  }
+
+  ngOnDestroy(): void {
+    // Leaving the page. The outputs are still alive here, which they aren't when the video is taken away after.
+    this.report(this.adapter(), true);
+    this.gone = true;
+  }
+
+  /** Tells the page where the video is, unless it has been told so already. */
+  private report(adapter: VideoPlayerAdapter | null, now: boolean): void {
+    if (!adapter || this.gone || this.live() || !this.watching) {
+      return;
+    }
+    const positionMs = Math.round(adapter.currentTime * 1000);
+    if (positionMs === this.reportedMs || (!now && Date.now() - this.reportedAt < REPORT_EVERY_MS)) {
+      return;
+    }
+    this.reportedMs = positionMs;
+    this.reportedAt = Date.now();
+    const durationMs = adapter.duration > 0 ? Math.round(adapter.duration * 1000) : null;
+    this.zone.run(() => this.position.emit({ positionMs, durationMs }));
+  }
+
+  /** What each of the video's events means for the position: where to open, and when to tell the page. */
+  private follow(adapter: VideoPlayerAdapter): void {
+    if (adapter.ready && !this.opened) {
+      this.opened = true;
+      const startAt = this.startAt();
+      if (startAt > 0 && (adapter.duration <= 0 || startAt < adapter.duration)) {
+        adapter.seek(startAt);
+      }
+    }
+    const playing = adapter.state === 'playing';
+    if (playing && !this.watching) {
+      // The 15 seconds start when it starts playing.
+      this.watching = true;
+      this.reportedAt = Date.now();
+    }
+    this.report(adapter, !playing && this.wasPlaying);
+    this.wasPlaying = playing || (this.wasPlaying && adapter.state === 'buffering');
+  }
+
+  private watching = false;
+  private wasPlaying = false;
+  private opened = false;
+  private gone = false;
+  private reportedMs = -1;
+  private reportedAt = 0;
+
   private seek(seconds: number): void {
     const latest = this.duration() > 0 ? this.duration() : seconds;
     this.adapter()?.seek(Math.max(0, Math.min(seconds, latest)));
@@ -261,12 +324,20 @@ export class HwVideoPlayerComponent {
         this.failedSource.set(source);
       } else {
         this.read(adapter);
+        this.follow(adapter);
       }
     });
+    this.watching = this.wasPlaying = this.opened = false;
+    this.reportedMs = -1;
+    const onPageHide = () => this.report(adapter, true);
+    window.addEventListener('pagehide', onPageHide);
     host.replaceChildren(element);
     this.adapter.set(adapter);
     this.read(adapter);
     return () => {
+      // Another video takes its place: this one is left.
+      this.report(adapter, true);
+      window.removeEventListener('pagehide', onPageHide);
       subscription?.unsubscribe();
       adapter?.destroy();
       host.replaceChildren();
@@ -308,6 +379,14 @@ export class HwVideoPlayerComponent {
     this.currentTime.set(adapter?.currentTime ?? 0);
   }
 }
+
+/** Where a video is, and how long it is when that is known. */
+export interface VideoPosition {
+  positionMs: number;
+  durationMs: number | null;
+}
+
+const REPORT_EVERY_MS = 15_000;
 
 function playableSource(playback: PlaybackDescriptor | null): PlayableSource | null {
   if (playback?.kind === 'youtube' && isYouTubeVideoId(playback.youtube_id)) {

@@ -1,0 +1,24 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.video-continue__heading {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+}
+
+// One row, which scrolls sideways when there are more than fit.
+.video-continue__videos {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0 0 8px;
+  overflow-x: auto;
+  list-style: none;
+
+  > li {
+    flex: 0 0 min(240px, 80%);
+    min-width: 0;
+  }
+}

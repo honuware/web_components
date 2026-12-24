@@ -62,6 +62,93 @@ describe('HwVideoPlayerComponent', () => {
         return player;
       }
 
+      describe('how far the viewer has got', () => {
+        let said: { positionMs: number; durationMs: number | null }[];
+        function watch(inputs: Record<string, unknown> = {}): FakeYouTubeFrame | FakeVideoElement {
+          jasmine.clock().install();
+          jasmine.clock().mockDate(new Date(2026, 0, 1));
+          said = [];
+          show(playback, { title: 'Foot Locks', ...inputs });
+          fixture.componentInstance.position.subscribe((position) => said.push(position));
+          const player = made(media);
+          if (player instanceof FakeYouTubeFrame) {
+            player.load({ duration: 120 });
+          } else {
+            player.load(120);
+          }
+          fixture.detectChanges();
+          return player;
+        }
+        afterEach(() => jasmine.clock().uninstall());
+
+        it('is told about every 15 seconds while the video plays', () => {
+          const player = watch();
+          expect(said).toEqual([]);
+          click('Play');
+          jasmine.clock().tick(14_000);
+          player.playTo(14);
+          expect(said).toEqual([]);
+          jasmine.clock().tick(1_000);
+          player.playTo(15);
+          expect(said).toEqual([{ positionMs: 15_000, durationMs: 120_000 }]);
+          jasmine.clock().tick(5_000);
+          player.playTo(20);
+          expect(said.length).toBe(1);
+          jasmine.clock().tick(10_000);
+          player.playTo(30);
+          expect(said[1]).toEqual({ positionMs: 30_000, durationMs: 120_000 });
+        });
+
+        it('is told on pause and at the end, once each', () => {
+          const player = watch();
+          click('Play');
+          player.playTo(7);
+          click('Pause');
+          expect(said).toEqual([{ positionMs: 7_000, durationMs: 120_000 }]);
+          // Nothing moved, so there is nothing new to say.
+          window.dispatchEvent(new Event('pagehide'));
+          expect(said.length).toBe(1);
+          click('Play');
+          player.end();
+          expect(said[said.length - 1]).toEqual({ positionMs: 120_000, durationMs: 120_000 });
+        });
+
+        it('is told on leaving: when the tab goes, and when the page does', () => {
+          const player = watch();
+          click('Play');
+          player.playTo(4);
+          window.dispatchEvent(new Event('pagehide'));
+          expect(said).toEqual([{ positionMs: 4_000, durationMs: 120_000 }]);
+          player.playTo(9);
+          fixture.destroy();
+          expect(said[1]).toEqual({ positionMs: 9_000, durationMs: 120_000 });
+          expect(said.length).toBe(2);
+        });
+
+        it('says nothing of a video nobody played', () => {
+          watch();
+          window.dispatchEvent(new Event('pagehide'));
+          fixture.destroy();
+          expect(said).toEqual([]);
+        });
+
+        it('opens where the viewer left off, and goes back to the start when asked', () => {
+          const player = watch({ startAt: 65 });
+          expect(fixture.componentInstance.adapter()!.currentTime).toBe(65);
+          fixture.componentInstance.seekTo(0);
+          expect(fixture.componentInstance.adapter()!.currentTime).toBe(0);
+          // Only the once: what the video says next doesn't send it back.
+          player.playTo(3);
+          expect(fixture.componentInstance.adapter()!.currentTime).toBe(3);
+          expect(said).toEqual([]);
+        });
+
+        it('opens at the start when the place to open at is past the end', () => {
+          watch({ startAt: 500 });
+          expect(fixture.componentInstance.adapter()!.currentTime).toBe(0);
+        });
+      });
+
       it('waits for the player before its controls work', () => {
         show(playback);
         expect(button('Play').disabled).toBeTrue();

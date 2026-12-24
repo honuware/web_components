@@ -1,0 +1,53 @@
+@if (signedIn()) {
+  <div class="video-saved">
+    <p class="video-saved__status" aria-live="polite">{{ status() }}</p>
+    @if (problem()) {
+      <p class="video-saved__error" role="alert">{{ problem() }}</p>
+    }
+    @if (loadFailed()) {
+      <p class="video-saved__error" role="alert">What you saved couldn't be loaded.</p>
+      <button type="button" (click)="load()">Try again</button>
+    } @else if (saved(); as all) {
+      <h2 class="video-saved__heading" tabindex="-1">Saved videos</h2>
+      @if (all.videos.length === 0) {
+        <p class="video-saved__empty">No saved videos yet. Open a video and choose Save.</p>
+      } @else {
+        <ul class="video-saved__videos" aria-label="Saved videos">
+          @for (video of all.videos; track video.id) {
+            <li>
+              <hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" />
+              <button type="button" [attr.aria-label]="'Remove ' + video.title + ' from Saved'" (click)="remove(video)">Remove</button>
+            </li>
+          }
+        </ul>
+      }
+
+      <h2 class="video-saved__heading video-saved__views-heading" tabindex="-1">Saved views</h2>
+      @if (all.views.length === 0) {
+        <p class="video-saved__empty">No saved views yet. Set up filters on the videos page and choose Save this view.</p>
+      } @else {
+        <ul class="video-saved__views" aria-label="Saved views">
+          @for (view of all.views; track view.id) {
+            <li [attr.data-view]="view.id">
+              @if (renaming() === view.id) {
+                <form (submit)="rename($event, view, renamed.value)">
+                  <input #renamed type="text" [attr.aria-label]="'New name for ' + view.name" [value]="view.name" maxlength="100" autocomplete="off" />
+                  <button type="submit">Save</button>
+                  <button type="button" (click)="stopRenaming(view)">Cancel</button>
+                </form>
+              } @else {
+                <a class="video-saved__view" [routerLink]="libraryPage()" [queryParams]="paramsOf(view)">{{ view.name }}</a>
+                <span class="video-saved__actions">
+                  <button type="button" data-action="rename" [attr.aria-label]="'Rename ' + view.name" (click)="startRenaming(view)">Rename</button>
+                  <button type="button" [attr.aria-label]="'Delete ' + view.name" (click)="deleteView(view)">Delete</button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      <p class="video-saved__empty" role="status">Loading what you saved…</p>
+    }
+  </div>
+}
