@@ -482,6 +482,19 @@ describe('HwVideoLibraryComponent', () => {
     expect(groups().length).toBe(2);
   });
 
+  it('shows the videos of a group again when Back undoes the date that could not be loaded', async () => {
+    await start('/?stack=category:1,2');
+    await toggle('Rope');
+    access.failNextWith = { status: 500 };
+    await pick('Year', '2026', group('Rope'));
+    expect(group('Rope').querySelector('[role=alert]')!.textContent).toBe("Rope couldn't be loaded.");
+    await back();
+    expect(address()).toBe('/?stack=category:1,2&open=1');
+    expect(group('Rope').querySelector('[role=alert]')).toBeNull();
+    expect(dateOf('Year', group('Rope'))!.value).toBe('');
+    expect(titles(group('Rope')).length).toBe(4);
+  });
+
   it('says so when there are no videos at all', async () => {
     await start('/', {}, { videos: [] });
     expect(page.textContent).toContain('No videos yet.');

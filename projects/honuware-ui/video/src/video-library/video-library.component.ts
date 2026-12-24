@@ -520,6 +520,8 @@ export class HwVideoLibraryComponent implements OnInit {
 
   private setDate(node: LibraryNode, date: DateChoice): void {
     node.date.set(date);
+    // Both questions are asked again, so a failure of the ones before is over.
+    node.failed.set(false);
     // The root is always open, and so is a group that opened by itself: only a date puts them in the address.
     if (date.year === null && (node.path.length === 0 || node.single)) {
       this.openState.delete(node.key);
