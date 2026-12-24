@@ -4,4 +4,10 @@ What an app has to know, or change, when it takes a new version of `@honuware/ui
 
 ## Unreleased
 
+- **Finding videos (0.11.0).** New in `@honuware/ui/video`: `hw-video-library` (the stack of filters, with `hw-video-filter-stack`, `hw-video-filter` and `hw-video-card`), `hw-video-continue`, `hw-video-saved`, `hw-video-categories` and `hw-video-tags`. They need a server with honuware's video library routes. Nothing changes for an app that doesn't use them, except as below.
+- **`VideoAccess` has new methods** (the library's questions, progress, saved videos and views, categories, tags and a tag's order). **If your app has its own implementation of `VideoAccess`, add them when you upgrade,** or it won't compile. `MockVideoAccess` has them all.
+- **`hw-video-watch` and `hw-video-saved` link with the router**, as `hw-video-list` does. A spec that shows `hw-video-watch` now needs `provideRouter([])`.
+- **`hw-video-watch` takes `signedIn`.** With it, the page keeps how far somebody got, opens where they left off, and shows **Save**, **Mark as watched** and **Next in**. Without it nothing changes and nothing is sent.
+- **`hw-video-form` has Instructors, Category and Tags** when the server has them, and `hw-video-manage` has a filter stack above its list. `VideoSummary` gains optional `instructors`, `category`, `tags`, `added_at`, `saved`, `finished` and `position_ms`.
+
 - **`hw-video-watch`'s messages are headings.** When it can't show a video ("This video isn't available.", "The video couldn't be loaded.", "Too many tries. …"), the message is now the page's `h1`, as the video's title is when it can. **If your app adds a heading of its own for that case, remove it when you upgrade,** or the page has two `h1`s. If your app styles `.video-watch__title`, style `.video-watch__message` too.
