@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ApplicationRef } from '@angular/core';
+import { ComponentFixture, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 import { LoginComponent } from './login.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -9,6 +10,7 @@ import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes, DEFAULT_AUTH_ROUTES } from '../auth-routes';
 import { REMEMBERED_RETURN_URL_KEY } from '../remembered-return-url';
 import { AuthAccess, UserInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
+import { ToastService } from '@honuware/ui/foundation';
 
 describe('LoginComponent', () => {
   let fixture: ComponentFixture<LoginComponent>;
@@ -163,6 +165,84 @@ describe('LoginComponent', () => {
     fillAndSubmitLogin();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
     expect(fixture.componentInstance.signingIn).toBeFalse();
+  });
+
+  // VerifyComponent sends somebody here with "Email verified — please log in.",
+  // which stays five seconds: signing in sooner took it to the next page. These
+  // use the real toast, and look at what is on the screen.
+  describe('a toast still showing', () => {
+    const VERIFIED = 'Email verified — please log in.';
+
+    function toastsShowing(): string[] {
+      return Array.from(document.querySelectorAll('mat-snack-bar-container'))
+        .map((toast) => toast.textContent ?? '');
+    }
+
+    /** Lets a toast come or go, in far less than the five seconds it stays. */
+    function settle(): void {
+      TestBed.inject(ApplicationRef).tick();
+      tick(500);
+      TestBed.inject(ApplicationRef).tick();
+    }
+
+    function showVerifiedToast(): void {
+      TestBed.inject(ToastService).success(VERIFIED);
+      settle();
+      expect(toastsShowing()).toEqual([jasmine.stringContaining(VERIFIED)]);
+    }
+
+    /** Signs in, and answers whether the toast was dismissed before the page changed. */
+    function signInAndSettle(): boolean {
+      const dismiss = spyOn(TestBed.inject(ToastService), 'dismiss').and.callThrough();
+      let dismissedFirst = false;
+      (router.navigateByUrl as jasmine.Spy).and.callFake(() => {
+        dismissedFirst = dismiss.calls.any();
+        return Promise.resolve(true);
+      });
+      fillAndSubmitLogin();
+      settle();
+      return dismissedFirst;
+    }
+
+    it('is gone once they are signed in, before the next page', fakeAsync(() => {
+      setup('/my/account');
+      showVerifiedToast();
+
+      expect(signInAndSettle()).toBeTrue();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/my/account');
+      expect(toastsShowing()).toEqual([]);
+      flush();
+    }));
+
+    it('is gone before the must-change-password page too', fakeAsync(() => {
+      setup('/my/account');
+      authAccess.getUserInfo.and.returnValue(of({ ...DEFAULT_USER, must_change_password: true }));
+      showVerifiedToast();
+
+      expect(signInAndSettle()).toBeTrue();
+
+      expect(router.navigateByUrl)
+        .toHaveBeenCalledOnceWith(DEFAULT_AUTH_ROUTES.mustChangePasswordPath);
+      expect(toastsShowing()).toEqual([]);
+      flush();
+    }));
+
+    it('gives way to the error when sign-in is refused, which stays', fakeAsync(() => {
+      setup();
+      authAccess.login.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+      const error = spyOn(TestBed.inject(ToastService), 'error').and.callThrough();
+      showVerifiedToast();
+
+      signInAndSettle();
+
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledTimes(1);
+      const message = error.calls.mostRecent().args[0];
+      expect(message).toBeTruthy();
+      expect(toastsShowing()).toEqual([jasmine.stringContaining(message)]);
+      flush();  // its five seconds
+    }));
   });
 
   // The login page ships in @honuware/ui/auth — it must carry no studio
