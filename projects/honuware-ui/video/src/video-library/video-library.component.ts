@@ -202,7 +202,7 @@ export class HwVideoLibraryComponent implements OnInit {
         }
       }
     } else {
-      this.openState.set(node.key, this.openState.get(node.key) ?? NO_DATE);
+      this.recordOpen(node);
       this.openNode(node);
     }
     this.writeAddress(false);
@@ -441,6 +441,16 @@ export class HwVideoLibraryComponent implements OnInit {
     if (!node.loaded) {
       this.loadNode(node);
     }
+  }
+
+  /** Puts a group among the open ones as it shows: with the date it kept while it was closed, and what is open under it. */
+  private recordOpen(node: LibraryNode): void {
+    const date = node.date();
+    // One that opens by itself is in the address only for its date.
+    if (date.year !== null || !node.single) {
+      this.openState.set(node.key, date);
+    }
+    (node.children() ?? []).filter((child) => child.open()).forEach((child) => this.recordOpen(child));
   }
 
   private loadNode(node: LibraryNode): void {

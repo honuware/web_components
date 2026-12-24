@@ -561,6 +561,36 @@ describe('HwVideoLibraryComponent', () => {
     expect(view()).toBe(before);
   });
 
+  it('has a group that was closed and opened again in the address as it shows, with its date', async () => {
+    await start('/?stack=instructor:3,4');
+    await toggle('Jenn Bruyer');
+    await pick('Year', '2026', group('Jenn Bruyer'));
+    await toggle('Jenn Bruyer');
+    expect(address()).toBe('/?stack=instructor:3,4');
+    await toggle('Jenn Bruyer');
+    expect(dateOf('Year', group('Jenn Bruyer'))!.value).toBe('2026');
+    expect(address()).toBe('/?stack=instructor:3,4&open=3@2026');
+    const before = view();
+    fixture.destroy();
+    await create();
+    expect(view()).toBe(before);
+  });
+
+  it('has the groups that are open under one closed and opened again in the address too', async () => {
+    await start('/?stack=instructor:3,4;category:1,2');
+    await toggle('Jenn Bruyer');
+    await toggle('Jenn Bruyer', 'Rope');
+    await pick('Year', '2025', group('Jenn Bruyer', 'Rope'));
+    await toggle('Jenn Bruyer');
+    await toggle('Jenn Bruyer');
+    expect(titles()).toEqual(['Jenn Rope Old']);
+    expect(address()).toBe('/?stack=instructor:3,4;category:1,2&open=3_3.1@2025');
+    const before = view();
+    fixture.destroy();
+    await create();
+    expect(view()).toBe(before);
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });
