@@ -616,6 +616,29 @@ describe('HwVideoLibraryComponent', () => {
     expect(page.querySelector('.video-stack__kinds')!.textContent).toContain('Tag');
   });
 
+  it('says when a filter with nothing picked has more choices than it can group by', async () => {
+    const tagged = (count: number) => Array.from({ length: count }, (_, index) => ({
+      id: index + 1, title: `Video ${index + 1}`, tags: [{ id: index + 1, name: `Tag ${index + 1}` }],
+    }));
+    await start('/?stack=tag', {}, { videos: tagged(25) });
+    const limited = () => page.querySelector('.video-library__limited');
+    expect(groups().length).toBe(20);
+    expect(limited()!.getAttribute('role')).toBe('status');
+    expect(limited()!.textContent).toBe(
+      'Tag has 25 choices. Only videos with one of its 20 most used are shown and counted. Pick choices in the filter to see the others.');
+    // One that was missing, once it's picked.
+    await router.navigateByUrl('/?stack=tag:25');
+    await settle();
+    expect(titles()).toEqual(['Video 25']);
+    expect(limited()).toBeNull();
+    // With twenty, every one is a group.
+    access.videos = access.videos.filter(({ id }) => id <= 20);
+    await router.navigateByUrl('/?stack=tag');
+    await settle();
+    expect(groups().length).toBe(20);
+    expect(limited()).toBeNull();
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });

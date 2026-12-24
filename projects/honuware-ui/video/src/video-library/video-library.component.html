@@ -22,6 +22,9 @@
   @if (notice()) {
     <p class="video-library__notice" role="status">{{ notice() }}</p>
   }
+  @if (limited()) {
+    <p class="video-library__limited" role="status">{{ limited() }}</p>
+  }
   <!-- Always here, so a new count is read out once, when it changes. -->
   <p class="video-library__count" aria-live="polite" aria-atomic="true">{{ countText() }}</p>
 

@@ -46,6 +46,8 @@ interface SettledLevel {
   picked: VideoNamedId[];
   /** What the server is asked with: the picks, or every choice for a filter with nothing picked. */
   ids: number[];
+  /** How many choices there are, for a filter with nothing picked: more than `ids` when the server takes no more. */
+  total?: number;
 }
 
 /** A group on the page: one choice of a filter, under the groups opened above it. The root is the whole library. */
@@ -124,6 +126,8 @@ export class HwVideoLibraryComponent implements OnInit {
   protected readonly failed = signal(false);
   /** Choices taken out because an earlier filter changed. */
   protected readonly notice = signal('');
+  /** Filters that can't group by every choice they have, as the server takes only so many. */
+  protected readonly limited = signal('');
   /** How many videos the stack and the search leave; read out once when it changes. */
   protected readonly countText = signal('');
   protected readonly naming = signal(false);
@@ -348,6 +352,9 @@ export class HwVideoLibraryComponent implements OnInit {
         }
         this.addressStack = formatVideoStack(filters.map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) })));
         this.notice.set(dropped.length > 0 ? `Taken out, as no videos match now: ${dropped.join(', ')}.` : '');
+        this.limited.set(settled.filter(({ ids, total }) => total !== undefined && total > ids.length).map(({ kind, ids, total }) =>
+          `${VIDEO_STACK_LABELS[kind]} has ${total} choices. Only videos with one of its ${ids.length} most used are shown and counted. `
+          + 'Pick choices in the filter to see the others.').join(' '));
         this.openState = open;
         this.settled.next(this.effective);
         this.buildTree();
@@ -357,6 +364,7 @@ export class HwVideoLibraryComponent implements OnInit {
         // What a search or a saved view is then of.
         this.addressStack = fromAddress ?? formatVideoStack(levels);
         this.root.set(null);
+        this.limited.set('');
         this.failed.set(true);
         this.settled.next(levels);
       },
@@ -374,14 +382,14 @@ export class HwVideoLibraryComponent implements OnInit {
       return next(kind === 'unwatched' && !this.signedIn() ? null : { kind, picked: [], ids: [] });
     }
     const left = formatVideoStack(settled);
-    // Nothing picked: it groups by every choice the filters before it leave.
+    // Nothing picked: it groups by every choice the filters before it leave, up to the most the server takes.
     const everyChoice = () => this.access.listVideoLibrarySuggestions({ stack: left }, kind, '', MAX_STACK_CHOICES).pipe(
-      switchMap(({ items }) => {
+      switchMap(({ items, total }) => {
         items.forEach(({ id, name }) => this.names.set(`${kind}:${id}`, name));
         if (items.length === 0) {
           dropped.push(VIDEO_STACK_LABELS[kind]);
         }
-        return next(items.length > 0 ? { kind, picked: [], ids: items.map(({ id }) => id) } : null);
+        return next(items.length > 0 ? { kind, picked: [], ids: items.map(({ id }) => id), total } : null);
       }));
     if (ids.length === 0) {
       return everyChoice();
