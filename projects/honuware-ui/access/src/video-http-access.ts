@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { HONUWARE_API_BASE } from './api-base';
+import { SIGNING_OUT_CAN_WAIT } from './signed-out';
 import { VideoAccess } from './video-access';
 import {
   CreatedVideoShareLink,
@@ -122,9 +123,10 @@ export class VideoHttpAccess implements VideoAccess {
   }
 
   saveVideoProgress(videoId: number, positionMs: number, durationMs?: number | null): Observable<VideoProgress> {
+    // The page sends this by itself while the video plays, which a session that has ended mustn't stop.
     return this.post<VideoProgress>('video_progress', {
       video_id: videoId, position_ms: Math.round(positionMs), ...(durationMs ? { duration_ms: Math.round(durationMs) } : {}),
-    });
+    }, new HttpContext().set(SIGNING_OUT_CAN_WAIT, true));
   }
 
   markVideoWatched(videoId: number, watched: boolean): Observable<VideoProgress> {
@@ -209,8 +211,8 @@ export class VideoHttpAccess implements VideoAccess {
     return this.get<{ items: T[] }>(route, params).pipe(map((answer) => answer.items));
   }
 
-  private post<T>(route: string, body: unknown): Observable<T> {
-    return this.http.post<T>(`${this.base}/${route}`, body, { withCredentials: true });
+  private post<T>(route: string, body: unknown, context?: HttpContext): Observable<T> {
+    return this.http.post<T>(`${this.base}/${route}`, body, { withCredentials: true, context });
   }
 }
 

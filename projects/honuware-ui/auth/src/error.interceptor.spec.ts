@@ -14,7 +14,7 @@ import { Router } from '@angular/router';
 
 import { ErrorInterceptor, ParsedHttpErrorResponse } from './error.interceptor';
 import { AuthService } from './auth.service';
-import { ErrorTypes, HONUWARE_AUTH_ACCESS, LiveHttpAccess, ProblemDetails, UserInfo } from '@honuware/ui/access';
+import { ErrorTypes, HONUWARE_AUTH_ACCESS, LiveHttpAccess, ProblemDetails, UserInfo, VideoHttpAccess } from '@honuware/ui/access';
 import { AUTH_ROUTES, AuthRoutes, DEFAULT_AUTH_ROUTES } from './auth-routes';
 
 describe('ErrorInterceptor', () => {
@@ -292,6 +292,30 @@ describe('ErrorInterceptor', () => {
     flushError('/api/live_participation/3', signedOut, 401);
     expect(errors).toBe(1);
     expect(routerSpy.navigate).not.toHaveBeenCalled();
+  });
+
+  it('leaves somebody signed in and where they are when the place in their video cannot be saved', () => {
+    configure('/videos/7');
+    const videos = TestBed.inject(VideoHttpAccess);
+    const errors: number[] = [];
+    const save = () => videos.saveVideoProgress(7, 15000).subscribe({ error: ({ status }) => errors.push(status) });
+    save();
+    flushError('/api/video_progress', signedOut, 401);
+    answerRemember(false);
+    save();
+    flushError('/api/video_progress', problem(ErrorTypes.SESSION_EXPIRED, 401), 401);
+    answerRemember(true);
+    flushError('/api/video_progress', signedOut, 401);
+    expect(errors).toEqual([401, 401]);
+    expect(authService.authData.isAuth).toBeTrue();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+
+    // What they ask for themselves still sends them to Log In.
+    videos.saveVideo(7).subscribe({ error: () => undefined });
+    flushError('/api/video_save', signedOut, 401);
+    answerRemember(false);
+    expect(authService.authData.isAuth).toBeFalse();
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/login'], { queryParams: { returnUrl: '/videos/7' } });
   });
 
   // --- Everything else passes straight through --------------------------
