@@ -681,6 +681,32 @@ describe('HwVideoLibraryComponent', () => {
     expect(groups()).toEqual(JSON.parse(before).groups);
   });
 
+  it('takes the count off the page when a change of the filters fails, and a search from there tries again', async () => {
+    await start('/?stack=category:1,2');
+    const count = () => page.querySelector('.video-library__count')!.textContent;
+    const search = async (text: string) => {
+      page.querySelector<HTMLInputElement>('input[type=search]')!.value = text;
+      page.querySelector('form[role=search]')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await settle();
+    };
+    expect(count()).toBe('7 videos');
+    access.failNextWith = { status: 500 };
+    await click('Remove Fabric');
+    expect(page.querySelector('[role=alert]')!.textContent).toBe("The videos couldn't be loaded.");
+    expect(count()).toBe('');
+
+    // Still failing: no count of the stack before with the new search.
+    access.failNextWith = { status: 500 };
+    await search('march');
+    expect(page.querySelector('[role=alert]')).not.toBeNull();
+    expect(count()).toBe('');
+
+    await search('may');
+    expect(page.querySelector('[role=alert]')).toBeNull();
+    expect(count()).toBe('1 video');
+    expect(address()).toBe('/?stack=category:1&q=may');
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });

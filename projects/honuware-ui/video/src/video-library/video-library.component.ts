@@ -201,11 +201,18 @@ export class HwVideoLibraryComponent implements OnInit {
   protected submitSearch(event: Event, text: string): void {
     event.preventDefault();
     const search = text.trim().slice(0, MAX_SEARCH_LENGTH);
-    if (search !== this.search()) {
-      this.search.set(search);
-      this.buildTree();
-      this.writeAddress(false);
+    if (search === this.search()) {
+      return;
     }
+    this.search.set(search);
+    if (this.asked && this.failed()) {
+      // There are no filters to search with until the ones that failed are settled: try them again.
+      this.writeAddress(false);
+      this.setStack({ ...this.asked, push: false });
+      return;
+    }
+    this.buildTree();
+    this.writeAddress(false);
   }
 
   protected toggle(node: LibraryNode): void {
@@ -363,7 +370,11 @@ export class HwVideoLibraryComponent implements OnInit {
       error: () => {
         // What a search or a saved view is then of.
         this.addressStack = fromAddress ?? formatVideoStack(levels);
+        this.openState = open;
+        // The groups and the count are the stack's before, and so is an answer still to come.
+        this.tree.unsubscribe();
         this.root.set(null);
+        this.countText.set('');
         this.limited.set('');
         this.failed.set(true);
         this.settled.next(levels);
