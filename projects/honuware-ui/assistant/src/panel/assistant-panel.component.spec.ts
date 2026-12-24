@@ -439,6 +439,27 @@ describe('AssistantPanelComponent', () => {
       second.destroy();
     });
 
+    it('is spoken of once while it holds, after it turned a message away', fakeAsync(() => {
+      api.reply = httpError(429, 'assistant_limit', RESTING.message);
+      const { fixture, element, find, ask } = render();
+      ask('Hi');
+      const said = () => element.textContent!.split(RESTING.message).length - 1;
+      expect(said()).toBe(1);
+      api.status = of(fakeStatus({ limit: RESTING, messages_left: 0 }));
+      tick(ASSISTANT_LIMIT_CHECK_MS);
+      fixture.detectChanges();
+      expect(statusCalls()).toBe(2);
+      expect(find('[role=alert]')?.textContent).toBe(RESTING.message);
+      expect(said()).toBe(1);
+      expect(find('[data-test="limit"]')).toBeNull();
+      // Raised: nothing is said of it any more.
+      api.status = of(fakeStatus());
+      tick(ASSISTANT_LIMIT_CHECK_MS);
+      fixture.detectChanges();
+      expect(said()).toBe(0);
+      fixture.destroy();
+    }));
+
     it('asks nothing while there is no limit', fakeAsync(() => {
       const { fixture, input } = render();
       window.dispatchEvent(new Event('focus'));

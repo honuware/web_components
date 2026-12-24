@@ -116,6 +116,11 @@ export class AssistantService {
   readonly acknowledging = this.acknowledgingNow.asReadonly();
   /** What went wrong with the last thing they did, until they do the next. */
   readonly problem = this.problemNow.asReadonly();
+  /** `problem` is a limit the server turned a message away for, in its words. */
+  readonly toldOfLimit = computed(() => {
+    const told = this.limitProblemNow();
+    return told !== '' && this.problemNow() === told;
+  });
   /** How many messages they can still send, or null when it isn't known. */
   readonly messagesLeft = this.messagesLeftNow.asReadonly();
   /** The entry to keep in view: the question, with its answer under it. */
@@ -131,11 +136,8 @@ export class AssistantService {
    * A limit stands in the way, as far as is known here. Someone may have raised
    * it since, and only the server knows: see {@link checkLimit}.
    */
-  readonly limited = computed(() => {
-    const told = this.limitProblemNow();
-    return !!this.statusNow()?.limit || (this.messagesLeftNow() ?? 1) <= 0
-      || (told !== '' && this.problemNow() === told);
-  });
+  readonly limited = computed(() =>
+    !!this.statusNow()?.limit || (this.messagesLeftNow() ?? 1) <= 0 || this.toldOfLimit());
   /** The last reply's choices, until something is said. */
   readonly choices = computed(() => {
     const entries = this.entriesNow();

@@ -69,6 +69,8 @@ export class AssistantPanelComponent implements OnInit {
     (this.assistant.status()?.notice?.text ?? '').split(/\n\s*\n/).filter((one) => one.trim()));
 
   protected readonly limitText = computed(() => {
+    // The problem line says it already, and a check's answer would say it again here.
+    if (this.assistant.toldOfLimit()) return '';
     const limit = this.assistant.status()?.limit;
     if (limit && limit.limit !== 'still_answering') return limit.message ?? '';
     const left = this.assistant.messagesLeft();
