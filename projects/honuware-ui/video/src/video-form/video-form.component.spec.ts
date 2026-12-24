@@ -8,7 +8,7 @@ import { FkPickerComponent } from '@honuware/ui/controls';
 import { FkOptionsResponse, HONUWARE_CRUD_ACCESS, InstructorVideoInput, ManagedVideo, VideoInput, VideoVisibility } from '@honuware/ui/access';
 import { MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { By } from '@angular/platform-browser';
-import { Subject, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { VIDEO_URL_HELP } from '../video-url';
 import { HwVideoFormComponent } from './video-form.component';
@@ -506,6 +506,27 @@ describe('HwVideoFormComponent', () => {
       save();
       const changed = access.videos[0];
       expect([changed.instructors, changed.category, changed.tags]).toEqual([[], null, []]);
+    });
+
+    it('shows an instructor of the video who can no longer be chosen, to be taken off', () => {
+      const choices = spyOn(MockVideoAccess.prototype, 'listVideoInstructorChoices').and.returnValue(of([JENN]));
+      open({ ...FILED, instructors: [JENN, PJ] });
+      const names = () => Array.from(page.querySelectorAll('.video-form__instructors label')).map((label) => label.textContent!.trim());
+      expect(names()).toEqual(['Jenn Bruyer', 'PJ Perry']);
+      expect(boxes().map((box) => box.checked)).toEqual([true, true]);
+      boxes()[1].click();
+      fixture.detectChanges();
+      // Still there, so that it can be undone.
+      expect(names()).toEqual(['Jenn Bruyer', 'PJ Perry']);
+      save();
+      expect(access.videos[0].instructors).toEqual([JENN]);
+
+      // The same when nobody at all can be chosen.
+      choices.and.returnValue(of([]));
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      open(FILED);
+      expect(names()).toEqual(['PJ Perry']);
     });
 
     it('leaves alone what it could not load the choices for', () => {

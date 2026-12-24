@@ -34,10 +34,10 @@
     }
   </mat-form-field>
 
-  @if (!instructorMode() && instructorChoices()?.length) {
+  @if (!instructorMode() && instructorsShown()?.length) {
     <fieldset class="video-form__instructors">
       <legend>Instructors</legend>
-      @for (choice of instructorChoices(); track choice.person_id) {
+      @for (choice of instructorsShown(); track choice.person_id) {
         <label>
           <input
             type="checkbox"

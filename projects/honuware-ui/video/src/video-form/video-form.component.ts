@@ -113,7 +113,13 @@ export class HwVideoFormComponent implements OnInit {
   };
 
   // How the video is filed. Each list is null until it loads, and stays null if it can't.
-  protected readonly instructorChoices = signal<VideoInstructor[] | null>(null);
+  private readonly instructorChoices = signal<VideoInstructor[] | null>(null);
+  /** Those who can be chosen, and after them any the video has who no longer can, so that they can be taken off. */
+  protected readonly instructorsShown = computed(() => {
+    const choices = this.instructorChoices();
+    return choices && [...choices, ...(this.video()?.instructors ?? [])
+      .filter(({ person_id }) => !choices.some((choice) => choice.person_id === person_id))];
+  });
   protected readonly instructorIds = signal<readonly number[]>([]);
   protected readonly categories = signal<VideoCategory[] | null>(null);
   protected readonly categoryId = signal<number | null>(null);
