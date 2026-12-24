@@ -4,7 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ManagedVideo, VideoPage } from '@honuware/ui/access';
 import { MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { Subject } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
+import { switchMap, take } from 'rxjs/operators';
 
 import { HwVideoLibraryComponent } from './video-library.component';
 
@@ -486,6 +487,78 @@ describe('HwVideoLibraryComponent', () => {
     expect(page.textContent).toContain('No videos yet.');
     await click('Add filter');
     expect(page.querySelector('.video-stack__kinds')!.textContent!.trim()).toBe('New Videos');
+  });
+
+  /** Makes the server's answers wait. What it returns lets them through, and those that are then asked for. */
+  function hold(...methods: ('listVideoLibraryGroups' | 'listVideoLibrarySuggestions')[]): () => Promise<void> {
+    const waiting: Subject<void>[] = [];
+    for (const method of methods) {
+      const ask = access[method].bind(access) as (...args: unknown[]) => Observable<unknown>;
+      (spyOn(access, method) as jasmine.Spy).and.callFake((...args: unknown[]) => {
+        const gate = new Subject<void>();
+        waiting.push(gate);
+        return gate.pipe(take(1), switchMap(() => ask(...args)));
+      });
+    }
+    return async () => {
+      while (waiting.length > 0) {
+        waiting.splice(0).forEach((gate) => gate.next());
+        await settle();
+      }
+    };
+  }
+
+  it('stays on the view somebody went Forward to before the one they went Back to had answered', async () => {
+    await start('/?stack=instructor:3,4');
+    await router.navigateByUrl('/?stack=category:1,2');
+    await settle();
+    const before = view();
+    const letThrough = hold('listVideoLibraryGroups');
+    await back();
+    expect(address()).toBe('/?stack=instructor:3,4');
+    TestBed.inject(Location).forward();
+    await new Promise<void>((done) => setTimeout(done));
+    await settle();
+    await letThrough();
+    expect(address()).toBe('/?stack=category:1,2');
+    expect(view()).toBe(before);
+  });
+
+  it('keeps a change of the filters when a group is opened before the server has answered it', async () => {
+    await start('/?stack=instructor:3,4');
+    const letThrough = hold('listVideoLibraryGroups');
+    await click('Remove PJ Perry');
+    await toggle('Jenn Bruyer');
+    await letThrough();
+    expect(chips()).toEqual(['Jenn Bruyer']);
+    expect(address()).toBe('/?stack=instructor:3');
+  });
+
+  it('keeps the groups the address had open, with their dates, when Try again loads it', async () => {
+    await start('/?stack=instructor:3,4&open=3@2026');
+    const before = view();
+    expect(titles().length).toBe(3);
+    fixture.destroy();
+    access.failNextWith = { status: 500 };
+    await create();
+    expect(page.querySelector('[role=alert]')).not.toBeNull();
+    await click('Try again');
+    expect(view()).toBe(before);
+    expect(address()).toBe('/?stack=instructor:3,4&open=3@2026');
+  });
+
+  it('makes a change of the filters that failed as it would have been when it is tried again: groups closed, and Back undoes it', async () => {
+    await start('/?stack=category:1,2;instructor:3,4&open=1');
+    const before = view();
+    access.failNextWith = { status: 500 };
+    await click('Remove PJ Perry');
+    expect(page.querySelector('[role=alert]')).not.toBeNull();
+    await click('Try again');
+    expect(address()).toBe('/?stack=category:1,2;instructor:3');
+    expect(groups()).toEqual(['Rope|3 videos|false', 'Fabric|2 videos|false']);
+    await back();
+    expect(address()).toBe('/?stack=category:1,2;instructor:3,4&open=1');
+    expect(view()).toBe(before);
   });
 
   for (const width of [320, 768, 2560]) {

@@ -30,6 +30,16 @@ const MONTHS = [
 const MAX_SEARCH_LENGTH = 100;
 const MAX_OPEN_GROUPS = 60;
 
+/** A stack the server is being asked about. */
+interface AskedStack {
+  levels: VideoStackLevel[];
+  open: Map<string, DateChoice>;
+  /** A change the visitor made, which Back undoes. */
+  push: boolean;
+  /** The address's own text when that is where the stack came from. */
+  fromAddress?: string;
+}
+
 /** A filter once the server has said what its choices are. */
 interface SettledLevel {
   kind: VideoStackKind;
@@ -132,7 +142,7 @@ export class HwVideoLibraryComponent implements OnInit {
   /** The filters as the server is asked: each with its picks, or every choice. */
   private effective: VideoStackLevel[] = [];
   private groupingKinds: VideoLibraryKind[] = [];
-  /** The stack as the address has it: picks only. Null until the first address is read. */
+  /** The stack as the address has it: picks only. Null until the first stack is settled. */
   private addressStack: string | null = null;
   /** The groups the address says are open, each with its date. */
   private openState = new Map<string, DateChoice>();
@@ -141,6 +151,8 @@ export class HwVideoLibraryComponent implements OnInit {
   /** Names seen so far, to say which choice was taken out. */
   private readonly names = new Map<string, string>();
   private settling: Subscription | undefined;
+  /** What is being settled, or failed to and can be tried again. Null once the page shows it. */
+  private asked: AskedStack | null = null;
   private tree = new Subscription();
 
   private readonly destroyRef = inject(DestroyRef);
@@ -166,7 +178,9 @@ export class HwVideoLibraryComponent implements OnInit {
       picked.forEach(({ id, name }) => this.names.set(`${kind}:${id}`, name));
     }
     // The groups are another stack's now.
-    this.setStack(filters.map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) })), new Map(), true);
+    this.setStack({
+      levels: filters.map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) })), open: new Map(), push: true,
+    });
   }
 
   protected submitSearch(event: Event, text: string): void {
@@ -223,7 +237,9 @@ export class HwVideoLibraryComponent implements OnInit {
   }
 
   protected retryAll(): void {
-    this.setStack(parseVideoStack(this.addressStack), this.openState, false);
+    if (this.asked) {
+      this.setStack(this.asked);
+    }
   }
 
   protected saveView(event: Event, name: string): void {
@@ -256,10 +272,16 @@ export class HwVideoLibraryComponent implements OnInit {
     const stack = params.get('stack') ?? '';
     const search = (params.get('q') ?? '').trim().slice(0, MAX_SEARCH_LENGTH);
     const open = parseOpenGroups(params.get('open'));
-    this.written = addressText(stack, search, formatOpenGroups(open));
-    if (this.addressStack === null || stack !== this.addressStack) {
+    const text = addressText(stack, search, formatOpenGroups(open));
+    if (text === this.written) {
+      // What the page wrote there itself.
+      return;
+    }
+    this.written = text;
+    // A stack still being settled isn't the one on the page: the address now asks for this one instead.
+    if (this.asked || stack !== this.addressStack) {
       this.search.set(search);
-      this.setStack(parseVideoStack(stack), open, false, stack);
+      this.setStack({ levels: parseVideoStack(stack), open, push: false, fromAddress: stack });
     } else if (search !== this.search()) {
       this.search.set(search);
       this.openState = open;
@@ -294,15 +316,18 @@ export class HwVideoLibraryComponent implements OnInit {
 
   /**
    * Asks the server about each filter in turn, left to right, as each depends
-   * on those before it. `fromAddress` is the address's own text when that is
-   * where the stack came from: it is corrected, in place, when it differs.
+   * on those before it. An address the stack came from is corrected, in place,
+   * when it differs.
    */
-  private setStack(levels: VideoStackLevel[], open: Map<string, DateChoice>, push: boolean, fromAddress?: string): void {
+  private setStack(asked: AskedStack): void {
+    const { levels, open, push, fromAddress } = asked;
     this.settling?.unsubscribe();
+    this.asked = asked;
     this.failed.set(false);
     const dropped: string[] = [];
     this.settling = this.settle(levels, 0, [], dropped).subscribe({
       next: (settled) => {
+        this.asked = null;
         this.effective = settled.map(({ kind, ids }) => ({ kind, ids }));
         this.groupingKinds = settled.map(({ kind }) => kind).filter(isGroupingKind);
         const filters = settled.map(({ kind, picked }) => ({ kind, picked }));
@@ -316,7 +341,7 @@ export class HwVideoLibraryComponent implements OnInit {
         this.writeAddress(!push);
       },
       error: () => {
-        // What "Try again" asks for.
+        // What a search or a saved view is then of.
         this.addressStack = fromAddress ?? formatVideoStack(levels);
         this.root.set(null);
         this.failed.set(true);
