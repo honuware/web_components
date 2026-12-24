@@ -13,6 +13,7 @@ export * from './provide-assistant';
 
 export * from './assistant-action-runner';
 export * from './assistant.service';
+export { ASSISTANT_CONVERSATION_STORAGE_KEY } from './saved-conversation';
 
 export * from './dock/dock-layout';
 export * from './dock/assistant-dock.service';
