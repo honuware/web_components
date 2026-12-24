@@ -50,6 +50,16 @@ describe('HwVideoPlayerComponent', () => {
 
   for (const { name, playback, made } of PLAYERS) {
     describe(`on ${name}`, () => {
+      // A playing YouTube video's position moves on with the clock, so the clock only moves when a test says so.
+      beforeEach(() => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate(new Date(2026, 0, 1));
+      });
+      afterEach(() => {
+        fixture.destroy();
+        jasmine.clock().uninstall();
+      });
+
       function showReady(duration = 120): FakeYouTubeFrame | FakeVideoElement {
         show(playback, { title: 'Foot Locks' });
         const player = made(media);
@@ -65,8 +75,6 @@ describe('HwVideoPlayerComponent', () => {
       describe('how far the viewer has got', () => {
         let said: { positionMs: number; durationMs: number | null }[];
         function watch(inputs: Record<string, unknown> = {}): FakeYouTubeFrame | FakeVideoElement {
-          jasmine.clock().install();
-          jasmine.clock().mockDate(new Date(2026, 0, 1));
           said = [];
           show(playback, { title: 'Foot Locks', ...inputs });
           fixture.componentInstance.position.subscribe((position) => said.push(position));
@@ -79,7 +87,6 @@ describe('HwVideoPlayerComponent', () => {
           fixture.detectChanges();
           return player;
         }
-        afterEach(() => jasmine.clock().uninstall());
 
         it('is told about every 15 seconds while the video plays', () => {
           const player = watch();
