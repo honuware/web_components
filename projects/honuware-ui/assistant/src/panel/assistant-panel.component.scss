@@ -163,7 +163,11 @@ p {
 }
 
 .assistant-panel__link {
-  display: inline-block;
+  // As tall as a finger needs, with its words on the line of those before it.
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--theme-link, #1d4ed8);
   text-decoration: underline;
 }
