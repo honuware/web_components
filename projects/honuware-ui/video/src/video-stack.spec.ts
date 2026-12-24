@@ -43,6 +43,10 @@ describe('the video stack', () => {
     expect(parseVideoStack(`tag:${many}`)[0].ids.length).toBe(20);
   });
 
+  it('leaves out names that every object has, which are no filters', () => {
+    expect(parseVideoStack('constructor;toString:1;__proto__;hasOwnProperty;tag:7')).toEqual([{ kind: 'tag', ids: [7] }]);
+  });
+
   it('keeps the videos with any choice of each filter', () => {
     const ids = (text: string) => filterVideosByStack(VIDEOS, parseVideoStack(text), 5, NOW).map(({ id }) => id);
     expect(ids('')).toEqual([1, 2, 3, 4]);

@@ -43,7 +43,8 @@ export function parseVideoStack(text: string | null | undefined): VideoStackLeve
   for (const part of (text ?? '').split(';')) {
     const [name, idText = ''] = part.split(':', 2);
     const kind = name.trim();
-    if (!(kind in VIDEO_STACK_LABELS) || (kind !== 'tag' && levels.some((level) => level.kind === kind))
+    // Not `in`: every object has a `constructor`.
+    if (!Object.keys(VIDEO_STACK_LABELS).includes(kind) || (kind !== 'tag' && levels.some((level) => level.kind === kind))
         || levels.length === MAX_STACK_LEVELS) {
       continue;
     }
