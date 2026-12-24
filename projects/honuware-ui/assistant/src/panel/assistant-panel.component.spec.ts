@@ -6,7 +6,7 @@ import { FakeAdapters, FakeAssistantApi, NOTICE_TEXT, fakeReply, fakeStatus, htt
 import { ASSISTANT_API, ASSISTANT_NAVIGATION } from '../assistant-tokens';
 import { ASSISTANT_CARD_LIFE_MS, AssistantService } from '../assistant.service';
 import { AssistantReply, AssistantStatus } from '../assistant.types';
-import { AssistantPanelComponent } from './assistant-panel.component';
+import { ASSISTANT_LIMIT_CHECK_MS, AssistantPanelComponent } from './assistant-panel.component';
 
 @Component({
   selector: 'hw-panel-host',
@@ -350,6 +350,132 @@ describe('AssistantPanelComponent', () => {
     const { words, ask } = render({ messages_left: 1 });
     ask('Hi');
     expect(words('limit')).toBe('That was your last message for now.');
+  });
+
+  describe('a limit that has been raised', () => {
+    const RESTING = { limit: 'budget', message: 'The helpdesk is resting for the rest of the month. More on the 1st.' };
+    const statusCalls = () => api.named('getStatus').length;
+    const resting = () => {
+      const made = render({ limit: RESTING, messages_left: 0 });
+      expect(made.words('limit')).toBe(RESTING.message);
+      api.status = of(fakeStatus());
+      return made;
+    };
+
+    it('is no longer spoken of after a while, with nothing done in the panel', fakeAsync(() => {
+      const { fixture, words } = resting();
+      tick(ASSISTANT_LIMIT_CHECK_MS - 1);
+      expect(words('limit')).toBe(RESTING.message);
+      tick(1);
+      fixture.detectChanges();
+      expect(words('limit')).toBe('');
+      // And it stops asking.
+      tick(ASSISTANT_LIMIT_CHECK_MS * 3);
+      expect(statusCalls()).toBe(2);
+      fixture.destroy();
+    }));
+
+    it('is no longer spoken of when the keyboard comes into the panel', () => {
+      const { fixture, element, input, words } = resting();
+      const outside = document.createElement('button');
+      document.body.appendChild(outside);
+      outside.focus();
+      input().focus();
+      fixture.detectChanges();
+      expect(words('limit')).toBe('');
+      expect(document.activeElement).toBe(input());
+      expect(element.querySelector('[role=alert]')?.textContent).toBe('');
+      outside.remove();
+      fixture.destroy();
+    });
+
+    it('is not asked about as the keyboard moves inside the panel', () => {
+      const { fixture, input, button } = render({ limit: RESTING });
+      input().focus();
+      const asked = statusCalls();
+      button('Send')!.focus();
+      input().focus();
+      expect(statusCalls()).toBe(asked);
+      fixture.destroy();
+    });
+
+    it('is no longer spoken of when they come back to the window', () => {
+      const { fixture, words } = resting();
+      window.dispatchEvent(new Event('focus'));
+      fixture.detectChanges();
+      expect(words('limit')).toBe('');
+      fixture.destroy();
+    });
+
+    it('is no longer spoken of when they come back to the tab', () => {
+      const { fixture, words } = resting();
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      expect(words('limit')).toBe('');
+      fixture.destroy();
+    });
+
+    it('is not asked about behind another tab', fakeAsync(() => {
+      const { fixture, words } = resting();
+      const visibility = spyOnProperty(document, 'visibilityState').and.returnValue('hidden');
+      tick(ASSISTANT_LIMIT_CHECK_MS);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(statusCalls()).toBe(1);
+      visibility.and.returnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      expect(words('limit')).toBe('');
+      fixture.destroy();
+    }));
+
+    it('is no longer spoken of when the panel is opened again', () => {
+      const first = resting();
+      first.fixture.destroy();
+      const second = TestBed.createComponent(HostComponent);
+      second.autoDetectChanges();
+      const limit = (second.nativeElement as HTMLElement).querySelector('[data-test="limit"]');
+      expect(limit).toBeNull();
+      expect(statusCalls()).toBe(2);
+      second.destroy();
+    });
+
+    it('is spoken of once while it holds, after it turned a message away', fakeAsync(() => {
+      api.reply = httpError(429, 'assistant_limit', RESTING.message);
+      const { fixture, element, find, ask } = render();
+      ask('Hi');
+      const said = () => element.textContent!.split(RESTING.message).length - 1;
+      expect(said()).toBe(1);
+      api.status = of(fakeStatus({ limit: RESTING, messages_left: 0 }));
+      tick(ASSISTANT_LIMIT_CHECK_MS);
+      fixture.detectChanges();
+      expect(statusCalls()).toBe(2);
+      expect(find('[role=alert]')?.textContent).toBe(RESTING.message);
+      expect(said()).toBe(1);
+      expect(find('[data-test="limit"]')).toBeNull();
+      // Raised: nothing is said of it any more.
+      api.status = of(fakeStatus());
+      tick(ASSISTANT_LIMIT_CHECK_MS);
+      fixture.detectChanges();
+      expect(said()).toBe(0);
+      fixture.destroy();
+    }));
+
+    it('asks nothing while there is no limit', fakeAsync(() => {
+      const { fixture, input } = render();
+      window.dispatchEvent(new Event('focus'));
+      input().focus();
+      tick(ASSISTANT_LIMIT_CHECK_MS * 2);
+      expect(statusCalls()).toBe(1);
+      fixture.destroy();
+    }));
+
+    it('stops asking when the panel closes', fakeAsync(() => {
+      const { fixture } = render({ limit: RESTING });
+      fixture.destroy();
+      tick(ASSISTANT_LIMIT_CHECK_MS * 2);
+      window.dispatchEvent(new Event('focus'));
+      expect(statusCalls()).toBe(1);
+    }));
   });
 
   it('says when it could not be loaded, and tries again', () => {

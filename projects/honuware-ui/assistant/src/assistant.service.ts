@@ -105,6 +105,8 @@ export class AssistantService {
   private readonly problemNow = signal('');
   private readonly messagesLeftNow = signal<number | null>(null);
   private readonly anchorNow = signal<number | null>(null);
+  /** What `problem` says when it's a limit the server turned a message away for. */
+  private readonly limitProblemNow = signal('');
 
   readonly phase = this.phaseNow.asReadonly();
   readonly status = this.statusNow.asReadonly();
@@ -114,6 +116,11 @@ export class AssistantService {
   readonly acknowledging = this.acknowledgingNow.asReadonly();
   /** What went wrong with the last thing they did, until they do the next. */
   readonly problem = this.problemNow.asReadonly();
+  /** `problem` is a limit the server turned a message away for, in its words. */
+  readonly toldOfLimit = computed(() => {
+    const told = this.limitProblemNow();
+    return told !== '' && this.problemNow() === told;
+  });
   /** How many messages they can still send, or null when it isn't known. */
   readonly messagesLeft = this.messagesLeftNow.asReadonly();
   /** The entry to keep in view: the question, with its answer under it. */
@@ -125,6 +132,12 @@ export class AssistantService {
   readonly needsNotice = computed(() => this.statusNow()?.notice?.needed ?? false);
   readonly canSend = computed(
     () => this.phaseNow() === 'ready' && !this.needsNotice() && !this.workingNow());
+  /**
+   * A limit stands in the way, as far as is known here. Someone may have raised
+   * it since, and only the server knows: see {@link checkLimit}.
+   */
+  readonly limited = computed(() =>
+    !!this.statusNow()?.limit || (this.messagesLeftNow() ?? 1) <= 0 || this.toldOfLimit());
   /** The last reply's choices, until something is said. */
   readonly choices = computed(() => {
     const entries = this.entriesNow();
@@ -141,6 +154,8 @@ export class AssistantService {
   private requests = new Subscription();
   private readonly cardTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private lastKey = 0;
+  private checkingLimit = false;
+  private turnsSent = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());
@@ -175,6 +190,7 @@ export class AssistantService {
     this.workingNow.set(false);
     this.acknowledgingNow.set(false);
     this.messagesLeftNow.set(null);
+    this.limitProblemNow.set('');
     this.draft.set('');
     this.forgetConversation();
   }
@@ -235,6 +251,35 @@ export class AssistantService {
     });
   }
 
+  /**
+   * Asks the server whether the limit still holds, so that what the panel says
+   * of it goes once it has been raised or its time is up, and not only with the
+   * next message. It asks nothing while no limit is known of.
+   */
+  checkLimit(): void {
+    if (this.phaseNow() !== 'ready' || !this.limited() || this.workingNow() || this.checkingLimit) {
+      return;
+    }
+    this.checkingLimit = true;
+    const told = this.limitProblemNow();
+    const turns = this.turnsSent;
+    this.listen(this.api.getStatus(), (status) => {
+      this.checkingLimit = false;
+      // A turn sent meanwhile knows more than this answer does.
+      if (turns !== this.turnsSent) return;
+      // Only the limit was asked about. The notice is as it's known here: this answer may
+      // have been read before Got it reached the server.
+      const notice = this.statusNow()?.notice;
+      this.takeStatus(status.available && notice ? { ...status, notice } : status);
+      if (status.available && !status.limit && told !== '' && this.problemNow() === told) {
+        this.problemNow.set('');
+      }
+    }, () => {
+      // It says what it said. The next check asks again.
+      this.checkingLimit = false;
+    });
+  }
+
   newConversation(): void {
     if (this.workingNow() || this.phaseNow() !== 'ready') return;
     this.forgetConversation();
@@ -265,6 +310,7 @@ export class AssistantService {
   private send(text: string, giveBack: () => void = () => undefined): void {
     this.problemNow.set('');
     this.workingNow.set(true);
+    this.turnsSent++;
     const asked: AssistantUserEntry = { kind: 'user', key: this.nextKey(), text };
     this.add(asked);
     this.anchorNow.set(asked.key);
@@ -304,6 +350,7 @@ export class AssistantService {
     if (card?.state !== 'waiting' || !this.canSend()) return;
     this.problemNow.set('');
     this.workingNow.set(true);
+    this.turnsSent++;
     this.patchCard(actionId, { state: 'working' });
     this.anchorNow.set(card.key);
     const sent = this.failures;
@@ -446,6 +493,7 @@ export class AssistantService {
     } else {
       // The server's own words when it turned something away; its faults have none for people.
       this.problemNow.set((status >= 400 && status < 500 && detailOf(error)) || TRY_AGAIN);
+      if (codeOf(error) === 'assistant_limit') this.limitProblemNow.set(this.problemNow());
     }
   }
 
@@ -557,6 +605,7 @@ export class AssistantService {
     this.runner.stop();
     this.requests.unsubscribe();
     this.requests = new Subscription();
+    this.checkingLimit = false;
     this.cardTimers.forEach((timer) => clearTimeout(timer));
     this.cardTimers.clear();
   }
