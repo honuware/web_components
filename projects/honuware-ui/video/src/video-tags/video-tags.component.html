@@ -12,7 +12,7 @@
       <p class="video-tags__empty">No video has this tag.</p>
     }
     @if (order.inOrder.length > 0) {
-      <ol class="video-tags__rows" [attr.aria-label]="'Videos of ' + order.tag.name + ', in order'" cdkDropList (cdkDropListDropped)="dropped($event)">
+      <ol class="video-tags__rows" [attr.aria-label]="'Videos of ' + order.tag.name + ', in order'" cdkDropList [cdkDropListDisabled]="sending() !== null" (cdkDropListDropped)="dropped($event)">
         @for (video of order.inOrder; track video.id; let index = $index) {
           <li cdkDrag [attr.data-video]="video.id">
             <!-- Only this drags, so that a finger anywhere else on the row scrolls the page. -->
@@ -62,7 +62,7 @@
                 <span class="video-tags__count">{{ noteOf(video) }}</span>
               }
             </span>
-            <button type="button" [attr.aria-label]="'Add ' + titleOf(video) + ' to the order'" (click)="addToOrder(video)">
+            <button type="button" [attr.aria-label]="'Add ' + titleOf(video) + ' to the order'" [attr.aria-disabled]="sending() !== null" (click)="addToOrder(video)">
               Add to the order
             </button>
           </li>
@@ -71,10 +71,10 @@
     }
     <div class="video-tags__actions">
       @if (order.inOrder.length + order.rest.length > 0) {
-        <button type="button" (click)="saveOrder()">Save order</button>
+        <button type="button" [attr.aria-disabled]="sending() !== null" (click)="saveOrder()">Save order</button>
       }
       @if (order.kept) {
-        <button type="button" (click)="stopOrdering()">Stop keeping an order</button>
+        <button type="button" [attr.aria-disabled]="sending() !== null" (click)="stopOrdering()">Stop keeping an order</button>
       }
       <button type="button" (click)="closeOrder()">Back to tags</button>
     </div>

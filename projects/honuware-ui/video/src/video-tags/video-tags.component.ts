@@ -43,6 +43,8 @@ export class HwVideoTagsComponent {
   protected readonly merging = signal<number | null>(null);
   /** The tag whose videos are being put in order, in place of the list of tags. */
   protected readonly ordering = signal<TagOrder | null>(null);
+  /** Stands for the order that is on its way to the server from the page that is open. */
+  protected readonly sending = signal<object | null>(null);
   protected readonly status = signal('');
   protected readonly problem = signal('');
 
@@ -182,7 +184,7 @@ export class HwVideoTagsComponent {
   }
 
   protected canMove(index: number, by: -1 | 1): boolean {
-    return index + by >= 0 && index + by < (this.ordering()?.inOrder.length ?? 0);
+    return !this.sending() && index + by >= 0 && index + by < (this.ordering()?.inOrder.length ?? 0);
   }
 
   protected move(index: number, by: -1 | 1): void {
@@ -197,7 +199,7 @@ export class HwVideoTagsComponent {
 
   private place(from: number, to: number, focus: string | null): void {
     const order = this.ordering();
-    if (!order || from === to) {
+    if (!order || this.sending() || from === to) {
       return;
     }
     this.clearMessages();
@@ -214,6 +216,9 @@ export class HwVideoTagsComponent {
   /** Puts one of **Not in the order** at the end of it. */
   protected addToOrder(video: VideoTagVideo): void {
     const order = this.ordering()!;
+    if (this.sending()) {
+      return;
+    }
     this.clearMessages();
     this.ordering.set({ ...order, inOrder: [...order.inOrder, video], rest: order.rest.filter((other) => other !== video) });
     this.status.set(`${titleOf(video)} is now number ${order.inOrder.length + 1} of ${order.inOrder.length + 1}. Not saved yet.`);
@@ -222,35 +227,66 @@ export class HwVideoTagsComponent {
 
   protected saveOrder(): void {
     const order = this.ordering()!;
-    this.clearMessages();
     // The server wants every video of the tag, so the rest go after the ones placed.
-    this.access.saveVideoTagOrder(order.tag.id, [...order.inOrder, ...order.rest].map(({ id }) => id)).subscribe({
-      next: () => this.closeOrder(`Saved the order of ${order.tag.name}.`),
-      error: (error) => {
-        if (error?.status === 409 && Array.isArray(error.error?.items)) {
-          // A video gained or lost the tag meanwhile: the server sends them as they are.
-          this.showOrder({ tag: order.tag, items: error.error.items }, order.kept);
-          this.problem.set("This tag's videos have changed. Here they are now: put them in order again.");
-        } else {
-          this.problem.set("The order couldn't be saved. Please try again.");
-        }
-      },
+    this.send(order, [...order.inOrder, ...order.rest].map(({ id }) => id), `Saved the order of ${order.tag.name}.`, (error, here) => {
+      if (error?.status !== 409 || !Array.isArray(error.error?.items)) {
+        this.problem.set(here ? "The order couldn't be saved. Please try again."
+          : `The order of ${order.tag.name} couldn't be saved. Please try again.`);
+      } else if (here) {
+        // A video gained or lost the tag meanwhile: the server sends them as they are.
+        this.showOrder({ tag: order.tag, items: error.error.items }, order.kept);
+        this.problem.set("This tag's videos have changed. Here they are now: put them in order again.");
+      } else {
+        this.problem.set(`The order of ${order.tag.name} wasn't saved, as its videos have changed. Put them in order again.`);
+      }
     });
   }
 
   /** Back to newest first for visitors. */
   protected stopOrdering(): void {
     const order = this.ordering()!;
+    this.send(order, null, `${order.tag.name} no longer keeps an order.`, (_, here) => this.problem.set(
+      here ? "The order couldn't be removed. Please try again." : `The order of ${order.tag.name} couldn't be removed. Please try again.`));
+  }
+
+  /**
+   * Sends a tag's order, or that it keeps none. Until the answer comes the order
+   * can't be changed or sent again, but the page can be left: the answer is then
+   * said on whichever page is open, and changes nothing else there.
+   */
+  private send(order: TagOrder, videoIds: number[] | null, done: string, failed: (error: any, here: boolean) => void): void {
+    if (this.sending()) {
+      return;
+    }
     this.clearMessages();
-    this.access.saveVideoTagOrder(order.tag.id, null).subscribe({
-      next: () => this.closeOrder(`${order.tag.name} no longer keeps an order.`),
-      error: () => this.problem.set("The order couldn't be removed. Please try again."),
+    const sending = {};
+    this.sending.set(sending);
+    /** Whether the page is still the one it was sent from. */
+    const answered = () => {
+      const here = this.sending() === sending;
+      if (here) {
+        this.sending.set(null);
+      }
+      this.clearMessages();
+      return here;
+    };
+    this.access.saveVideoTagOrder(order.tag.id, videoIds).subscribe({
+      next: () => {
+        if (answered()) {
+          this.closeOrder(done);
+        } else {
+          this.status.set(done);
+          this.load();
+        }
+      },
+      error: (error) => failed(error, answered()),
     });
   }
 
   protected closeOrder(said = ''): void {
     const tagId = this.ordering()!.tag.id;
     this.ordering.set(null);
+    this.sending.set(null);
     this.clearMessages();
     this.status.set(said);
     this.load();

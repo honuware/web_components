@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ManagedVideo, VideoInput } from '@honuware/ui/access';
 import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { HwVideoTagsComponent } from './video-tags.component';
 
@@ -251,6 +251,74 @@ describe('HwVideoTagsComponent', () => {
     click('Back to tags');
     expect(heading().textContent).toBe('Tags');
     expect(access.tagOrders.has(2)).toBeFalse();
+  });
+
+  /** Opens the first tag's order, which the server is then slow to save. */
+  function openSlow(): { answers: Subject<void>[]; save: jasmine.Spy } {
+    open();
+    const answers: Subject<void>[] = [];
+    const save = spyOn(access, 'saveVideoTagOrder').and.callFake(() => {
+      answers.push(new Subject<void>());
+      return answers[answers.length - 1];
+    });
+    click('Put Beginner Handstand Progression in order');
+    return { answers, save };
+  }
+
+  it('sends an order once, and lets nothing change it, until the server has answered', () => {
+    const { answers, save } = openSlow();
+    click('Save order');
+    click('Save order');
+    click('Stop keeping an order');
+    click('Move Wall walks up');
+    click('Add Wrist warm-up to the order');
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(button('Save order').getAttribute('aria-disabled')).toBe('true');
+    expect(inOrder()).toEqual(['1. Kick ups', '2. Wall walks', '3. Hollow body']);
+    answers[0].error({ status: 500 });
+    fixture.detectChanges();
+    expect(alert()).toBe("The order couldn't be saved. Please try again.");
+    click('Move Wall walks up');
+    click('Save order');
+    answers[1].next();
+    fixture.detectChanges();
+    expect(heading().textContent).toBe('Tags');
+    expect(status()).toBe('Saved the order of Beginner Handstand Progression.');
+  });
+
+  it('says how it went on the page that is open when the manager has left the order before the answer', () => {
+    const { answers } = openSlow();
+    const leaveAnd = (action: string) => {
+      click(action);
+      click('Back to tags');
+      return answers[answers.length - 1];
+    };
+    leaveAnd('Save order').next();
+    fixture.detectChanges();
+    expect(status()).toBe('Saved the order of Beginner Handstand Progression.');
+
+    click('Put Beginner Handstand Progression in order');
+    leaveAnd('Stop keeping an order').next();
+    fixture.detectChanges();
+    expect(status()).toBe('Beginner Handstand Progression no longer keeps an order.');
+
+    click('Put Beginner Handstand Progression in order');
+    leaveAnd('Save order').error({ status: 409, error: { items: [] } });
+    fixture.detectChanges();
+    expect(heading().textContent).toBe('Tags');
+    expect(alert()).toBe("The order of Beginner Handstand Progression wasn't saved, as its videos have changed. Put them in order again.");
+
+    // Another tag is being put in order by then: its order stays as it is, and can be saved.
+    click('Put Beginner Handstand Progression in order');
+    const late = leaveAnd('Save order');
+    click('Put Core in order');
+    click('Move Wall walks up');
+    late.next();
+    fixture.detectChanges();
+    expect(heading().textContent).toBe('Put Core in order');
+    expect(inOrder()).toEqual(['1. Wall walks', '2. Hollow body']);
+    expect(status()).toBe('Saved the order of Beginner Handstand Progression.');
+    expect(button('Save order').getAttribute('aria-disabled')).toBe('false');
   });
 
   it('says when the tags cannot be loaded, and tries again', () => {
