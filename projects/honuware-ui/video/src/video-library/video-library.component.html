@@ -1,0 +1,135 @@
+<section class="video-library" aria-label="Videos">
+  <form class="video-library__search" role="search" (submit)="submitSearch($event, box.value)">
+    <input
+      #box
+      type="search"
+      aria-label="Search videos"
+      placeholder="Search videos"
+      autocomplete="off"
+      maxlength="100"
+      [value]="search()"
+    />
+    <button type="submit">Search</button>
+  </form>
+
+  <hw-video-filter-stack
+    [filters]="filters()"
+    [suggest]="suggest"
+    [signedIn]="signedIn()"
+    (filtersChange)="onFiltersChange($event)"
+  />
+
+  @if (notice()) {
+    <p class="video-library__notice" role="status">{{ notice() }}</p>
+  }
+  <!-- Always here, so a new count is read out once, when it changes. -->
+  <p class="video-library__count" aria-live="polite" aria-atomic="true">{{ countText() }}</p>
+
+  @if (signedIn()) {
+    <div class="video-library__view">
+      @if (naming()) {
+        <form (submit)="saveView($event, viewName.value)">
+          <input #viewName type="text" aria-label="Name for this view" placeholder="Name for this view" maxlength="60" autocomplete="off" />
+          <button type="submit">Save</button>
+          <button type="button" (click)="naming.set(false)">Cancel</button>
+        </form>
+      } @else {
+        <button type="button" (click)="startNaming()">Save this view</button>
+      }
+      @if (viewProblem()) {
+        <p class="video-library__error" role="alert">{{ viewProblem() }}</p>
+      }
+      <p class="video-library__status" aria-live="polite">{{ viewStatus() }}</p>
+    </div>
+  }
+
+  @if (failed()) {
+    <p class="video-library__error" role="alert">The videos couldn't be loaded.</p>
+    <button type="button" class="video-library__retry" (click)="retryAll()">Try again</button>
+  } @else if (root(); as whole) {
+    <ng-container *ngTemplateOutlet="group; context: { $implicit: whole }" />
+  } @else {
+    <p class="video-library__message" role="status">Loading videos…</p>
+  }
+</section>
+
+<ng-template #group let-node>
+  @if (node.failed()) {
+    <p class="video-library__error" role="alert">{{ node.name ? node.name + " couldn't be loaded." : "The videos couldn't be loaded." }}</p>
+    <button type="button" class="video-library__retry" (click)="retry(node)">Try again</button>
+  } @else if (node.innermost) {
+    <div class="video-library__dates" role="group" [attr.aria-label]="node.name ? 'Date added, ' + node.name : 'Date added'">
+      <span class="video-library__dates-label">Date</span>
+      <select aria-label="Year" (change)="pickDate(node, 'year', $any($event.target).value)">
+        <option value="" [selected]="node.date().year === null">Any year</option>
+        @for (year of node.years(); track year.id) {
+          <option [value]="year.id" [selected]="year.id === node.date().year">{{ year.id }} ({{ year.count }})</option>
+        }
+      </select>
+      @if (node.date().year !== null) {
+        <select aria-label="Month" (change)="pickDate(node, 'month', $any($event.target).value)">
+          <option value="" [selected]="node.date().month === null">Any month</option>
+          @for (month of node.months(); track month.id) {
+            <option [value]="month.id" [selected]="month.id === node.date().month">{{ monthNames[month.id - 1] }} ({{ month.count }})</option>
+          }
+        </select>
+      }
+      @if (node.date().month !== null) {
+        <select aria-label="Day" (change)="pickDate(node, 'day', $any($event.target).value)">
+          <option value="" [selected]="node.date().day === null">Any day</option>
+          @for (day of node.days(); track day.id) {
+            <option [value]="day.id" [selected]="day.id === node.date().day">{{ day.id }} ({{ day.count }})</option>
+          }
+        </select>
+      }
+    </div>
+    @if (node.videos(); as videos) {
+      @if (videos.length === 0) {
+        <p class="video-library__message">{{ filters().length || search() || node.date().year !== null ? 'No videos match.' : 'No videos yet.' }}</p>
+      } @else {
+        <ul class="video-library__cards" [attr.aria-busy]="node.turning()">
+          @for (video of videos; track video.id) {
+            <li><hw-video-card [video]="video" [watchPage]="watchPage()" [newDays]="newDays()" [fromTagId]="node.tagId" /></li>
+          }
+        </ul>
+        @if (pageCount(node) > 1) {
+          <nav class="video-library__pages" [attr.aria-label]="node.name ? 'Pages of ' + node.name : 'Pages of videos'">
+            <!-- Left on, so that turning a page doesn't drop the focus. -->
+            <button type="button" [attr.aria-disabled]="!canTurnTo(node, node.page() - 1)" (click)="turnTo(node, node.page() - 1)">
+              Previous
+            </button>
+            <span aria-live="polite">Page {{ node.page() }} of {{ pageCount(node) }}</span>
+            <button type="button" [attr.aria-disabled]="!canTurnTo(node, node.page() + 1)" (click)="turnTo(node, node.page() + 1)">
+              Next
+            </button>
+          </nav>
+        }
+      }
+    } @else {
+      <p class="video-library__message" role="status">Loading videos…</p>
+    }
+  } @else if (node.children(); as children) {
+    @if (children.length === 0) {
+      <p class="video-library__message">No videos match.</p>
+    } @else {
+      <ul class="video-library__groups">
+        @for (child of children; track child.key) {
+          <li>
+            <button type="button" class="video-library__group" [attr.aria-expanded]="child.open()" (click)="toggle(child)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              <span class="video-library__group-name">{{ child.name }}</span>
+              <span class="video-library__group-count">{{ child.count }}<span class="video-library__spoken"> {{ child.count === 1 ? 'video' : 'videos' }}</span></span>
+            </button>
+            @if (child.open()) {
+              <div class="video-library__under">
+                <ng-container *ngTemplateOutlet="group; context: { $implicit: child }" />
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <p class="video-library__message" role="status">Loading…</p>
+  }
+</ng-template>

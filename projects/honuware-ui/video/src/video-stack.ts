@@ -1,0 +1,134 @@
+import { VideoLibraryGroup, VideoLibraryKind, VideoLibrarySuggestions, VideoSummary } from '@honuware/ui/access';
+
+// The filter stack as text and as a list, and the same questions answered from
+// a list of videos already on the page (the manage list filters that way; the
+// videos page asks the server, which knows what the viewer may watch).
+
+/** A filter's kind. `new` and `unwatched` narrow and take no choices. */
+export type VideoStackKind = VideoLibraryKind | 'new' | 'unwatched';
+
+export interface VideoStackLevel {
+  kind: VideoStackKind;
+  /** The choices; empty for a filter with nothing picked, which groups by every choice. */
+  ids: number[];
+}
+
+export const VIDEO_STACK_LABELS: Readonly<Record<VideoStackKind, string>> = {
+  instructor: 'Instructor',
+  category: 'Category',
+  tag: 'Tag',
+  new: 'New Videos',
+  unwatched: "Haven't Watched",
+};
+
+/** The server's limits. */
+export const MAX_STACK_LEVELS = 6;
+export const MAX_STACK_CHOICES = 20;
+
+const MICROSECONDS_PER_DAY = 24 * 60 * 60 * 1_000_000;
+
+export function isGroupingKind(kind: string): kind is VideoLibraryKind {
+  return kind === 'instructor' || kind === 'category' || kind === 'tag';
+}
+
+/**
+ * Reads a stack from an address. Whatever isn't a filter or an ID is left out,
+ * as are a second Instructor, Category, New Videos or Haven't Watched, a choice
+ * given twice and anything past the limits, so an address somebody typed can't
+ * make a question the server refuses.
+ */
+export function parseVideoStack(text: string | null | undefined): VideoStackLevel[] {
+  const levels: VideoStackLevel[] = [];
+  const seen = new Set<string>();
+  for (const part of (text ?? '').split(';')) {
+    const [name, idText = ''] = part.split(':', 2);
+    const kind = name.trim();
+    if (!(kind in VIDEO_STACK_LABELS) || (kind !== 'tag' && levels.some((level) => level.kind === kind))
+        || levels.length === MAX_STACK_LEVELS) {
+      continue;
+    }
+    const ids: number[] = [];
+    if (isGroupingKind(kind)) {
+      for (const candidate of idText.split(',')) {
+        const id = /^[1-9]\d{0,14}$/.test(candidate) ? Number(candidate) : 0;
+        if (id && !seen.has(`${kind}:${id}`) && ids.length < MAX_STACK_CHOICES) {
+          seen.add(`${kind}:${id}`);
+          ids.push(id);
+        }
+      }
+    }
+    levels.push({ kind: kind as VideoStackKind, ids });
+  }
+  return levels;
+}
+
+/** `instructor:3,4;category;new`: a filter with nothing picked is its kind alone. */
+export function formatVideoStack(levels: readonly VideoStackLevel[]): string {
+  return levels.map(({ kind, ids }) => (ids.length > 0 ? `${kind}:${ids.join(',')}` : kind)).join(';');
+}
+
+/** The IDs and names a video has of a kind. */
+export function videoChoices(video: VideoSummary, kind: VideoLibraryKind): { id: number; name: string }[] {
+  switch (kind) {
+    case 'instructor':
+      return (video.instructors ?? []).map(({ person_id, name }) => ({ id: person_id, name }));
+    case 'category':
+      return video.category ? [video.category] : [];
+    case 'tag':
+      return video.tags ?? [];
+  }
+}
+
+/** Whether a video was added in the last `newDays` days. */
+export function isNewVideo(video: VideoSummary, newDays: number, now = Date.now()): boolean {
+  return typeof video.added_at === 'number' && video.added_at >= now * 1000 - newDays * MICROSECONDS_PER_DAY;
+}
+
+/**
+ * The videos a stack leaves. Within a filter any choice matches, and each filter
+ * narrows the one before it; one with nothing picked narrows nothing.
+ */
+export function filterVideosByStack<T extends VideoSummary>(
+  videos: readonly T[], levels: readonly VideoStackLevel[], newDays = 5, now = Date.now(),
+): T[] {
+  return videos.filter((video) => levels.every((level) => {
+    switch (level.kind) {
+      case 'new':
+        return isNewVideo(video, newDays, now);
+      case 'unwatched':
+        return !video.finished;
+      default:
+        return level.ids.length === 0 || videoChoices(video, level.kind).some(({ id }) => level.ids.includes(id));
+    }
+  }));
+}
+
+/**
+ * The choices for one more filter of `kind` among `videos`, less any chosen in
+ * an earlier filter of that kind, as the server suggests them: the typed text
+ * matches anywhere in a name, names with a word that starts with it come first,
+ * then the most used.
+ */
+export function suggestFromVideos(
+  videos: readonly VideoSummary[], levels: readonly VideoStackLevel[], kind: VideoLibraryKind, text: string, limit: number,
+): VideoLibrarySuggestions {
+  const taken = new Set(levels.filter((level) => level.kind === kind).flatMap((level) => level.ids));
+  const choices = new Map<number, VideoLibraryGroup>();
+  for (const video of videos) {
+    for (const { id, name } of videoChoices(video, kind)) {
+      if (!taken.has(id)) {
+        const choice = choices.get(id) ?? { id, name, count: 0 };
+        choice.count++;
+        choices.set(id, choice);
+      }
+    }
+  }
+  const typed = text.trim().toLowerCase();
+  const startsAWord = (name: string) => name.toLowerCase().startsWith(typed) || name.toLowerCase().includes(` ${typed}`);
+  const items = [...choices.values()]
+    .filter(({ name }) => name.toLowerCase().includes(typed))
+    .sort((a, b) => Number(startsAWord(b.name)) - Number(startsAWord(a.name))
+      || b.count - a.count || a.name.localeCompare(b.name) || a.id - b.id)
+    .slice(0, limit);
+  return { items, total: choices.size };
+}

@@ -3,7 +3,8 @@
  * access and controls), for a site whose server has opted into honuware's video
  * routes. Watching: hw-video-player (with
  * hw-video-practice-controls and hw-video-chapters in it), hw-video-list and hw-video-watch.
- * Managing: hw-video-manage, with its form, chapter editor and share dialog. Selectors use the
+ * Finding: hw-video-library, with hw-video-filter-stack, hw-video-filter and hw-video-card in it.
+ * Managing: hw-video-manage, with its form, chapter editor and share dialog, hw-video-categories and hw-video-tags. Selectors use the
  * `hw-` prefix.
  */
 export { HwVideoPlayerComponent } from './player/video-player.component';
@@ -28,3 +29,16 @@ export type { VideoMedia, YouTubeFrame } from './player/video-media';
 export { VIDEO_URL_HELP, isYouTubeVideoId, parseVideoUrl, youtubeEmbedUrl } from './video-url';
 export type { VideoEmbed, VideoPlaybackOptions } from './video-url';
 export { formatVideoTime } from './video-time';
+export {
+  MAX_STACK_CHOICES, MAX_STACK_LEVELS, VIDEO_STACK_LABELS, filterVideosByStack, formatVideoStack, isGroupingKind, isNewVideo,
+  parseVideoStack, suggestFromVideos, videoChoices,
+} from './video-stack';
+export type { VideoStackKind, VideoStackLevel } from './video-stack';
+export { HwVideoCardComponent, formatAddedDate } from './video-card/video-card.component';
+export { HwVideoFilterComponent } from './video-filter/video-filter.component';
+export type { VideoFilterSuggest } from './video-filter/video-filter.component';
+export { HwVideoFilterStackComponent } from './video-filter-stack/video-filter-stack.component';
+export type { VideoStackFilter, VideoStackSuggest } from './video-filter-stack/video-filter-stack.component';
+export { HwVideoLibraryComponent } from './video-library/video-library.component';
+export { HwVideoCategoriesComponent } from './video-categories/video-categories.component';
+export { HwVideoTagsComponent } from './video-tags/video-tags.component';

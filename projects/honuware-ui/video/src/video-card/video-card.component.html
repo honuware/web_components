@@ -1,0 +1,29 @@
+<a class="video-card" [routerLink]="link()" [queryParams]="linkParams()">
+  <span class="video-card__poster">
+    @if (posterUrl() && !posterBroken()) {
+      <img [src]="posterUrl()" alt="" loading="lazy" (error)="posterBroken.set(true)" />
+    } @else {
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+    }
+    @if (mark()) {
+      <span class="video-card__mark">{{ mark() }}</span>
+    }
+    @if (length()) {
+      <span class="video-card__length"><span class="video-card__spoken">Length </span>{{ length() }}</span>
+    }
+  </span>
+  <span class="video-card__title">{{ video().title }}</span>
+  @if (instructors() || video().category || added()) {
+    <span class="video-card__about">
+      @if (instructors()) {
+        <span class="video-card__instructors"><span class="video-card__spoken">With </span>{{ instructors() }}</span>
+      }
+      @if (video().category; as category) {
+        <span class="video-card__category">{{ category.name }}</span>
+      }
+      @if (added()) {
+        <span class="video-card__added">Added {{ added() }}</span>
+      }
+    </span>
+  }
+</a>

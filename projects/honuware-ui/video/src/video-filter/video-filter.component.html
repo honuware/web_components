@@ -1,0 +1,84 @@
+<div class="video-filter" (keydown)="onKeydown($event)">
+  <div class="video-filter__head">
+    <button
+      type="button"
+      class="video-filter__toggle"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="panelId"
+      (click)="toggle()"
+    >
+      <span class="video-filter__label">{{ label() }}</span>
+      @if (picked().length === 0) {
+        <span class="video-filter__any">Any</span>
+      }
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg>
+    </button>
+    @if (picked().length > 0) {
+      <ul class="video-filter__chips" [attr.aria-label]="'Chosen for ' + label()">
+        @for (choice of picked(); track choice.id) {
+          <li>
+            <span>{{ choice.name }}</span>
+            <button type="button" [attr.aria-label]="'Remove ' + choice.name" (click)="setPicked(choice, false)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  @if (open()) {
+    <div class="video-filter__panel" [id]="panelId" role="group" [attr.aria-label]="label() + ' choices'">
+      @if (failed()) {
+        <p class="video-filter__note" role="alert">The choices couldn't be loaded.</p>
+        <button type="button" class="video-filter__retry" (click)="retry()">Try again</button>
+      } @else if (choices(); as shown) {
+        @if (typing()) {
+          <input
+            type="search"
+            class="video-filter__text"
+            autocomplete="off"
+            maxlength="100"
+            [attr.aria-label]="'Find ' + label().toLowerCase()"
+            [attr.aria-describedby]="panelId + '-count'"
+            placeholder="Type to find more"
+            [value]="text()"
+            (input)="text.set($any($event.target).value)"
+          />
+          <p class="video-filter__note" [id]="panelId + '-count'" aria-live="polite">
+            @if (text().trim()) {
+              {{ shown.length }} of {{ total() }} match.
+            } @else {
+              The {{ shown.length }} most used of {{ total() }}. Type to find the others.
+            }
+          </p>
+        }
+        @if (shown.length === 0) {
+          <p class="video-filter__note">{{ typing() ? 'Nothing matches.' : 'Nothing to choose.' }}</p>
+        } @else {
+          <ul class="video-filter__choices">
+            @for (choice of shown; track choice.id) {
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="isPicked(choice.id)"
+                    [disabled]="full() && !isPicked(choice.id)"
+                    (change)="setPicked(choice, $any($event.target).checked)"
+                  />
+                  <span class="video-filter__name">{{ choice.name }}</span>
+                  <span class="video-filter__count">{{ choice.count }}<span class="video-filter__spoken"> {{ choice.count === 1 ? 'video' : 'videos' }}</span></span>
+                </label>
+              </li>
+            }
+          </ul>
+        }
+        @if (full()) {
+          <p class="video-filter__note">A filter takes {{ most }} choices at most.</p>
+        }
+      } @else {
+        <p class="video-filter__note" role="status">Loading…</p>
+      }
+    </div>
+  }
+</div>
