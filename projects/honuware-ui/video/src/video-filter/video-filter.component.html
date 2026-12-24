@@ -46,8 +46,14 @@
             (input)="text.set($any($event.target).value)"
           />
           <p class="video-filter__note" [id]="panelId + '-count'" aria-live="polite">
-            @if (text().trim()) {
-              {{ shown.length }} of {{ total() }} match.
+            @if (matching(); as count) {
+              @if (count > shown.length) {
+                Showing {{ shown.length }} of the {{ count }}{{ uncounted() ? ' or more' : '' }} that match. Type more to find the others.
+              } @else {
+                {{ count }} of {{ total() }} match.
+              }
+            } @else if (matching() === 0) {
+              0 of {{ total() }} match.
             } @else {
               The {{ shown.length }} most used of {{ total() }}. Type to find the others.
             }

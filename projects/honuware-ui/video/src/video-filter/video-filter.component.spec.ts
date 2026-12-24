@@ -85,6 +85,21 @@ describe('HwVideoFilterComponent', () => {
     expect(finder()).not.toBeNull();
   });
 
+  it('says how many choices match what is typed when more do than are shown', () => {
+    show(tagsSuggest(37));
+    open();
+    type('tag');
+    expect(names().length).toBe(10);
+    expect(page.textContent).toContain('Showing 10 of the 37 that match.');
+    type('tag 1');
+    expect(names().length).toBe(10);
+    expect(page.textContent).toContain('Showing 10 of the 11 that match.');
+    // The server gives 50 at most, so past that it isn't known.
+    fixture.componentRef.setInput('suggest', tagsSuggest(60));
+    type('tag');
+    expect(page.textContent).toContain('Showing 10 of the 50 or more that match.');
+  });
+
   it('picks and unpicks with checkboxes, and shows what is picked as chips that can be removed', () => {
     show(tagsSuggest(3), [{ id: 2, name: 'Tag 2' }]);
     expect(page.textContent).not.toContain('Any');

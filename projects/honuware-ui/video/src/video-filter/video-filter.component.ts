@@ -11,6 +11,8 @@ export type VideoFilterSuggest = (text: string, limit: number) => Observable<Vid
 
 /** Fewer than this many choices all show without typing; with more, this many show and typing narrows them. */
 const SHOWN = 10;
+/** The most the server gives at once: what is asked for to count the choices that match what is typed. */
+const MOST_COUNTED = 50;
 
 let nextPanelId = 0;
 
@@ -41,6 +43,9 @@ export class HwVideoFilterComponent {
   protected readonly choices = signal<VideoLibraryGroup[] | null>(null);
   /** How many choices there are, whatever was typed. */
   protected readonly total = signal(0);
+  /** How many match what was typed, up to the most that can be counted. Null when nothing was. */
+  protected readonly matching = signal<number | null>(null);
+  protected readonly uncounted = computed(() => this.matching() === MOST_COUNTED && this.total() > MOST_COUNTED);
   protected readonly failed = signal(false);
   protected readonly typing = computed(() => this.total() >= SHOWN);
   protected readonly full = computed(() => this.picked().length >= MAX_STACK_CHOICES);
@@ -100,9 +105,11 @@ export class HwVideoFilterComponent {
   private load(suggest: VideoFilterSuggest, text: string): void {
     this.request?.unsubscribe();
     this.failed.set(false);
-    this.request = suggest(text.trim(), SHOWN).subscribe({
+    const typed = text.trim();
+    this.request = suggest(typed, typed ? MOST_COUNTED : SHOWN).subscribe({
       next: ({ items, total }) => {
-        this.choices.set(items);
+        this.choices.set(items.slice(0, SHOWN));
+        this.matching.set(typed ? items.length : null);
         this.total.set(total);
       },
       error: () => this.failed.set(true),
