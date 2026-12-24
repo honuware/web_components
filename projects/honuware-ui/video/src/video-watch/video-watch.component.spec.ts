@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ManagedVideo, WatchableVideo } from '@honuware/ui/access';
 import { FakeVideoMedia, MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
 import { HwVideoWatchComponent } from './video-watch.component';
@@ -260,6 +260,36 @@ describe('HwVideoWatchComponent', () => {
       show({ videoId: 7, signedIn: true });
       expect(page.querySelector('.video-watch__resume')).toBeNull();
       expect(button('Mark as not watched')).toBeDefined();
+    });
+
+    it('shows the video as watched once its saved position is near the end', () => {
+      setUp([{ id: 7 }]);
+      show({ videoId: 7, signedIn: true });
+      expect(button('Mark as watched')).toBeDefined();
+      playTo(115, 'YouTube');
+      expect(button('Mark as not watched')).toBeDefined();
+    });
+
+    it('says when a video could not be taken out of Saved or marked as watched, and changes nothing', () => {
+      setUp([{ id: 7 }], { saved: [7] });
+      show({ videoId: 7, signedIn: true });
+      access.failNextWith = { status: 500 };
+      click('Remove from Saved');
+      expect(page.querySelector('[role=alert]')!.textContent).toBe("The video couldn't be removed. Please try again.");
+      expect(button('Remove from Saved')).toBeDefined();
+      access.failNextWith = { status: 500 };
+      click('Mark as watched');
+      expect(page.querySelector('[role=alert]')!.textContent).toBe("That couldn't be kept. Please try again.");
+      expect(button('Mark as watched')).toBeDefined();
+    });
+
+    it('does without Next when it cannot be loaded', () => {
+      setUp([{ id: 7, title: 'One', tags: [SERIES] }, { id: 8, tags: [SERIES] }], { tagOrders: { 5: [7, 8] } });
+      spyOn(access, 'listNextVideos').and.returnValue(throwError(() => ({ status: 500 })));
+      show({ videoId: 7, signedIn: true });
+      expect(page.querySelector('h1')!.textContent).toBe('One');
+      expect(page.querySelector('.video-watch__next')).toBeNull();
+      expect(page.querySelector('[role=alert]')).toBeNull();
     });
 
     it('saves the video and takes it out of Saved again', () => {

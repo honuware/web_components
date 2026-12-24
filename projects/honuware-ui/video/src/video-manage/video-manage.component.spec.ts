@@ -311,6 +311,24 @@ describe('HwVideoManageComponent', () => {
       expect(form().video()!.id).toBe(1);
     });
 
+    it('gives the focus to their first video when the form closes, as there is no Add video', async () => {
+      open(MINE, null, 3);
+      document.body.appendChild(page);
+      click('Edit');
+      form().cancelled.emit();
+      fixture.detectChanges();
+      await new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+      expect(document.activeElement).toBe(button('Edit'));
+      page.remove();
+    });
+
+    it('says when their videos could not be loaded', () => {
+      open(MINE, { status: 500 }, 3);
+      expect(page.textContent).toContain("The videos couldn't be loaded.");
+      click('Try again');
+      expect(titles()).toEqual(['Mine']);
+    });
+
     it('says so when no video has them', () => {
       open(MINE, null, 9);
       expect(page.textContent).toContain('None of the videos on the site has you as an instructor.');

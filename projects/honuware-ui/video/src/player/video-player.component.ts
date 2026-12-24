@@ -300,7 +300,8 @@ export class HwVideoPlayerComponent implements OnDestroy {
       this.watching = true;
       this.reportedAt = Date.now();
     }
-    this.report(adapter, !playing && this.wasPlaying);
+    // Waiting for more of the video is neither: the pause or the end that follows is told.
+    this.report(adapter, this.wasPlaying && (adapter.state === 'paused' || adapter.state === 'ended'));
     this.wasPlaying = playing || (this.wasPlaying && adapter.state === 'buffering');
   }
 

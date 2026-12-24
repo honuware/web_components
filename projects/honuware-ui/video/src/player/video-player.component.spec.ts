@@ -143,6 +143,39 @@ describe('HwVideoPlayerComponent', () => {
           expect(said).toEqual([]);
         });
 
+        it('says nothing of a broadcast, which has no place to come back to', () => {
+          const player = watch({ live: true });
+          fixture.componentInstance.adapter()!.play();
+          player.playTo(5);
+          fixture.componentInstance.adapter()!.pause();
+          window.dispatchEvent(new Event('pagehide'));
+          expect(said).toEqual([]);
+        });
+
+        it('is told where one video was left when another takes its place, and starts again for that one', () => {
+          const player = watch();
+          click('Play');
+          player.playTo(5);
+          const other = PLAYERS.find((candidate) => candidate.name !== name)!;
+          fixture.componentRef.setInput('playback', other.playback);
+          fixture.detectChanges();
+          expect(said).toEqual([{ positionMs: 5_000, durationMs: 120_000 }]);
+          const next = other.made(media);
+          if (next instanceof FakeYouTubeFrame) {
+            next.load({ duration: 60 });
+          } else {
+            next.load(60);
+          }
+          fixture.detectChanges();
+          // Not yet played, so there is nothing to say of it.
+          window.dispatchEvent(new Event('pagehide'));
+          expect(said.length).toBe(1);
+          click('Play');
+          next.playTo(5);
+          click('Pause');
+          expect(said[1]).toEqual({ positionMs: 5_000, durationMs: 60_000 });
+        });
+
         it('opens at the start when the place to open at is past the end', () => {
           watch({ startAt: 500 });
           expect(fixture.componentInstance.adapter()!.currentTime).toBe(0);
@@ -473,5 +506,21 @@ describe('HwVideoPlayerComponent', () => {
       press('Escape');
       expect(full()).toBeFalse();
     });
+  });
+
+  it('is told the position on a pause that comes while the video was waiting for more', () => {
+    const said: number[] = [];
+    show(PLAYERS[0].playback);
+    fixture.componentInstance.position.subscribe(({ positionMs }) => said.push(positionMs));
+    const frame = media.youTube;
+    frame.load({ duration: 120 });
+    fixture.detectChanges();
+    click('Play');
+    frame.playTo(8);
+    // 3 is YouTube's buffering.
+    frame.report({ playerState: 3 });
+    expect(said).toEqual([]);
+    fixture.componentInstance.adapter()!.pause();
+    expect(said).toEqual([8_000]);
   });
 });

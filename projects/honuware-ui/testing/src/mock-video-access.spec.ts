@@ -471,4 +471,19 @@ describe('MockVideoAccess, finding videos', () => {
     expect(refusalOf(access.updateVideo(id, { ...INPUT, instructor_person_ids: [999] })).error.field).toBe('instructor_person_ids');
     expect(refusalOf(access.createVideo({ ...INPUT, tag_names: [' '] })).error.field).toBe('tag_names');
   });
+
+  it('forgets a deleted video in a tag\'s order, in what was watched and in what was saved', () => {
+    const access = library({ isManager: true, tagOrders: { 8: [3, 1] }, watched: { 1: { position_ms: 5000 } }, saved: [1, 2] });
+    access.deleteVideo(1).subscribe();
+    expect(access.tagOrders.get(8)).toEqual([3]);
+    expect(access.watches.has(1)).toBeFalse();
+    expect(access.savedIds).toEqual([2]);
+  });
+
+  it('takes a video out of a tag\'s order when it loses the tag', () => {
+    const access = library({ isManager: true, tagOrders: { 8: [3, 1] } });
+    access.updateVideo(1, { title: 'Rope One', description: '', tag_names: ['Handstand'] }).subscribe();
+    expect(access.tagOrders.get(8)).toEqual([3]);
+    expect(access.tagOrders.has(7)).toBeFalse();
+  });
 });

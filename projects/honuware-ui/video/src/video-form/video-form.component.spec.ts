@@ -411,6 +411,27 @@ describe('HwVideoFormComponent', () => {
     }
     const category = () => loader.getHarness(MatSelectHarness.with({ selector: ':not([formControlName])' }));
 
+    it('stops at 30 tags, and says so beside them', () => {
+      open(FILED as ManagedVideo, { videos: OTHERS });
+      for (let added = 1; added < 30; added++) {
+        typeTag(`Tag ${added}`);
+        chooseTag(`Add "Tag ${added}"`);
+      }
+      expect(tags().length).toBe(30);
+      typeTag('One more');
+      chooseTag('Add "One more"');
+      expect(tags().length).toBe(30);
+      expect(page.querySelector('.video-form__tags [role=alert]')!.textContent).toBe('A video has 30 tags at most.');
+    });
+
+    it('shows beside the tags what the server finds wrong with them', () => {
+      open(FILED as ManagedVideo, { videos: OTHERS });
+      access.failNextWith = { status: 400, error: { field: 'tag_names', detail: 'A tag needs a name.' } };
+      save();
+      fixture.detectChanges();
+      expect(page.querySelector('.video-form__tags [role=alert]')!.textContent).toBe('A tag needs a name.');
+    });
+
     it('adds a video with its instructors, one category or none, and tags', async () => {
       open(null, { videos: OTHERS, categories: ['Fabric'] });
       type('title', 'Foot Locks');
