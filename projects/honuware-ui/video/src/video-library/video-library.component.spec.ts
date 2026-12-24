@@ -707,6 +707,26 @@ describe('HwVideoLibraryComponent', () => {
     expect(address()).toBe('/?stack=category:1&q=may');
   });
 
+  it('keeps more than sixty groups open, and brings them all back from the address', async () => {
+    const teachers = Array.from({ length: 20 }, (_, index) => ({ person_id: index + 1, name: `Teacher ${index + 1}` }));
+    const kinds = [ROPE, FABRIC, { id: 3, name: 'Yoga' }];
+    const videos = teachers.flatMap((teacher) => kinds.map((category) => (
+      { title: `${teacher.name} ${category.name}`, instructors: [teacher], category, added_at: on(2026, 3, 1) })));
+    const ids = teachers.map(({ person_id }) => person_id);
+    const open = [...ids.map(String), ...ids.flatMap((id) => kinds.map((kind) => `${id}.${kind.id}`))].sort();
+    // All but one open, then the last by hand.
+    const last = open.pop()!;
+    await start(`/?stack=instructor:${ids.join(',')};category:1,2,3&open=${open.join('_')}`, {}, { videos });
+    const opened = () => page.querySelectorAll('.video-library__group[aria-expanded=true]').length;
+    expect(opened()).toBe(79);
+    const [teacher, kind] = last.split('.').map(Number);
+    await toggle(`Teacher ${teacher}`, kinds[kind - 1].name);
+    expect(opened()).toBe(80);
+    fixture.destroy();
+    await create();
+    expect(opened()).toBe(80);
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });

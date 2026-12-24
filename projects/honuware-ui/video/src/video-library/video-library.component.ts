@@ -28,7 +28,6 @@ const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
 ];
 const MAX_SEARCH_LENGTH = 100;
-const MAX_OPEN_GROUPS = 60;
 
 /** A stack the server is being asked about. */
 interface AskedStack {
@@ -612,10 +611,14 @@ function formatOpenGroups(open: ReadonlyMap<string, DateChoice>): string {
   }).filter((entry) => entry).sort().join('_');
 }
 
-/** Reads that back. Whatever isn't a group or a date is left out. */
+/**
+ * Reads that back. Whatever isn't a group or a date is left out. There is no
+ * limit on how many: only groups the server gives are opened, and one left out
+ * here would close by itself as the page reads its own address.
+ */
 function parseOpenGroups(text: string | null): Map<string, DateChoice> {
   const open = new Map<string, DateChoice>();
-  for (const entry of (text ?? '').split('_').slice(0, MAX_OPEN_GROUPS)) {
+  for (const entry of (text ?? '').split('_')) {
     const match = /^(\d{1,15}(?:\.\d{1,15}){0,5})?(?:@(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?)?$/.exec(entry);
     if (match && entry) {
       const [year, month, day] = match.slice(2, 5).map((part) => (part ? Number(part) : null));
