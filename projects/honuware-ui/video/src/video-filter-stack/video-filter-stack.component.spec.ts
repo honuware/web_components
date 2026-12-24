@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VideoSummary } from '@honuware/ui/access';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import { VideoStackLevel, filterVideosByStack, suggestFromVideos } from '../video-stack';
 import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from './video-filter-stack.component';
@@ -171,6 +171,47 @@ describe('HwVideoFilterStackComponent', () => {
     button('Tag').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     expect(page.querySelector('.video-stack__kinds')).toBeNull();
+  });
+
+  it('closes the list of filters to add when the filters change, as it was for those before', () => {
+    show([{ kind: 'instructor', picked: [] }], {}, suggestFrom([
+      ...VIDEOS, video(3, { instructors: [{ person_id: 4, name: 'PJ Perry' }] }),
+    ]));
+    document.body.appendChild(page);
+    click('Instructor');
+    click('Add filter');
+    expect(offered()).toContain('Category');
+    // PJ, who has no video in a category.
+    page.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1].click();
+    fixture.detectChanges();
+    expect(page.querySelector('.video-stack__kinds')).toBeNull();
+    click('Add filter');
+    expect(offered()).toEqual(['New Videos']);
+
+    // Back brings the instructor's filter back while the list offers one.
+    click('Remove Instructor');
+    click('Add filter');
+    expect(offered()).toContain('Instructor');
+    page.querySelector<HTMLButtonElement>('.video-stack__kinds button')!.focus();
+    fixture.componentRef.setInput('filters', [{ kind: 'instructor', picked: [] }]);
+    fixture.detectChanges();
+    expect(page.querySelector('.video-stack__kinds')).toBeNull();
+    expect(document.activeElement).toBe(button('Add filter'));
+    click('Add filter');
+    expect(offered()).not.toContain('Instructor');
+    page.remove();
+  });
+
+  it('asks again what to offer when the filters change before the list has opened', () => {
+    let slow = true;
+    show([], {}, (left, kind, text, limit) => (slow ? NEVER : suggestFrom(VIDEOS)(left, kind, text, limit)));
+    click('Add filter');
+    expect(page.querySelector('.video-stack__kinds')).toBeNull();
+    slow = false;
+    fixture.componentRef.setInput('filters', [{ kind: 'instructor', picked: [] }]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(offered()).toEqual(['Category', 'Tag', 'New Videos']);
   });
 
   it('wraps on a 320 px page with nothing scrolling sideways', () => {

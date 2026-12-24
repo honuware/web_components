@@ -1,6 +1,6 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, booleanAttribute, computed, effect, inject, input,
-  output, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, booleanAttribute, computed, effect, inject, input,
+  output, signal, untracked,
 } from '@angular/core';
 import { VideoLibraryKind, VideoLibrarySuggestions, VideoNamedId } from '@honuware/ui/access';
 import { Observable, Subscription, forkJoin, of } from 'rxjs';
@@ -84,7 +84,8 @@ export class HwVideoFilterStackComponent {
   private focusNext = '';
 
   constructor() {
-    effect((onCleanup) => {
+    inject(DestroyRef).onDestroy(() => this.offering?.unsubscribe());
+    effect(() => {
       // The filters changed: put the focus where the change left it.
       this.filters();
       const selector = this.focusNext;
@@ -92,7 +93,7 @@ export class HwVideoFilterStackComponent {
       if (selector) {
         afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
       }
-      onCleanup(() => this.offering?.unsubscribe());
+      untracked(() => this.endOffer());
     });
   }
 
@@ -129,6 +130,21 @@ export class HwVideoFilterStackComponent {
     this.focusNext = '.video-stack__add-button';
     this.lastAdded.set('');
     this.filtersChange.emit([]);
+  }
+
+  /** What was offered was for the filters as they were. A list that hasn't opened yet is asked for again. */
+  private endOffer(): void {
+    const asking = !!this.offering && !this.offering.closed;
+    this.offering?.unsubscribe();
+    if (this.offered()) {
+      const list = this.host.nativeElement.querySelector('.video-stack__kinds');
+      if (list?.contains(document.activeElement)) {
+        this.host.nativeElement.querySelector<HTMLElement>('.video-stack__add-button')?.focus();
+      }
+      this.offered.set(null);
+    } else if (asking) {
+      this.toggleAdd();
+    }
   }
 
   /** Opens the list of kinds to add: only those with something to choose, and only Tag a second time. */
