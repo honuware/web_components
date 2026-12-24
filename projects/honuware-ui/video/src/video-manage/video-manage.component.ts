@@ -23,7 +23,7 @@ import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-e
 import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from '../video-filter-stack/video-filter-stack.component';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent, HwVideoShareDialogData } from '../video-share-dialog/video-share-dialog.component';
-import { VideoDateChoice, VideoStackLevel, filterVideosByStack, narrowByDate, suggestFromVideos } from '../video-stack';
+import { VideoDateChoice, VideoStackLevel, dropUnmatchedChoices, filterVideosByStack, narrowByDate, suggestFromVideos } from '../video-stack';
 import { parseVideoUrl } from '../video-url';
 import { whoCanWatchLabel } from '../who-can-watch';
 
@@ -85,6 +85,8 @@ export class HwVideoManageComponent {
   protected readonly status = signal('');
   protected readonly problem = signal('');
   protected readonly filters = signal<VideoStackFilter[]>([]);
+  /** Choices taken out because an earlier filter changed. */
+  protected readonly notice = signal('');
   protected readonly monthNames = MONTHS;
   private readonly pickedDate = signal<VideoDateChoice>({ year: null, month: null, day: null });
   /** Date, the last filter: what it offers, and the videos it and the others leave. */
@@ -123,6 +125,12 @@ export class HwVideoManageComponent {
         this.loadFailed.set(true);
       },
     });
+  }
+
+  protected onFiltersChange(changed: VideoStackFilter[]): void {
+    const { filters, dropped } = dropUnmatchedChoices(this.videos() ?? [], changed, this.newDays());
+    this.filters.set(filters);
+    this.notice.set(dropped.length > 0 ? `Taken out, as no videos match now: ${dropped.join(', ')}.` : '');
   }
 
   /** Picks a year, a month or a day, and clears what is under it. */

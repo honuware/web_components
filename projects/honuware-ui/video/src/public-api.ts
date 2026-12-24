@@ -31,8 +31,8 @@ export { VIDEO_URL_HELP, isYouTubeVideoId, parseVideoUrl, youtubeEmbedUrl } from
 export type { VideoEmbed, VideoPlaybackOptions } from './video-url';
 export { formatVideoTime } from './video-time';
 export {
-  MAX_STACK_CHOICES, MAX_STACK_LEVELS, VIDEO_STACK_LABELS, filterVideosByStack, formatVideoStack, isGroupingKind, isNewVideo,
-  narrowByDate, parseVideoStack, suggestFromVideos, videoChoices,
+  MAX_STACK_CHOICES, MAX_STACK_LEVELS, VIDEO_STACK_LABELS, dropUnmatchedChoices, filterVideosByStack, formatVideoStack, isGroupingKind,
+  isNewVideo, narrowByDate, parseVideoStack, suggestFromVideos, videoChoices,
 } from './video-stack';
 export type { VideoDateChoice, VideoStackKind, VideoStackLevel, VideosByDate } from './video-stack';
 export { HwVideoCardComponent, formatAddedDate } from './video-card/video-card.component';

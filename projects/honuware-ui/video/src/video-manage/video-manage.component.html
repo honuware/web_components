@@ -31,8 +31,11 @@
           [filters]="filters()"
           [suggest]="suggest"
           [showDate]="false"
-          (filtersChange)="filters.set($event)"
+          (filtersChange)="onFiltersChange($event)"
         />
+        @if (notice()) {
+          <p class="video-manage__notice" role="status">{{ notice() }}</p>
+        }
         <div class="video-manage__dates" role="group" aria-label="Date added">
           <span class="video-manage__dates-label">Date</span>
           <select aria-label="Year" (change)="pickDate('year', $any($event.target).value)">

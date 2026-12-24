@@ -1,4 +1,4 @@
-import { VideoLibraryGroup, VideoLibraryKind, VideoLibrarySuggestions, VideoSummary } from '@honuware/ui/access';
+import { VideoLibraryGroup, VideoLibraryKind, VideoLibrarySuggestions, VideoNamedId, VideoSummary } from '@honuware/ui/access';
 
 // The filter stack as text and as a list, and the same questions answered from
 // a list of videos already on the page (the manage list filters that way; the
@@ -146,6 +146,37 @@ export function filterVideosByStack<T extends VideoSummary>(
         return level.ids.length === 0 || videoChoices(video, level.kind).some(({ id }) => level.ids.includes(id));
     }
   }));
+}
+
+/**
+ * Takes out of each filter the choices that the filters before it leave no
+ * videos for, and a filter with nothing left to choose, as the videos page does
+ * with the server. `dropped` is what was taken out, by name.
+ */
+export function dropUnmatchedChoices<T extends { kind: VideoStackKind; picked: VideoNamedId[] }>(
+  videos: readonly VideoSummary[], filters: readonly T[], newDays = 5,
+): { filters: T[]; dropped: string[] } {
+  const kept: T[] = [];
+  const dropped: string[] = [];
+  let left = videos;
+  for (const filter of filters) {
+    const { kind, picked } = filter;
+    let matching = picked;
+    if (isGroupingKind(kind)) {
+      const choices = new Set(left.flatMap((video) => videoChoices(video, kind)).map(({ id }) => id));
+      matching = picked.filter(({ id }) => choices.has(id));
+      dropped.push(...picked.filter(({ id }) => !choices.has(id)).map(({ name }) => name));
+      if (picked.length === 0 && choices.size === 0) {
+        dropped.push(VIDEO_STACK_LABELS[kind]);
+      }
+      if (choices.size === 0 || (picked.length > 0 && matching.length === 0)) {
+        continue;
+      }
+    }
+    kept.push({ ...filter, picked: matching });
+    left = filterVideosByStack(left, [{ kind, ids: matching.map(({ id }) => id) }], newDays);
+  }
+  return { filters: kept, dropped };
 }
 
 /**

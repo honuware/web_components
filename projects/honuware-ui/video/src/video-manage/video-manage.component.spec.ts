@@ -9,7 +9,7 @@ import { of } from 'rxjs';
 
 import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
-import { HwVideoFilterStackComponent } from '../video-filter-stack/video-filter-stack.component';
+import { HwVideoFilterStackComponent, VideoStackFilter } from '../video-filter-stack/video-filter-stack.component';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent } from '../video-share-dialog/video-share-dialog.component';
 import { HwVideoManageComponent } from './video-manage.component';
@@ -319,6 +319,28 @@ describe('HwVideoManageComponent', () => {
       expect(titles()).toEqual(['March 14']);
       pick('Year', '');
       expect(titles()).toEqual(['May', 'March 14', 'Old']);
+    });
+
+    it('takes out later choices that an earlier filter no longer leaves, and says which', () => {
+      const YOGA = { id: 3, name: 'Yoga' };
+      const jenn = { kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] };
+      open([...FILED, { title: 'PJ Yoga', instructors: [PJ], category: YOGA }]);
+      const notice = () => page.querySelector('.video-manage__notice');
+      setFilters([{ kind: 'instructor', picked: [{ id: 4, name: 'PJ Perry' }] }, { kind: 'category', picked: [ROPE, YOGA] }]);
+      expect(titles()).toEqual(['PJ Yoga', 'PJ Rope']);
+      expect(notice()).toBeNull();
+      setFilters([jenn, { kind: 'category', picked: [ROPE, YOGA] }]);
+      expect((stack().componentInstance as HwVideoFilterStackComponent).filters()).toEqual(
+        [jenn, { kind: 'category', picked: [ROPE] }] as VideoStackFilter[]);
+      expect(titles()).toEqual(['Jenn Rope']);
+      expect(notice()!.textContent).toBe('Taken out, as no videos match now: Yoga.');
+      expect(notice()!.getAttribute('role')).toBe('status');
+      // With none of its picks left, the filter goes too.
+      setFilters([jenn, { kind: 'category', picked: [YOGA] }]);
+      expect((stack().componentInstance as HwVideoFilterStackComponent).filters()).toEqual([jenn] as VideoStackFilter[]);
+      expect(titles()).toEqual(['Jenn Fabric Draft', 'Jenn Rope']);
+      setFilters([]);
+      expect(notice()).toBeNull();
     });
 
     it('offers the choices of the videos listed, drafts as well, and leaves Date to the list', () => {
