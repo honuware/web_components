@@ -9,6 +9,7 @@ import { of } from 'rxjs';
 
 import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
+import { HwVideoFilterStackComponent } from '../video-filter-stack/video-filter-stack.component';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent } from '../video-share-dialog/video-share-dialog.component';
 import { HwVideoManageComponent } from './video-manage.component';
@@ -19,7 +20,7 @@ describe('HwVideoManageComponent', () => {
   let page: HTMLElement;
   let openDialog: jasmine.Spy;
 
-  function open(videos: Partial<ManagedVideo>[], failure: { status: number } | null = null): void {
+  function open(videos: Partial<ManagedVideo>[], failure: { status: number } | null = null, instructorPersonId: number | null = null): void {
     TestBed.configureTestingModule({
       imports: [HwVideoManageComponent, NoopAnimationsModule],
       providers: [
@@ -31,6 +32,7 @@ describe('HwVideoManageComponent', () => {
     answerDialog(undefined);
     access.failNextWith = failure;
     fixture = TestBed.createComponent(HwVideoManageComponent);
+    fixture.componentRef.setInput('instructorPersonId', instructorPersonId);
     page = fixture.nativeElement;
     fixture.detectChanges();
   }
@@ -150,7 +152,9 @@ describe('HwVideoManageComponent', () => {
     fixture.detectChanges();
     click('Share links');
     expect(openDialog.calls.mostRecent().args[0]).toBe(HwVideoShareDialogComponent);
-    expect(openDialog.calls.mostRecent().args[1].data).toEqual({ video: access.videos[0], sharePage: '/shared' });
+    expect(openDialog.calls.mostRecent().args[1].data).toEqual({
+      video: jasmine.objectContaining({ ...access.videos[0] }), sharePage: '/shared',
+    });
   });
 
   describe('Delete', () => {
@@ -240,5 +244,76 @@ describe('HwVideoManageComponent', () => {
     click('Chapters');
     expect(page.querySelector('h2')!.textContent).toBe(`Chapters of ${'x'.repeat(200)}`);
     expect(page.scrollWidth).toBeLessThanOrEqual(320);
+  });
+
+  describe('the filter stack', () => {
+    const JENN = { person_id: 3, name: 'Jenn Bruyer' };
+    const PJ = { person_id: 4, name: 'PJ Perry' };
+    const ROPE = { id: 1, name: 'Rope' };
+    const FABRIC = { id: 2, name: 'Fabric' };
+    const FILED: Partial<ManagedVideo>[] = [
+      { title: 'Jenn Rope', instructors: [JENN], category: ROPE },
+      { title: 'Jenn Fabric Draft', instructors: [JENN], category: FABRIC, status: 'draft' },
+      { title: 'PJ Rope', instructors: [PJ], category: ROPE },
+      { title: 'Unfiled' },
+    ];
+    const stack = () => fixture.debugElement.query(By.directive(HwVideoFilterStackComponent));
+    function setFilters(filters: unknown[]): void {
+      stack().triggerEventHandler('filtersChange', filters);
+      fixture.detectChanges();
+    }
+
+    it('narrows the list by each filter, and says how many videos are left', () => {
+      open(FILED);
+      expect(titles().length).toBe(4);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('');
+      setFilters([{ kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] }]);
+      expect(titles()).toEqual(['Jenn Fabric Draft', 'Jenn Rope']);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('2 videos');
+      setFilters([{ kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] }, { kind: 'category', picked: [ROPE] }]);
+      expect(titles()).toEqual(['Jenn Rope']);
+      expect(page.querySelector('.video-manage__count')!.textContent!.trim()).toBe('1 video');
+      setFilters([]);
+      expect(titles().length).toBe(4);
+    });
+
+    it('offers the choices of the videos listed, drafts as well, and has no Date', () => {
+      open(FILED);
+      const instance = stack().componentInstance as HwVideoFilterStackComponent;
+      expect(instance.showDate()).toBeFalse();
+      let names: string[] = [];
+      instance.suggest()([{ kind: 'instructor', ids: [3] }], 'category', '', 10)
+        .subscribe(({ items }) => (names = items.map(({ name, count }) => `${name} ${count}`)));
+      expect(names).toEqual(['Fabric 1', 'Rope 1']);
+    });
+  });
+
+  describe('for an instructor who does not manage videos', () => {
+    const JENN = { person_id: 3, name: 'Jenn Bruyer' };
+    const MINE: Partial<ManagedVideo>[] = [
+      { id: 1, title: 'Mine', instructors: [JENN] },
+      { id: 2, title: 'Somebody else\'s', instructors: [{ person_id: 4, name: 'PJ Perry' }] },
+    ];
+
+    it('lists only their videos, each with Edit and Chapters and nothing else', () => {
+      const managed = spyOn(MockVideoAccess.prototype, 'listManagedVideos').and.callThrough();
+      open(MINE, null, 3);
+      expect(managed).not.toHaveBeenCalled();
+      expect(titles()).toEqual(['Mine']);
+      expect(Array.from(rows()[0].querySelectorAll('button')).map((one) => one.textContent!.trim())).toEqual(['Edit', 'Chapters']);
+      expect(button('Add video')).toBeUndefined();
+    });
+
+    it('opens the form for what an instructor may change', () => {
+      open(MINE, null, 3);
+      click('Edit');
+      expect(form().instructorMode()).toBeTrue();
+      expect(form().video()!.id).toBe(1);
+    });
+
+    it('says so when no video has them', () => {
+      open(MINE, null, 9);
+      expect(page.textContent).toContain('None of the videos on the site has you as an instructor.');
+    });
   });
 });

@@ -5,20 +5,25 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   inject,
   input,
+  numberAttribute,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { HONUWARE_VIDEO_ACCESS, ManagedVideo, VideoStatus } from '@honuware/ui/access';
+import { HONUWARE_VIDEO_ACCESS, ManagedVideo, VideoStatus, VideoSummary } from '@honuware/ui/access';
 import { ConfirmDialogComponent, ConfirmDialogData } from '@honuware/ui/foundation';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 
 import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
+import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from '../video-filter-stack/video-filter-stack.component';
 import { HwVideoFormComponent } from '../video-form/video-form.component';
 import { HwVideoShareDialogComponent, HwVideoShareDialogData } from '../video-share-dialog/video-share-dialog.component';
+import { filterVideosByStack, suggestFromVideos } from '../video-stack';
 import { parseVideoUrl } from '../video-url';
 import { whoCanWatchLabel } from '../who-can-watch';
 
@@ -28,22 +33,41 @@ const STATUS_LABELS: Readonly<Record<VideoStatus, string>> = {
   archived: 'Archived',
 };
 
+/** The most the server gives in one page, which is more than one instructor has. */
+const INSTRUCTOR_PAGE = 100;
+
+/** A video as the library gives it, for the form and the chapter editor, which take a manager's. */
+function asManaged(video: VideoSummary): ManagedVideo {
+  return { status: 'ready', source_url: '', permission_ids: [], created_at: video.added_at ?? 0, updated_at: 0, ...video };
+}
+
 /**
  * Every video, with what a manager does to them: **Add video**, **Edit**,
  * **Chapters**, **Share links** and **Delete**. The server's routes need the `manage_videos`
  * permission; this doesn't hide itself, so put it on a page only managers reach.
+ * The filter stack above the list narrows it by instructor, category and tag.
+ *
+ * With `instructorPersonId` it is for an instructor who doesn't manage videos:
+ * the videos they are an instructor of that visitors can see, each with
+ * **Edit** (title, description, category and tags) and **Chapters** only.
  */
 @Component({
   selector: 'hw-video-manage',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HwVideoChapterEditorComponent, HwVideoFormComponent, MatButtonModule, MatProgressSpinnerModule],
+  imports: [
+    HwVideoChapterEditorComponent, HwVideoFilterStackComponent, HwVideoFormComponent, MatButtonModule, MatProgressSpinnerModule,
+  ],
   templateUrl: './video-manage.component.html',
   styleUrls: ['./video-manage.component.scss'],
 })
 export class HwVideoManageComponent {
   /** The site's page that opens a share link. The address of a link is this, a slash and its token. */
   readonly sharePage = input('/videos/shared');
+  /** The signed-in instructor's person, for one who doesn't manage videos. */
+  readonly instructorPersonId = input(null, {
+    transform: (value: unknown) => (value === null || value === undefined || value === '' ? null : numberAttribute(value)),
+  });
 
   protected readonly videos = signal<ManagedVideo[] | null>(null);
   protected readonly loadFailed = signal(false);
@@ -53,6 +77,13 @@ export class HwVideoManageComponent {
   protected readonly editingChapters = signal<ManagedVideo | null>(null);
   protected readonly status = signal('');
   protected readonly problem = signal('');
+  protected readonly filters = signal<VideoStackFilter[]>([]);
+  /** The videos the filters leave. */
+  protected readonly shown = computed(() => filterVideosByStack(
+    this.videos() ?? [], this.filters().map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) }))));
+  /** The filters' choices come from the videos listed, drafts and all, not from what visitors see. */
+  protected readonly suggest: VideoStackSuggest = (left, kind, text, limit) =>
+    of(suggestFromVideos(filterVideosByStack(this.videos() ?? [], left), left, kind, text, limit));
 
   private readonly access = inject(HONUWARE_VIDEO_ACCESS);
   private readonly dialog = inject(MatDialog);
@@ -61,12 +92,22 @@ export class HwVideoManageComponent {
   private readonly injector = inject(Injector);
 
   constructor() {
-    this.load();
+    // Once the input is known, and again should it change.
+    toObservable(this.instructorPersonId).pipe(takeUntilDestroyed()).subscribe(() => this.load());
   }
 
   protected load(): void {
     this.loadFailed.set(false);
-    this.access.listManagedVideos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const instructor = this.instructorPersonId();
+    const videos: Observable<ManagedVideo[]> = instructor === null ? this.access.listManagedVideos()
+      // Only managers may list every video, so an instructor's come from the library's question.
+      : this.access.listVideoLibraryVideos({ stack: `instructor:${instructor}` }, 1, INSTRUCTOR_PAGE)
+        .pipe(
+          map(({ items }) => items.map(asManaged)),
+          // The server knows no instructor it has no video for: that is none, not a failure.
+          catchError((error) => (error?.status === 400 ? of([]) : throwError(() => error))),
+        );
+    videos.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (videos) => this.videos.set(videos),
       error: () => {
         this.videos.set(null);
@@ -94,7 +135,7 @@ export class HwVideoManageComponent {
   protected closeForm(): void {
     this.editing.set(null);
     this.editingChapters.set(null);
-    this.focusAfterRender('.video-manage__add');
+    this.focusAfterRender(this.instructorPersonId() === null ? '.video-manage__add' : '.video-manage__videos button');
   }
 
   protected onSaved(): void {

@@ -1,0 +1,85 @@
+// What the pages that manage categories and tags share. Colours come from the
+// site's theme tokens; the fallbacks are for a site that defines none.
+@use './controls' as controls;
+
+@mixin page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  color: var(--theme-text, #1f2937);
+
+  p,
+  h2 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  h2:focus {
+    outline: none;
+  }
+
+  button {
+    @include controls.control-button;
+
+    &[aria-disabled='true'] {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+
+  input[type='text'],
+  select {
+    box-sizing: border-box;
+    flex: 1 1 160px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--theme-border, #d1d5db);
+    border-radius: var(--radius-control, 6px);
+    background: var(--theme-surface, #ffffff);
+    color: inherit;
+    font: inherit;
+  }
+
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+  }
+}
+
+@mixin rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--theme-border, #d1d5db);
+    border-radius: var(--radius-card, 8px);
+    background: var(--theme-surface, #ffffff);
+  }
+}
+
+@mixin muted {
+  color: var(--theme-text-muted, #4b5563);
+}
+
+@mixin error {
+  color: var(--theme-danger-strong, #b91c1c);
+}

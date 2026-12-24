@@ -1,0 +1,45 @@
+@use '../manage' as manage;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.video-categories {
+  @include manage.page;
+}
+
+.video-categories__rows {
+  @include manage.rows;
+}
+
+.video-categories__about {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.video-categories__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.video-categories__count,
+.video-categories__empty {
+  @include manage.muted;
+}
+
+.video-categories__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.video-categories__status:empty {
+  display: none;
+}
+
+.video-categories__error {
+  @include manage.error;
+}

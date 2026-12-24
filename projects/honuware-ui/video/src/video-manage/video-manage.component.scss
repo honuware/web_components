@@ -77,3 +77,11 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.video-manage__filters {
+  width: 100%;
+}
+
+.video-manage__count:empty {
+  display: none;
+}

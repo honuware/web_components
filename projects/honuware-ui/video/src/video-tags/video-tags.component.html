@@ -1,0 +1,140 @@
+<div class="video-tags">
+  @if (ordering(); as order) {
+    <h2 class="video-tags__heading" tabindex="-1">Put {{ order.tag.name }} in order</h2>
+    <p class="video-tags__hint">
+      Visitors see these videos in this order, with no numbers. Drag a video, or use its Up and Down buttons, then save.
+    </p>
+    <p class="video-tags__status" aria-live="polite">{{ status() }}</p>
+    @if (problem()) {
+      <p class="video-tags__error" role="alert">{{ problem() }}</p>
+    }
+    @if (order.inOrder.length === 0 && order.rest.length === 0) {
+      <p class="video-tags__empty">No video has this tag.</p>
+    }
+    @if (order.inOrder.length > 0) {
+      <ol class="video-tags__rows" [attr.aria-label]="'Videos of ' + order.tag.name + ', in order'" cdkDropList (cdkDropListDropped)="dropped($event)">
+        @for (video of order.inOrder; track video.id; let index = $index) {
+          <li cdkDrag [attr.data-video]="video.id">
+            <span class="video-tags__about">
+              <span class="video-tags__name">{{ index + 1 }}. {{ titleOf(video) }}</span>
+              @if (noteOf(video)) {
+                <span class="video-tags__count">{{ noteOf(video) }}</span>
+              }
+            </span>
+            <span class="video-tags__actions">
+              <!-- Left on at the ends, so the focus stays on a button that has got there. -->
+              <button
+                type="button"
+                data-action="move-1"
+                [attr.aria-label]="'Move ' + titleOf(video) + ' up'"
+                [attr.aria-disabled]="!canMove(index, -1)"
+                (click)="move(index, -1)"
+              >
+                Up
+              </button>
+              <button
+                type="button"
+                data-action="move1"
+                [attr.aria-label]="'Move ' + titleOf(video) + ' down'"
+                [attr.aria-disabled]="!canMove(index, 1)"
+                (click)="move(index, 1)"
+              >
+                Down
+              </button>
+            </span>
+          </li>
+        }
+      </ol>
+    }
+    @if (order.rest.length > 0) {
+      <h3 class="video-tags__subheading">Not in the order</h3>
+      <p class="video-tags__hint">These got the tag after its order was set. They come after the others until you add them.</p>
+      <ul class="video-tags__rows" aria-label="Not in the order">
+        @for (video of order.rest; track video.id) {
+          <li [attr.data-video]="video.id">
+            <span class="video-tags__about">
+              <span class="video-tags__name">{{ titleOf(video) }}</span>
+              @if (noteOf(video)) {
+                <span class="video-tags__count">{{ noteOf(video) }}</span>
+              }
+            </span>
+            <button type="button" [attr.aria-label]="'Add ' + titleOf(video) + ' to the order'" (click)="addToOrder(video)">
+              Add to the order
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    <div class="video-tags__actions">
+      @if (order.inOrder.length + order.rest.length > 0) {
+        <button type="button" (click)="saveOrder()">Save order</button>
+      }
+      @if (order.kept) {
+        <button type="button" (click)="stopOrdering()">Stop keeping an order</button>
+      }
+      <button type="button" (click)="closeOrder()">Back to tags</button>
+    </div>
+  } @else {
+    <h2 class="video-tags__heading" tabindex="-1">Tags</h2>
+    <p class="video-tags__status" aria-live="polite">{{ status() }}</p>
+    @if (problem()) {
+      <p class="video-tags__error" role="alert">{{ problem() }}</p>
+    }
+    @if (loadFailed()) {
+      <p class="video-tags__error" role="alert">The tags couldn't be loaded.</p>
+      <button type="button" (click)="load()">Try again</button>
+    } @else if (tags(); as rows) {
+      @if (rows.length === 0) {
+        <p class="video-tags__empty">No tags yet. A tag is made when it is first put on a video.</p>
+      } @else {
+        <ul class="video-tags__rows" aria-label="Tags">
+          @for (tag of rows; track tag.id) {
+            <li [attr.data-tag]="tag.id">
+              @if (renaming() === tag.id) {
+                <form (submit)="rename($event, tag, renamed.value)">
+                  <input #renamed type="text" [attr.aria-label]="'New name for ' + tag.name" [value]="tag.name" maxlength="50" autocomplete="off" />
+                  <button type="submit">Save</button>
+                  <button type="button" (click)="stop('rename', tag)">Cancel</button>
+                </form>
+              } @else if (merging() === tag.id) {
+                <form (submit)="merge($event, tag, into.value)">
+                  <select #into [attr.aria-label]="'Merge ' + tag.name + ' into'">
+                    <option value="">Merge {{ tag.name }} into…</option>
+                    @for (other of others(tag); track other.id) {
+                      <option [value]="other.id">{{ other.name }}</option>
+                    }
+                  </select>
+                  <button type="submit">Merge</button>
+                  <button type="button" (click)="stop('merge', tag)">Cancel</button>
+                </form>
+              } @else {
+                <span class="video-tags__about">
+                  <span class="video-tags__name">{{ tag.name }}</span>
+                  <span class="video-tags__count">{{ countOf(tag) }}{{ tag.ordered ? ', in order' : '' }}</span>
+                </span>
+                <span class="video-tags__actions">
+                  <button type="button" data-action="order" [attr.aria-label]="'Put ' + tag.name + ' in order'" (click)="putInOrder(tag)">
+                    Put in order
+                  </button>
+                  @if (canManage()) {
+                    <button type="button" data-action="rename" [attr.aria-label]="'Rename ' + tag.name" (click)="start('rename', tag)">
+                      Rename
+                    </button>
+                    @if (rows.length > 1) {
+                      <button type="button" data-action="merge" [attr.aria-label]="'Merge ' + tag.name + ' into another'" (click)="start('merge', tag)">
+                        Merge
+                      </button>
+                    }
+                    <button type="button" [attr.aria-label]="'Delete ' + tag.name" (click)="askToDelete(tag)">Delete</button>
+                  }
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      <p class="video-tags__empty" role="status">Loading tags…</p>
+    }
+  }
+</div>
