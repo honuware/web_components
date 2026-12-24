@@ -53,6 +53,7 @@ describe('YouTubePlayerAdapter', () => {
 
   it('sends each command in the form the IFrame API uses', () => {
     frame.load();
+    frame.report({ playerState: 2 });
     frame.posted.length = 0;
     adapter.play();
     adapter.pause();
@@ -68,6 +69,27 @@ describe('YouTubePlayerAdapter', () => {
       { func: 'mute', args: [] },
       { func: 'unMute', args: [] },
     ].map((command) => ({ event: 'command', ...command, id: 1, channel: 'widget' })));
+  });
+
+  it('keeps a place asked for before the video has played, as YouTube would start it, and goes there when it plays', () => {
+    frame.load();
+    adapter.seek(65);
+    expect(frame.commands).not.toContain('seekTo');
+    expect(adapter.state).toBe('unstarted');
+    expect(adapter.currentTime).toBe(65);
+    // YouTube still says it is at the start.
+    frame.report({ currentTime: 0, playerState: 5 });
+    expect(adapter.currentTime).toBe(65);
+    // Started in its own picture, which the page isn't told of beforehand.
+    frame.report({ currentTime: 0, playerState: 1 });
+    expect(frame.info.currentTime).toBe(65);
+    expect(adapter.currentTime).toBe(65);
+    // Only the once.
+    frame.report({ currentTime: 70 });
+    adapter.pause();
+    adapter.play();
+    expect(frame.commands.filter((command) => command === 'seekTo').length).toBe(1);
+    expect(adapter.currentTime).toBe(70);
   });
 
   it('says what the frame reports', () => {

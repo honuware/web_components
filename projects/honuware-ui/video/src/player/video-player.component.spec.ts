@@ -143,6 +143,19 @@ describe('HwVideoPlayerComponent', () => {
           expect(said).toEqual([]);
         });
 
+        it('waits at that place, playing nothing, until somebody presses Play', () => {
+          const player = watch({ startAt: 65 });
+          expect(button('Play')).not.toBeNull();
+          expect(fixture.componentInstance.adapter()!.state).not.toBe('playing');
+          expect(page.textContent).toContain('1:05 / 2:00');
+          click('Play');
+          expect(button('Pause')).not.toBeNull();
+          expect(fixture.componentInstance.adapter()!.currentTime).toBe(65);
+          if (player instanceof FakeYouTubeFrame) {
+            expect(player.info.currentTime).toBe(65);
+          }
+        });
+
         it('says nothing of a broadcast, which has no place to come back to', () => {
           const player = watch({ live: true });
           fixture.componentInstance.adapter()!.play();

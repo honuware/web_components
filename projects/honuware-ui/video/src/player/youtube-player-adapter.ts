@@ -62,6 +62,8 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
   private greeting: ReturnType<typeof setInterval> | undefined;
   private reportedTime = 0;
   private reportedAt = 0;
+  /** Where to go once it plays, for a place asked for before that. */
+  private placeToStart: number | null = null;
 
   constructor(private readonly frame: YouTubeFrame) {
     this.messages = frame.messages.subscribe((message) => this.receive(message));
@@ -80,6 +82,7 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
   }
 
   play(): void {
+    this.goToPlaceToStart();
     this.command('playVideo');
   }
 
@@ -88,7 +91,12 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
   }
 
   seek(seconds: number): void {
-    this.command('seekTo', seconds, true);
+    // YouTube starts a video that hasn't played yet when it is told to seek, so that waits until somebody plays it.
+    if (this.state === 'unstarted') {
+      this.placeToStart = seconds;
+    } else {
+      this.command('seekTo', seconds, true);
+    }
     this.setTime(seconds);
     this.eventSubject.next('time');
   }
@@ -105,6 +113,15 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
     this.stopGreeting();
     this.messages.unsubscribe();
     this.eventSubject.complete();
+  }
+
+  private goToPlaceToStart(): void {
+    const seconds = this.placeToStart;
+    if (seconds !== null) {
+      this.placeToStart = null;
+      this.command('seekTo', seconds, true);
+      this.setTime(seconds);
+    }
   }
 
   private greet(): void {
@@ -178,7 +195,8 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
       changed.add('time');
     }
     const time = info['currentTime'];
-    if (isUsableNumber(time)) {
+    // Until it plays, YouTube goes on saying it is at the start.
+    if (isUsableNumber(time) && this.placeToStart === null) {
       this.setTime(time);
       changed.add('time');
     }
@@ -191,6 +209,10 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
     if (typeof state === 'number' && STATES[state]) {
       this.state = STATES[state];
       changed.add('state');
+    }
+    if (this.state !== 'unstarted') {
+      // Started in YouTube's own picture, or by itself.
+      this.goToPlaceToStart();
     }
     changed.forEach((event) => this.eventSubject.next(event));
   }

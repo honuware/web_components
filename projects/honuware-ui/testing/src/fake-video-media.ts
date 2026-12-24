@@ -76,7 +76,10 @@ export class FakeYouTubeFrame implements YouTubeFrame {
         this.report({ playerState: 2 });
         break;
       case 'seekTo':
-        this.report({ currentTime: Number(args[0]) });
+        // Only a paused video stays as it is: one that hasn't played yet starts.
+        this.report({
+          currentTime: Number(args[0]), ...(this.info.playerState === -1 || this.info.playerState === 5 ? { playerState: 1 } : {}),
+        });
         break;
       case 'setPlaybackRate':
         // YouTube ignores a speed the video doesn't have.
