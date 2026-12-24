@@ -100,6 +100,22 @@ describe('HwVideoFilterComponent', () => {
     expect(page.textContent).toContain('Showing 10 of the 50 or more that match.');
   });
 
+  it('shows every choice, whatever was typed, once so few are left that there is no text box', () => {
+    show(tagsSuggest(12));
+    open();
+    type('tag 12');
+    expect(names()).toEqual(['Tag 12']);
+    fixture.componentRef.setInput('suggest', tagsSuggest(5));
+    fixture.detectChanges();
+    expect(finder()).toBeNull();
+    expect(names()).toEqual(['Tag 5', 'Tag 4', 'Tag 3', 'Tag 2', 'Tag 1']);
+    // With more again, the box comes back empty.
+    fixture.componentRef.setInput('suggest', tagsSuggest(12));
+    fixture.detectChanges();
+    expect(finder()!.value).toBe('');
+    expect(names().length).toBe(10);
+  });
+
   it('picks and unpicks with checkboxes, and shows what is picked as chips that can be removed', () => {
     show(tagsSuggest(3), [{ id: 2, name: 'Tag 2' }]);
     expect(page.textContent).not.toContain('Any');

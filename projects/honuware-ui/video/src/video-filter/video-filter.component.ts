@@ -108,6 +108,11 @@ export class HwVideoFilterComponent {
     const typed = text.trim();
     this.request = suggest(typed, typed ? MOST_COUNTED : SHOWN).subscribe({
       next: ({ items, total }) => {
+        if (typed && total < SHOWN) {
+          // Too few now for the text box, so what was typed in it goes with it. That asks for all of them.
+          this.text.set('');
+          return;
+        }
         this.choices.set(items.slice(0, SHOWN));
         this.matching.set(typed ? items.length : null);
         this.total.set(total);
