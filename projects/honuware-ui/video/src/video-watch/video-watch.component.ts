@@ -119,11 +119,7 @@ export class HwVideoWatchComponent {
       return;
     }
     this.access.saveVideoProgress(video.id, positionMs, durationMs).subscribe({
-      next: ({ finished }) => {
-        if (this.video() === video) {
-          this.watched.set(finished);
-        }
-      },
+      next: ({ finished }) => this.whileShowing(video, () => this.watched.set(finished)),
       error: () => undefined,
     });
   }
@@ -134,16 +130,24 @@ export class HwVideoWatchComponent {
     this.status.set('Back at the start.');
   }
 
+  /** Runs what an answer changes on the page, unless the page has gone on to another video. */
+  private whileShowing(video: WatchableVideo, change: () => void): void {
+    if (this.video() === video) {
+      change();
+    }
+  }
+
   protected toggleSaved(video: WatchableVideo): void {
     const save = !this.saved();
     this.status.set('');
     this.actionProblem.set('');
     (save ? this.access.saveVideo(video.id) : this.access.unsaveVideo(video.id)).subscribe({
-      next: () => {
+      next: () => this.whileShowing(video, () => {
         this.saved.set(save);
         this.status.set(save ? 'Saved.' : 'Removed from your saved videos.');
-      },
-      error: () => this.actionProblem.set(save ? "The video couldn't be saved. Please try again." : "The video couldn't be removed. Please try again."),
+      }),
+      error: () => this.whileShowing(video, () => this.actionProblem.set(
+        save ? "The video couldn't be saved. Please try again." : "The video couldn't be removed. Please try again.")),
     });
   }
 
@@ -152,11 +156,11 @@ export class HwVideoWatchComponent {
     this.status.set('');
     this.actionProblem.set('');
     this.access.markVideoWatched(video.id, watched).subscribe({
-      next: () => {
+      next: () => this.whileShowing(video, () => {
         this.watched.set(watched);
         this.status.set(watched ? 'Marked as watched.' : 'Marked as not watched.');
-      },
-      error: () => this.actionProblem.set("That couldn't be kept. Please try again."),
+      }),
+      error: () => this.whileShowing(video, () => this.actionProblem.set("That couldn't be kept. Please try again.")),
     });
   }
 

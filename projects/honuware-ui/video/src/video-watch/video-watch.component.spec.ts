@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ManagedVideo, WatchableVideo } from '@honuware/ui/access';
+import { ManagedVideo, VideoProgress, WatchableVideo } from '@honuware/ui/access';
 import { FakeVideoMedia, MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { Subject, of, throwError } from 'rxjs';
 
@@ -304,6 +304,34 @@ describe('HwVideoWatchComponent', () => {
       click('Save');
       expect(page.querySelector('[role=alert]')!.textContent).toBe("The video couldn't be saved. Please try again.");
       expect(button('Save')).toBeDefined();
+    });
+
+    it('keeps a slow answer to Save or Mark as watched off the next video', () => {
+      setUp([{ id: 7, title: 'One' }, { id: 8, title: 'Two' }]);
+      const saving = new Subject<void>();
+      const marking = new Subject<VideoProgress>();
+      spyOn(access, 'saveVideo').and.returnValue(saving);
+      spyOn(access, 'markVideoWatched').and.returnValue(marking);
+      show({ videoId: 7, signedIn: true });
+      click('Save');
+      click('Mark as watched');
+      show({ videoId: 8 });
+      saving.next();
+      marking.next({ id: 7, finished: true, position_ms: 0 });
+      fixture.detectChanges();
+      expect(page.querySelector('h1')!.textContent).toBe('Two');
+      expect(status()).toBe('');
+      expect(button('Save')).toBeDefined();
+      expect(button('Mark as watched')).toBeDefined();
+
+      // Nor a failure of the one they left.
+      const failing = new Subject<void>();
+      (access.saveVideo as jasmine.Spy).and.returnValue(failing);
+      click('Save');
+      show({ videoId: 7 });
+      failing.error({ status: 500 });
+      fixture.detectChanges();
+      expect(page.querySelector('[role=alert]')).toBeNull();
     });
 
     it('marks it as watched, and as not watched again', () => {
