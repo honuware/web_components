@@ -32,6 +32,15 @@ describe('HwVideoWatchComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The page's only heading, in a box with `role` so that it's read out and is still a heading. */
+  function expectMessage(message: string, role: string, context = message): void {
+    const headings = page.querySelectorAll('h1');
+    expect(headings.length).withContext(context).toBe(1);
+    expect(headings[0]?.textContent!.trim()).withContext(context).toBe(message);
+    expect(headings[0]?.hasAttribute('role')).withContext(context).toBeFalse();
+    expect(headings[0]?.parentElement!.getAttribute('role')).withContext(context).toBe(role);
+  }
+
   it('shows the title, the player and the description, from an ID as a route gives it', () => {
     setUp([{ id: 7, title: 'Foot Locks', description: 'Two ways in.\nOne way out.' }]);
     show({ videoId: '7' });
@@ -85,6 +94,7 @@ describe('HwVideoWatchComponent', () => {
     for (const inputs of [{ videoId: 7 }, { videoId: 99 }, { shareToken: 'unknown' }]) {
       show({ videoId: null, shareToken: '', ...inputs });
       expect(page.textContent!.trim()).withContext(JSON.stringify(inputs)).toBe("This video isn't available.");
+      expectMessage("This video isn't available.", 'status', JSON.stringify(inputs));
     }
   });
 
@@ -93,7 +103,7 @@ describe('HwVideoWatchComponent', () => {
     const ask = spyOn(access, 'getVideo').and.callThrough();
     for (const videoId of ['', 'abc', '0', '-7', '7/../8', null]) {
       show({ videoId });
-      expect(page.textContent).withContext(`${videoId}`).toContain("This video isn't available.");
+      expectMessage("This video isn't available.", 'status', `${videoId}`);
     }
     expect(ask).not.toHaveBeenCalled();
   });
@@ -102,9 +112,11 @@ describe('HwVideoWatchComponent', () => {
     setUp([{ id: 7, title: 'Foot Locks' }]);
     access.failNextWith = { status: 500 };
     show({ videoId: 7 });
-    expect(page.textContent).toContain("The video couldn't be loaded.");
+    expectMessage("The video couldn't be loaded.", 'alert');
     page.querySelector('button')!.click();
     fixture.detectChanges();
+    // The title takes the message's place as the page's one heading.
+    expect(page.querySelectorAll('h1').length).toBe(1);
     expect(page.querySelector('h1')!.textContent).toBe('Foot Locks');
   });
 
@@ -112,7 +124,7 @@ describe('HwVideoWatchComponent', () => {
     setUp([]);
     access.failNextWith = { status: 429 };
     show({ shareToken: 'guess' });
-    expect(page.textContent).toContain('Too many tries. Wait a few minutes, then try again.');
+    expectMessage('Too many tries. Wait a few minutes, then try again.', 'alert');
   });
 
   it('drops the answer for a video that is no longer the one asked for', () => {

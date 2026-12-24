@@ -13,15 +13,20 @@
     }
   </article>
 } @else if (problem() === 'missing') {
-  <p class="video-watch__message" role="status">This video isn't available.</p>
+  <!-- The role is on a box around the heading: on the h1 itself it would stop it being one. -->
+  <div role="status">
+    <h1 class="video-watch__message">This video isn't available.</h1>
+  </div>
 } @else if (problem()) {
-  <p class="video-watch__message" role="alert">
-    @if (problem() === 'too-many-tries') {
-      Too many tries. Wait a few minutes, then try again.
-    } @else {
-      The video couldn't be loaded.
-    }
-  </p>
+  <div role="alert">
+    <h1 class="video-watch__message">
+      @if (problem() === 'too-many-tries') {
+        Too many tries. Wait a few minutes, then try again.
+      } @else {
+        The video couldn't be loaded.
+      }
+    </h1>
+  </div>
   <button mat-stroked-button type="button" (click)="tryAgain()">Try again</button>
 } @else {
   <mat-spinner diameter="32" aria-label="Loading the video"></mat-spinner>
