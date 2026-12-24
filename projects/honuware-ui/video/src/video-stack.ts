@@ -34,12 +34,12 @@ export function isGroupingKind(kind: string): kind is VideoLibraryKind {
 /**
  * Reads a stack from an address. Whatever isn't a filter or an ID is left out,
  * as are a second Instructor, Category, New Videos or Haven't Watched, a choice
- * given twice and anything past the limits, so an address somebody typed can't
- * make a question the server refuses.
+ * given twice in one filter and anything past the limits, so an address somebody
+ * typed can't make a question the server refuses. Two Tag filters may share a
+ * choice, as they may on the page.
  */
 export function parseVideoStack(text: string | null | undefined): VideoStackLevel[] {
   const levels: VideoStackLevel[] = [];
-  const seen = new Set<string>();
   for (const part of (text ?? '').split(';')) {
     const [name, idText = ''] = part.split(':', 2);
     const kind = name.trim();
@@ -52,8 +52,7 @@ export function parseVideoStack(text: string | null | undefined): VideoStackLeve
     if (isGroupingKind(kind)) {
       for (const candidate of idText.split(',')) {
         const id = /^[1-9]\d{0,14}$/.test(candidate) ? Number(candidate) : 0;
-        if (id && !seen.has(`${kind}:${id}`) && ids.length < MAX_STACK_CHOICES) {
-          seen.add(`${kind}:${id}`);
+        if (id && !ids.includes(id) && ids.length < MAX_STACK_CHOICES) {
           ids.push(id);
         }
       }

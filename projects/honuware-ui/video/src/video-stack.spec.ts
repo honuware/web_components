@@ -37,10 +37,15 @@ describe('the video stack', () => {
 
   it('leaves out what is no filter, no ID, a repeat, or past the limits', () => {
     expect(formatVideoStack(parseVideoStack('colour:1;tag:x,7,0,-2,7,1.5;instructor:3;instructor:4;new:9;new;;tag:7')))
-      .toBe('tag:7;instructor:3;new;tag');
+      .toBe('tag:7;instructor:3;new;tag:7');
     expect(parseVideoStack('tag;tag;tag;tag;tag;tag;tag;tag').length).toBe(6);
     const many = Array.from({ length: 30 }, (_, index) => index + 1).join(',');
     expect(parseVideoStack(`tag:${many}`)[0].ids.length).toBe(20);
+  });
+
+  it('keeps a choice that two Tag filters share, as the page does', () => {
+    expect(formatVideoStack(parseVideoStack('tag:1,2;tag:2'))).toBe('tag:1,2;tag:2');
+    expect(formatVideoStack(parseVideoStack('tag:1,2,1;tag:2,2'))).toBe('tag:1,2;tag:2');
   });
 
   it('leaves out names that every object has, which are no filters', () => {

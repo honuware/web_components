@@ -652,6 +652,35 @@ describe('HwVideoLibraryComponent', () => {
     expect(limited()).toBeNull();
   });
 
+  it('brings the same view back for two Tag filters that share a choice', async () => {
+    const shared = [
+      { id: 1, title: 'Rope and Beginner', tags: [ROPE, BEGINNER], added_at: on(2026, 3, 1) },
+      { id: 2, title: 'Beginner Only', tags: [BEGINNER], added_at: on(2026, 2, 1) },
+      { id: 3, title: 'Rope and Handstand', tags: [ROPE, HANDSTAND], added_at: on(2026, 1, 1) },
+    ];
+    await start('/', {}, { videos: shared });
+    await addFilter('Tag', 'Rope');
+    await addFilter('Tag', BEGINNER.name);
+    // Beginner in the first one too, which the second already has.
+    const first = page.querySelector('[data-filter="tag-1"]')!;
+    if (!first.querySelector('label')) {
+      first.querySelector<HTMLButtonElement>('.video-filter__toggle')!.click();
+      await settle();
+    }
+    Array.from(first.querySelectorAll('label'))
+      .find((label) => label.querySelector('.video-filter__name')!.textContent === BEGINNER.name)!.querySelector('input')!.click();
+    await settle();
+    expect(chips()).toEqual(['Rope', BEGINNER.name, BEGINNER.name]);
+    expect(address()).toBe('/?stack=tag:1,8;tag:8');
+    const before = view();
+    fixture.destroy();
+    await create();
+    expect(address()).toBe('/?stack=tag:1,8;tag:8');
+    expect(page.querySelector('.video-library__notice')).toBeNull();
+    expect(chips()).toEqual(['Rope', BEGINNER.name, BEGINNER.name]);
+    expect(groups()).toEqual(JSON.parse(before).groups);
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });
