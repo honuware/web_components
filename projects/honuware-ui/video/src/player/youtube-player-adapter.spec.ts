@@ -53,7 +53,6 @@ describe('YouTubePlayerAdapter', () => {
 
   it('sends each command in the form the IFrame API uses', () => {
     frame.load();
-    frame.report({ playerState: 2 });
     frame.posted.length = 0;
     adapter.play();
     adapter.pause();
@@ -71,9 +70,9 @@ describe('YouTubePlayerAdapter', () => {
     ].map((command) => ({ event: 'command', ...command, id: 1, channel: 'widget' })));
   });
 
-  it('keeps a place asked for before the video has played, as YouTube would start it, and goes there when it plays', () => {
+  it('keeps the place to open at until the video plays, as YouTube would start it, and goes there then', () => {
     frame.load();
-    adapter.seek(65);
+    adapter.openAt(65);
     expect(frame.commands).not.toContain('seekTo');
     expect(adapter.state).toBe('unstarted');
     expect(adapter.currentTime).toBe(65);
@@ -90,6 +89,23 @@ describe('YouTubePlayerAdapter', () => {
     adapter.play();
     expect(frame.commands.filter((command) => command === 'seekTo').length).toBe(1);
     expect(adapter.currentTime).toBe(70);
+  });
+
+  it('goes back to the start of a video that waits to open further on without playing it, and anywhere else at once', () => {
+    frame.load();
+    adapter.openAt(65);
+    adapter.seek(0);
+    expect(frame.commands).not.toContain('seekTo');
+    expect(adapter.currentTime).toBe(0);
+    adapter.play();
+    expect(frame.commands).not.toContain('seekTo');
+
+    frame.load({ playerState: -1, currentTime: 0 });
+    adapter.openAt(65);
+    adapter.seek(30);
+    expect(frame.info.currentTime).toBe(30);
+    expect(adapter.currentTime).toBe(30);
+    expect(frame.commands.filter((command) => command === 'seekTo').length).toBe(1);
   });
 
   it('says what the frame reports', () => {

@@ -62,7 +62,7 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
   private greeting: ReturnType<typeof setInterval> | undefined;
   private reportedTime = 0;
   private reportedAt = 0;
-  /** Where to go once it plays, for a place asked for before that. */
+  /** Where to go once it plays, for a video that opens further on. */
   private placeToStart: number | null = null;
 
   constructor(private readonly frame: YouTubeFrame) {
@@ -91,12 +91,23 @@ export class YouTubePlayerAdapter implements VideoPlayerAdapter {
   }
 
   seek(seconds: number): void {
-    // YouTube starts a video that hasn't played yet when it is told to seek, so that waits until somebody plays it.
-    if (this.state === 'unstarted') {
-      this.placeToStart = seconds;
-    } else {
+    // One still waiting to open further on hasn't left the start, so it needn't be told to go there, which would play it.
+    const atStart = this.placeToStart !== null && seconds === 0;
+    this.placeToStart = null;
+    if (!atStart) {
       this.command('seekTo', seconds, true);
     }
+    this.setTime(seconds);
+    this.eventSubject.next('time');
+  }
+
+  /** YouTube starts a video that hasn't played yet when it is told to seek, so that waits until somebody plays it. */
+  openAt(seconds: number): void {
+    if (this.state !== 'unstarted') {
+      this.seek(seconds);
+      return;
+    }
+    this.placeToStart = seconds;
     this.setTime(seconds);
     this.eventSubject.next('time');
   }

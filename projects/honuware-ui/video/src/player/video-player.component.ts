@@ -291,7 +291,7 @@ export class HwVideoPlayerComponent implements OnDestroy {
       this.opened = true;
       const startAt = this.startAt();
       if (startAt > 0 && (adapter.duration <= 0 || startAt < adapter.duration)) {
-        adapter.seek(startAt);
+        adapter.openAt(startAt);
       }
     }
     const playing = adapter.state === 'playing';

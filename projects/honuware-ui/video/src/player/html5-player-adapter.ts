@@ -92,6 +92,10 @@ export class Html5PlayerAdapter implements VideoPlayerAdapter {
     this.video.currentTime = seconds;
   }
 
+  openAt(seconds: number): void {
+    this.seek(seconds);
+  }
+
   setRate(rate: number): void {
     this.video.playbackRate = rate;
   }
