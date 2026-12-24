@@ -49,8 +49,8 @@ function asManaged(video: VideoSummary): ManagedVideo {
  * Every video, with what a manager does to them: **Add video**, **Edit**,
  * **Chapters**, **Share links** and **Delete**. The server's routes need the `manage_videos`
  * permission; this doesn't hide itself, so put it on a page only managers reach.
- * The filter stack above the list narrows it by instructor, category and tag, and
- * by when a video was added.
+ * The filter stack above the list narrows it by instructor, category and tag, by
+ * what is new or not watched yet, and by when a video was added.
  *
  * With `instructorPersonId` it is for an instructor who doesn't manage videos:
  * the videos they are an instructor of that visitors can see, each with

@@ -30,6 +30,7 @@
           class="video-manage__filters"
           [filters]="filters()"
           [suggest]="suggest"
+          [signedIn]="true"
           [showDate]="false"
           (filtersChange)="onFiltersChange($event)"
         />

@@ -336,6 +336,18 @@ describe('HwVideoManageComponent', () => {
       expect(months()).toEqual(['Any month', 'February (1)']);
     });
 
+    it("offers Haven't Watched, which leaves out what the manager finished", async () => {
+      open([{ id: 1, title: 'Watched' }, { id: 2, title: 'Not Yet' }]);
+      access.markVideoWatched(1, true).subscribe();
+      (fixture.componentInstance as unknown as { load(): void }).load();
+      fixture.detectChanges();
+      click('Add filter');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      click("Haven't Watched");
+      expect(titles()).toEqual(['Not Yet']);
+    });
+
     it('takes out later choices that an earlier filter no longer leaves, and says which', () => {
       const YOGA = { id: 3, name: 'Yoga' };
       const jenn = { kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] };
