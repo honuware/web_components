@@ -591,6 +591,31 @@ describe('HwVideoLibraryComponent', () => {
     expect(view()).toBe(before);
   });
 
+  it('asks again for the choices of a filter that is open once an earlier one has changed', async () => {
+    const yoga = { id: 10, title: 'PJ Yoga', instructors: [PJ], category: { id: 3, name: 'Yoga' }, added_at: on(2026, 1, 1) };
+    await start('/', {}, { videos: [...VIDEOS, yoga] });
+    await addFilter('Instructor');
+    await addFilter('Category');
+    const offered = () => Array.from(page.querySelectorAll('[data-filter="category-1"] .video-filter__choices label'))
+      .map((label) => `${label.querySelector('.video-filter__name')!.textContent} ${label.querySelector('.video-filter__count')!.textContent}`);
+    expect(offered()).toEqual(['Rope 4 videos', 'Fabric 3 videos', 'Yoga 1 video']);
+    const letThrough = hold('listVideoLibraryGroups', 'listVideoLibrarySuggestions');
+    page.querySelector<HTMLInputElement>('[data-filter="instructor-1"] input[type=checkbox]')!.click();
+    await settle();
+    await letThrough();
+    expect(chips()).toEqual(['Jenn Bruyer']);
+    expect(offered()).toEqual(['Rope 3 videos', 'Fabric 2 videos']);
+  });
+
+  it('still offers filters to add when the videos could not be loaded', async () => {
+    await start('/?stack=instructor:3,4;category');
+    access.failNextWith = { status: 500 };
+    await click('Remove PJ Perry');
+    expect(page.querySelector('[role=alert]')).not.toBeNull();
+    await click('Add filter');
+    expect(page.querySelector('.video-stack__kinds')!.textContent).toContain('Tag');
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });

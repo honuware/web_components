@@ -7,8 +7,8 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import {
   HONUWARE_VIDEO_ACCESS, VideoLibraryGroup, VideoLibraryKind, VideoLibraryQuery, VideoNamedId, VideoSummary,
 } from '@honuware/ui/access';
-import { Observable, Subscription, of, throwError } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, Subscription, of, throwError } from 'rxjs';
+import { catchError, filter, map, switchMap } from 'rxjs/operators';
 
 import { HwVideoCardComponent } from '../video-card/video-card.component';
 import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from '../video-filter-stack/video-filter-stack.component';
@@ -131,9 +131,18 @@ export class HwVideoLibraryComponent implements OnInit {
   protected readonly viewProblem = signal('');
   protected readonly monthNames = MONTHS;
 
-  /** A filter's choices are what the filters to its left leave; the search doesn't narrow them. */
-  protected readonly suggest: VideoStackSuggest = (left, kind, text, limit) =>
-    this.access.listVideoLibrarySuggestions({ stack: formatVideoStack(this.effective.slice(0, left.length)) }, kind, text, limit);
+  /**
+   * A filter's choices are what the filters to its left leave; the search
+   * doesn't narrow them. They wait for a stack that is being settled, and are
+   * asked for again after each, for a filter that is open.
+   */
+  protected readonly suggest: VideoStackSuggest = (left, kind, text, limit) => this.settled.pipe(
+    filter((levels): levels is VideoStackLevel[] => levels !== null),
+    switchMap((levels) => {
+      // The server takes no filter without choices, which is what one with nothing picked is when settling failed.
+      const before = levels.slice(0, left.length).filter((level) => level.ids.length > 0 || !isGroupingKind(level.kind));
+      return this.access.listVideoLibrarySuggestions({ stack: formatVideoStack(before) }, kind, text, limit);
+    }));
 
   private readonly access = inject(HONUWARE_VIDEO_ACCESS);
   private readonly router = inject(Router);
@@ -141,6 +150,8 @@ export class HwVideoLibraryComponent implements OnInit {
 
   /** The filters as the server is asked: each with its picks, or every choice. */
   private effective: VideoStackLevel[] = [];
+  /** The same for the filters' choices, or null while a stack is being settled. */
+  private readonly settled = new BehaviorSubject<VideoStackLevel[] | null>(null);
   private groupingKinds: VideoLibraryKind[] = [];
   /** The stack as the address has it: picks only. Null until the first stack is settled. */
   private addressStack: string | null = null;
@@ -323,6 +334,7 @@ export class HwVideoLibraryComponent implements OnInit {
     const { levels, open, push, fromAddress } = asked;
     this.settling?.unsubscribe();
     this.asked = asked;
+    this.settled.next(null);
     this.failed.set(false);
     const dropped: string[] = [];
     this.settling = this.settle(levels, 0, [], dropped).subscribe({
@@ -337,6 +349,7 @@ export class HwVideoLibraryComponent implements OnInit {
         this.addressStack = formatVideoStack(filters.map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) })));
         this.notice.set(dropped.length > 0 ? `Taken out, as no videos match now: ${dropped.join(', ')}.` : '');
         this.openState = open;
+        this.settled.next(this.effective);
         this.buildTree();
         this.writeAddress(!push);
       },
@@ -345,6 +358,7 @@ export class HwVideoLibraryComponent implements OnInit {
         this.addressStack = fromAddress ?? formatVideoStack(levels);
         this.root.set(null);
         this.failed.set(true);
+        this.settled.next(levels);
       },
     });
   }

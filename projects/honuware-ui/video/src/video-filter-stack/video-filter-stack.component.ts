@@ -4,7 +4,7 @@ import {
 } from '@angular/core';
 import { VideoLibraryKind, VideoLibrarySuggestions, VideoNamedId } from '@honuware/ui/access';
 import { Observable, Subscription, forkJoin, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, take } from 'rxjs/operators';
 
 import { HwVideoFilterComponent, VideoFilterSuggest } from '../video-filter/video-filter.component';
 import { MAX_STACK_LEVELS, VIDEO_STACK_LABELS, VideoStackKind, VideoStackLevel, isGroupingKind } from '../video-stack';
@@ -15,7 +15,7 @@ export interface VideoStackFilter {
   picked: VideoNamedId[];
 }
 
-/** The choices for a filter of `kind` that the filters to its `left` leave. */
+/** The choices for a filter of `kind` that the filters to its `left` leave. It may answer again when those change. */
 export type VideoStackSuggest = (
   left: VideoStackLevel[], kind: VideoLibraryKind, text: string, limit: number,
 ) => Observable<VideoLibrarySuggestions>;
@@ -143,7 +143,7 @@ export class HwVideoFilterStackComponent {
     const candidates = KINDS.filter((kind) =>
       (kind === 'tag' || !filters.some((filter) => filter.kind === kind)) && (kind !== 'unwatched' || this.signedIn()));
     this.offering = forkJoin(candidates.map((kind) => (isGroupingKind(kind)
-      ? this.suggest()(levels, kind, '', 1).pipe(map(({ total }) => total > 0), catchError(() => of(false)))
+      ? this.suggest()(levels, kind, '', 1).pipe(take(1), map(({ total }) => total > 0), catchError(() => of(false)))
       : of(true)))).subscribe((offers) => {
       this.offered.set(candidates.filter((_, index) => offers[index]).map((kind) => ({ kind, label: VIDEO_STACK_LABELS[kind] })));
     });
