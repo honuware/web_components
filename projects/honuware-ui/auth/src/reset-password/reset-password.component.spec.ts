@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { PasswordRules } from '@honuware/ui/access';
 import { ToastService } from '@honuware/ui/foundation';
 
 import { ResetPasswordComponent } from './reset-password.component';
@@ -17,11 +19,18 @@ describe('ResetPasswordComponent', () => {
   let toastServiceSpy: jasmine.SpyObj<ToastService>;
   let replaceStateSpy: jasmine.Spy;
 
+  // Loose enough for the short passwords here.
+  const anyPassword: PasswordRules = {
+    min_length: 1, max_length: 128, require_mix: false, check_leaked: false,
+  };
+
   function render(
     queryParams: Record<string, string>,
     routes: AuthRoutes = DEFAULT_AUTH_ROUTES,
+    rules: Observable<PasswordRules> = of(anyPassword),
   ): void {
-    authServiceSpy = jasmine.createSpyObj<AuthService>('AuthService', ['resetPassword']);
+    authServiceSpy = jasmine.createSpyObj<AuthService>('AuthService', ['resetPassword', 'passwordRules']);
+    authServiceSpy.passwordRules.and.returnValue(rules);
     routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
     toastServiceSpy = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']);
     TestBed.configureTestingModule({
@@ -133,6 +142,81 @@ describe('ResetPasswordComponent', () => {
     expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 
+  describe('the password', () => {
+    const button = () => page().querySelector<HTMLButtonElement>('#SetPassword')!;
+    const refusal = () => page().querySelector('[data-test="password-refusal"]');
+
+    function answer(status: number, body: object): Observable<never> {
+      return throwError(() => new HttpErrorResponse({
+        status, error: { type: 'some_error', title: 'Error', status, ...body },
+      }));
+    }
+
+    it('keeps the form and what was typed when the server refuses it, and says why', () => {
+      const sentence = 'That password has appeared in a data leak elsewhere. Please choose another.';
+      render(link);
+      authServiceSpy.resetPassword.and.returnValue(
+        answer(400, { detail: sentence, field: 'new_password', constraint: 'leaked' }));
+      submit('fresh-password', 'fresh-password');
+
+      expect(text(refusal())).toBe(sentence);
+      expect(page().querySelector('[data-test="link-failed"]')).toBeNull();
+      expect(toastServiceSpy.error).not.toHaveBeenCalled();
+      expect(Array.from(page().querySelectorAll('input')).map((input) => input.value))
+        .toEqual(['fresh-password', 'fresh-password']);
+
+      // The link still works, so another password can go through.
+      authServiceSpy.resetPassword.and.returnValue(of(void 0));
+      submit('fresher-password', 'fresher-password');
+      expect(refusal()).toBeNull();
+      expect(authServiceSpy.resetPassword.calls.mostRecent().args)
+        .toEqual(['alice@example.com', 'AbC-123_xyz', 'fresher-password']);
+      expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/login']);
+    });
+
+    it('keeps the form after a failure that is not about the link, and says so', () => {
+      render(link);
+      authServiceSpy.resetPassword.and.returnValue(
+        answer(429, { detail: 'Too many attempts. Please try again later.' }));
+      submit('fresh-password', 'fresh-password');
+      expect(toastServiceSpy.error)
+        .toHaveBeenCalledOnceWith('Too many attempts. Please try again later.');
+
+      authServiceSpy.resetPassword.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 0 })));
+      submit('fresh-password', 'fresh-password');
+      expect(toastServiceSpy.error).toHaveBeenCalledTimes(2);
+
+      expect(page().querySelector('[data-test="link-failed"]')).toBeNull();
+      expect(button().disabled).toBeFalse();
+    });
+
+    it('keeps Set Password waiting for the rules it can check', () => {
+      render(link, DEFAULT_AUTH_ROUTES, of({ ...anyPassword, min_length: 15 }));
+      expect(button().disabled).toBeTrue();
+      submit('short', 'short');
+      expect(button().disabled).toBeTrue();
+      // The one thing known about them here is the address the link was sent to.
+      submit('alice alice alice', 'alice alice alice');
+      expect(button().disabled).toBeTrue();
+      expect(authServiceSpy.resetPassword).not.toHaveBeenCalled();
+      expect(page().querySelector('[data-test="link-failed"]')).toBeNull();
+
+      authServiceSpy.resetPassword.and.returnValue(of(void 0));
+      submit('copper lantern walks', 'copper lantern walks');
+      expect(authServiceSpy.resetPassword).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends one request, as a second would find the link used', () => {
+      render(link);
+      authServiceSpy.resetPassword.and.returnValue(new Subject<void>());
+      submit('fresh-password', 'fresh-password');
+      expect(button().disabled).toBeTrue();
+      fixture.componentInstance.onSetPassword();
+      expect(authServiceSpy.resetPassword).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('offers a new link after a failure', () => {
     render(link, { ...DEFAULT_AUTH_ROUTES, forgotPasswordPath: '/account/forgot' });
     authServiceSpy.resetPassword.and.returnValue(throwError(() => ({ status: 400 })));
@@ -162,6 +246,16 @@ describe('ResetPasswordComponent', () => {
     page().querySelector<HTMLButtonElement>('.password-toggle')!.click();
     fixture.detectChanges();
     expect(inputs().map((input) => input.type)).toEqual(['text', 'text']);
+  });
+
+  it('names both show-password buttons alike, and lets aria-pressed say which way they are', () => {
+    render(link);
+    const toggles = Array.from(page().querySelectorAll<HTMLButtonElement>('.password-toggle'));
+    const states = () => toggles.map((t) => [t.getAttribute('aria-label'), t.getAttribute('aria-pressed')]);
+    expect(states()).toEqual([['Show password', 'false'], ['Show password', 'false']]);
+    toggles[1].click();
+    fixture.detectChanges();
+    expect(states()).toEqual([['Show password', 'true'], ['Show password', 'true']]);
   });
 
   it('gives the show-password buttons a 44×44 tap target', () => {

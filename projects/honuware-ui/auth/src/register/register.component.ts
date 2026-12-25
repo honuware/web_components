@@ -8,6 +8,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../auth.service';
 import { AUTH_ROUTES, AuthRoutes } from '../auth-routes';
+import { NewPasswordFieldComponent } from '../new-password-field/new-password-field.component';
 import { rememberReturnUrl } from '../remembered-return-url';
 import { ActivatedRoute, Router } from '@angular/router';
 import { sanitizeReturnUrl, ToastService } from '@honuware/ui/foundation';
@@ -17,13 +18,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 @Component({
   selector: 'hw-register',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIcon, MatProgressSpinnerModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIcon, MatProgressSpinnerModule, NewPasswordFieldComponent],
   templateUrl: './register.component.html',
   styleUrls: ['./register.component.scss']
 })
 export class RegisterComponent {
   form: FormGroup;
   hidePassword = true;
+  /** The server's sentence for refusing the password. */
+  passwordRefusal = '';
   /** True from **Register** until the server answers. */
   registering = false;
   /**
@@ -59,6 +62,11 @@ export class RegisterComponent {
 
   togglePasswordVisibility(): void {
     this.hidePassword = !this.hidePassword;
+  }
+
+  /** The password doesn't meet a rule that shows under it yet, so Register waits. */
+  passwordFallsShort(): boolean {
+    return !!this.form.get('password')?.hasError('passwordRules');
   }
 
   // Custom validator that flags mismatch only when both fields are dirty and values differ
@@ -101,6 +109,7 @@ export class RegisterComponent {
     // Beta feedback 10.15: a slow password hash on the server; one click is
     // one account request.
     this.registering = true;
+    this.passwordRefusal = '';
     this.authService.register(firstName, lastName, email, password).subscribe({
       // To the "check your email" page when the consumer routes one (the
       // address rides along as history state so the page can name it);
@@ -117,6 +126,10 @@ export class RegisterComponent {
       error: (err: HttpErrorResponse) => {
         this.registering = false;
         const problem = this.errorService.parseError(err);
+        if (problem.status === 400 && problem.field === 'password') {
+          this.passwordRefusal = this.errorService.getUserFriendlyMessage(problem);
+          return;
+        }
         this.toastService.error(this.errorService.getUserFriendlyMessage(problem));
       }
     });
