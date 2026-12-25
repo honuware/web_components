@@ -80,6 +80,8 @@ export class HwTranscriptPanelComponent {
 
   private jumpedTo: number | null = null;
   private jumpedAt = 0;
+  /** The line the video waited at before it was said, from a whole second. */
+  private openedAt: number | null = null;
   /** Where the list was last scrolled to from here. Anywhere else, the viewer scrolled it. */
   private placedAt = 0;
 
@@ -91,7 +93,7 @@ export class HwTranscriptPanelComponent {
     effect((onCleanup) => {
       const adapter = this.player().adapter();
       this.all();
-      this.jumpedTo = null;
+      this.jumpedTo = this.openedAt = null;
       untracked(() => this.read(adapter));
       const subscription = adapter?.events.subscribe(() => this.read(adapter));
       onCleanup(() => subscription?.unsubscribe());
@@ -150,6 +152,7 @@ export class HwTranscriptPanelComponent {
     }
     this.jumpedTo = index;
     this.jumpedAt = Date.now();
+    this.openedAt = null;
     this.current.set(index);
     this.picked.set(null);
     this.following.set(true);
@@ -200,12 +203,16 @@ export class HwTranscriptPanelComponent {
       this.jumpedTo = null;
     }
     let current = -1;
-    // From the whole second it starts in, which is its time in the list and in an
-    // address: a video opened at a line's own second is at that line.
-    while (adapter && current + 1 < lines.length && Math.floor(lines[current + 1].start) <= time) {
+    while (adapter && current + 1 < lines.length && lines[current + 1].start <= time) {
       current++;
     }
-    this.current.set(current);
+    // An address has only the whole second that a line starts in. A video that
+    // waits there is at that line, and still is when it plays up to its start.
+    const next = current + 1;
+    const inItsSecond = !!adapter && next < lines.length && Math.floor(lines[next].start) <= time;
+    const waiting = adapter?.state !== 'playing' && adapter?.state !== 'buffering' && Number.isInteger(time);
+    this.openedAt = inItsSecond && (waiting || this.openedAt === next) ? next : null;
+    this.current.set(this.openedAt ?? current);
   }
 
   /** Scrolls the list, and only the list, so that the line being said is in its upper part. */

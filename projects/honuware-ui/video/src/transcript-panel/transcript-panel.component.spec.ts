@@ -143,6 +143,48 @@ describe('TranscriptPanelComponent', () => {
     expect(current()).toEqual(['0:05 Two.']);
   });
 
+  it('marks a line only from when it is said, as the video plays', () => {
+    show([said(5.2, 'One.'), said(9.9, 'Two.')]);
+    adapter()!.play();
+    for (const [seconds, line] of [[5.1, []], [5.2, ['0:05 One.']], [9, ['0:05 One.']], [9.89, ['0:05 One.']], [9.9, ['0:09 Two.']]] as const) {
+      playTo(seconds);
+      expect(current()).withContext(`${seconds}`).toEqual([...line]);
+    }
+  });
+
+  it('marks each of two lines that start in the same second, played or clicked', () => {
+    show([said(65.1, 'One.'), said(65.8, 'Two.')]);
+    adapter()!.play();
+    playTo(65.1);
+    expect(current()).toEqual(['1:05 One.']);
+    playTo(65.8);
+    expect(current()).toEqual(['1:05 Two.']);
+    click(lines()[0]);
+    jasmine.clock().tick(600);
+    playTo(65.7);
+    expect(current()).toEqual(['1:05 One.']);
+    playTo(65.8);
+    expect(current()).toEqual(['1:05 Two.']);
+  });
+
+  it('stays at the line that an address opened the video at, until another is said', () => {
+    show([said(1, 'One.'), said(5.4, 'Two.'), said(5.9, 'Three.')], { ready: false });
+    adapter()!.openAt(5);
+    video.load(5000);
+    fixture.detectChanges();
+    expect(current()).toEqual(['0:05 Two.']);
+    adapter()!.play();
+    playTo(5.2);
+    expect(current()).toEqual(['0:05 Two.']);
+    playTo(5.6);
+    expect(current()).toEqual(['0:05 Two.']);
+    playTo(5.9);
+    expect(current()).toEqual(['0:05 Three.']);
+    // Played back to there, it is as any other line.
+    playTo(5.2);
+    expect(current()).toEqual(['0:01 One.']);
+  });
+
   it('plays from a line when it is clicked', () => {
     show(LINES);
     click(lines()[2]);
