@@ -1,6 +1,6 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, booleanAttribute, effect, inject, input, numberAttribute,
-  signal, untracked,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, booleanAttribute, effect, inject, input,
+  numberAttribute, signal, untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HONUWARE_VIDEO_ACCESS, VideoSavedView, VideoSummary } from '@honuware/ui/access';
@@ -43,6 +43,8 @@ export class HwVideoSavedComponent {
   private readonly saves = inject(VideoSaves);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** An answer can come once they have left the page: there's then nothing to load or focus. */
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     effect(() => {
@@ -57,6 +59,9 @@ export class HwVideoSavedComponent {
   }
 
   protected load(): void {
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     this.loadFailed.set(false);
     forkJoin({ videos: this.access.listSavedVideos(), views: this.access.listSavedVideoViews() }).subscribe({
       next: (saved) => this.saved.set(saved),
@@ -133,6 +138,9 @@ export class HwVideoSavedComponent {
   }
 
   private focusAfterRender(selector: string): void {
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ManagedVideo } from '@honuware/ui/access';
 import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
+import { Subject, config, map } from 'rxjs';
 
 import { VideoSaves } from '../video-saves';
 import { HwVideoSavedComponent } from './video-saved.component';
@@ -104,6 +105,56 @@ describe('HwVideoSavedComponent', () => {
     click('Delete Fabric search');
     expect(views()).toEqual(['Jenn on rope']);
     expect(status()).toBe('Deleted Fabric search.');
+  });
+
+  describe('left before the server answers', () => {
+    let uncaught: jasmine.Spy;
+    let answer: Subject<void>;
+    beforeEach(() => {
+      // What an answer's handler throws comes here, a moment later.
+      uncaught = jasmine.createSpy('uncaught');
+      config.onUnhandledError = uncaught;
+      answer = new Subject<void>();
+    });
+    afterEach(() => (config.onUnhandledError = null));
+
+    async function leaveThenAnswer(): Promise<void> {
+      const videos = spyOn(access, 'listSavedVideos').and.callThrough();
+      const savedViews = spyOn(access, 'listSavedVideoViews').and.callThrough();
+      fixture.destroy();
+      answer.next();
+      await drawn();
+      expect(uncaught).not.toHaveBeenCalled();
+      expect(videos).not.toHaveBeenCalled();
+      expect(savedViews).not.toHaveBeenCalled();
+    }
+
+    it('says that what is saved has changed, and does nothing more for the page that is gone', async () => {
+      show();
+      let changes = 0;
+      TestBed.inject(VideoSaves).changed.subscribe(() => changes++);
+      spyOn(access, 'unsaveVideo').and.returnValue(answer);
+      click('Remove One from Saved');
+      expect(changes).toBe(0);
+      await leaveThenAnswer();
+      expect(changes).toBe(1);
+    });
+
+    it('does nothing more once a view is renamed', async () => {
+      show();
+      click('Rename Rope with Jenn');
+      page.querySelector<HTMLInputElement>('input[aria-label="New name for Rope with Jenn"]')!.value = 'Jenn on rope';
+      spyOn(access, 'saveVideoView').and.returnValue(answer.pipe(map(() => 1)));
+      click('Save');
+      await leaveThenAnswer();
+    });
+
+    it('does nothing more once a view is deleted', async () => {
+      show();
+      spyOn(access, 'deleteVideoView').and.returnValue(answer);
+      click('Delete Fabric search');
+      await leaveThenAnswer();
+    });
   });
 
   it('shows and asks nothing for a visitor', () => {
