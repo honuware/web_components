@@ -89,23 +89,39 @@ function plain(word: string): string {
   return word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/’/g, "'");
 }
 
-/** The word without the endings English gives it most: "squeezing" and "squeezes" are both "squeez". */
+// "us" and "hop", which are "use" and "hope" when they have lost an "e".
+const SHORT_END = /(?:^[aeiouy][^aeiouy]|[^aeiouy][aeiouy][^aeiouywx])$/;
+
+/**
+ * The word without the endings English gives it most: "squeezing" and "squeezes"
+ * are both "squeez". These are the first and last steps of the Snowball stemmer that
+ * the server's Postgres uses, so short words keep apart as they do there: "using"
+ * is "use" and not "us".
+ */
 function stemOf(word: string): string {
   let stem = word.replace(/'s?$/, '');
-  if (stem.length <= 3) {
-    return stem;
-  }
   if (stem.endsWith('sses')) {
     stem = stem.slice(0, -2);
-  } else if (stem.endsWith('ies')) {
-    stem = `${stem.slice(0, -3)}y`;
-  } else if (/[^su]s$/.test(stem)) {
+  } else if (/.(?:ies|ied)$/.test(stem)) {
+    // "tries" is "tri", as "try" is below, but "lies" is "lie".
+    stem = stem.slice(0, stem.length > 4 ? -2 : -1);
+  } else if (/[aeiouy].*[^su]s$/.test(stem)) {
     stem = stem.slice(0, -1);
   }
+  stem = stem.replace(/^([^aeiouy])ying$/, '$1ie');
   const base = /^(.*[aeiouy].*)(?:ing|ed)$/.exec(stem)?.[1];
   if (base && !stem.endsWith('eed')) {
-    // "sitting" is "sit", but "rolling" is "roll".
-    stem = /([^aeioulsz])\1$/.test(base) ? base.slice(0, -1) : base;
+    if (/(?:at|bl|iz)$/.test(base) || (SHORT_END.test(base) && /^[^aeiouy]*[aeiouy]+[^aeiouy]$/.test(base))) {
+      stem = `${base}e`;
+    } else {
+      // "sitting" is "sit", but "rolling" is "roll" and "adding" is "add".
+      stem = base.length > 3 && /([^aeioulsz])\1$/.test(base) ? base.slice(0, -1) : base;
+    }
   }
-  return stem.length > 3 ? stem.replace(/e$/, '').replace(/y$/, 'i') : stem;
+  if (stem.endsWith('e')) {
+    const before = stem.slice(0, -1);
+    const syllables = before.match(/[aeiouy][^aeiouy]/g)?.length ?? 0;
+    return syllables > 1 || (syllables === 1 && !SHORT_END.test(before)) ? before : stem;
+  }
+  return stem.replace(/(.[^aeiouy])y$/, '$1i');
 }

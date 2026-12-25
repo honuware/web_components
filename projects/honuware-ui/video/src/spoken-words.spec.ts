@@ -29,6 +29,28 @@ describe('hasSpokenWords', () => {
     }
   });
 
+  it('finds a short verb in all its forms, from any of them', () => {
+    const verbs = [
+      ['try', 'tries', 'tried', 'trying'], ['use', 'uses', 'used', 'using'], ['dry', 'dries', 'dried', 'drying'],
+      ['lie', 'lies', 'lied', 'lying'], ['tie', 'ties', 'tied', 'tying'], ['fly', 'flies', 'flying'], ['be', 'being'],
+      ['add', 'adds', 'added', 'adding'], ['age', 'ages', 'aged'], ['eat', 'eats', 'eating'], ['sit', 'sits', 'sitting'],
+      ['see', 'sees', 'seeing'], ['hop', 'hops', 'hopped', 'hopping'], ['hope', 'hopes', 'hoped', 'hoping'],
+      ['move', 'moves', 'moved', 'moving'], ['play', 'plays', 'played', 'playing'], ['show', 'shows', 'showed', 'showing'],
+      ['rotate', 'rotates', 'rotated', 'rotating'], ['balance', 'balances', 'balanced', 'balancing'],
+      ['straddle', 'straddles', 'straddled', 'straddling'], ['raise', 'raises', 'raised', 'raising'],
+    ];
+    for (const forms of verbs) {
+      for (const said of forms) {
+        for (const search of forms) {
+          expect(hasSpokenWords(`We ${said} it.`, search)).withContext(`${search} in ${said}`).toBeTrue();
+        }
+      }
+    }
+    for (const [line, search] of [['Between us.', 'use'], ['Between us.', 'using'], ['Hop on.', 'hoping'], ['Hold on.', 'one']]) {
+      expect(hasSpokenWords(line, search)).withContext(`${search} in ${line}`).toBeFalse();
+    }
+  });
+
   it('takes a straight and a curly apostrophe as one, and a word that has one as it was typed', () => {
     expect(hasSpokenWords('Don’t let go.', "don't")).toBeTrue();
     expect(hasSpokenWords("Don't let go.", 'don’t')).toBeTrue();
@@ -49,6 +71,13 @@ describe('markSpokenWords', () => {
     expect(marked('Nothing here.', 'body')).toBe('Nothing here.');
     expect(marked('Nothing here.', '')).toBe('Nothing here.');
     expect(marked('', 'body')).toBe('');
+  });
+
+  it('marks a short verb in another form, in a line that the server found too', () => {
+    for (const known of [false, true]) {
+      expect(marked('We tried it.', 'try', known)).toBe('We [tried] it.');
+      expect(marked('Using your hips.', 'use', known)).toBe('[Using] your hips.');
+    }
   });
 
   it('marks the word most like one that only the server could find', () => {
