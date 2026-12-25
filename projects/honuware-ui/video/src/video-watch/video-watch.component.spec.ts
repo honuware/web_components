@@ -324,6 +324,19 @@ describe('HwVideoWatchComponent', () => {
       expect(changes).toBe(1);
     });
 
+    it('says so for a video that is saved, too, and not for one that could not be', () => {
+      setUp([{ id: 7 }]);
+      let changes = 0;
+      TestBed.inject(VideoSaves).changed.subscribe(() => changes++);
+      show({ videoId: 7, signedIn: true });
+      access.failNextWith = { status: 500 };
+      click('Save');
+      expect(changes).toBe(0);
+      click('Save');
+      expect(access.savedIds).toEqual([7]);
+      expect(changes).toBe(1);
+    });
+
     it('keeps a slow answer to Save or Mark as watched off the next video', () => {
       setUp([{ id: 7, title: 'One' }, { id: 8, title: 'Two' }]);
       const saving = new Subject<void>();

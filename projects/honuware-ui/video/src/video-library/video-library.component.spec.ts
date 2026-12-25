@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ManagedVideo, VideoPage } from '@honuware/ui/access';
 import { MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, throwError } from 'rxjs';
 import { switchMap, take } from 'rxjs/operators';
 
 import { VideoSaves } from '../video-saves';
@@ -360,6 +360,23 @@ describe('HwVideoLibraryComponent', () => {
       expect(page.querySelector('.video-library__notice')!.textContent).toBe('Taken out, as no videos match now: PJ Perry.');
     });
 
+    it('asks again for a change of the filters that the server has not answered yet, which Back still undoes', async () => {
+      await start('/?stack=saved;instructor:3,4', { signedIn: true }, { saved: [1, 4, 5] });
+      const letThrough = hold('listVideoLibraryGroups');
+      await click('Remove PJ Perry');
+      expect(access.listVideoLibraryGroups).toHaveBeenCalledTimes(1);
+      access.unsaveVideo(4).subscribe();
+      TestBed.inject(VideoSaves).changed.next();
+      expect(access.listVideoLibraryGroups).toHaveBeenCalledTimes(2);
+      await settle();
+      await letThrough();
+      expect(chips()).toEqual(['Jenn Bruyer']);
+      expect(groups()).toEqual(['Jenn Bruyer|1 video|true']);
+      expect(address()).toBe('/?stack=saved;instructor:3');
+      await back();
+      expect(address()).toBe('/?stack=saved;instructor:3,4');
+    });
+
     it('asks nothing again for a change to what is saved without the filter', async () => {
       await start('/?stack=instructor:3,4', { signedIn: true });
       const asked = spyOn(access, 'listVideoLibraryGroups').and.callThrough();
@@ -377,6 +394,43 @@ describe('HwVideoLibraryComponent', () => {
       await router.navigateByUrl('/?stack=instructor:3;saved');
       await settle();
       expect(message()).toBe('No saved videos yet. Remove the Saved filter, then open a video and choose Save.');
+    });
+
+    /** Answers the question that only counts, whose stack is `stack`, with `answer`; the rest as the mock does. */
+    function answerCount(stack: string, answer: Observable<VideoPage>): void {
+      const ask = access.listVideoLibraryVideos.bind(access);
+      spyOn(access, 'listVideoLibraryVideos').and.callFake((query, page, pageSize) =>
+        (query.stack === stack && pageSize === 1 ? answer : ask(query, page, pageSize)));
+    }
+
+    it('waits to say why there is nothing until the server has said whether any are saved', async () => {
+      await start('/', { signedIn: true });
+      const answer = new Subject<VideoPage>();
+      answerCount('saved', answer);
+      await router.navigateByUrl('/?stack=instructor:3;saved');
+      await settle();
+      expect(message()).toBe('Loading videos…');
+      answer.next({ items: [], total: 0 });
+      await settle();
+      expect(message()).toBe('No saved videos yet. Remove the Saved filter, then open a video and choose Save.');
+    });
+
+    it("doesn't say that nothing is saved when it could not find out", async () => {
+      await start('/', { signedIn: true });
+      answerCount('saved', throwError(() => ({ status: 500 })));
+      await router.navigateByUrl('/?stack=instructor:3;saved');
+      await settle();
+      expect(count()).toBe('0 videos');
+      expect(message()).toBe('None of your saved videos match. Remove a filter to see more.');
+    });
+
+    it('still says how to go on when the videos could not be counted', async () => {
+      await start('/', { signedIn: true });
+      answerCount('instructor:3;saved', throwError(() => ({ status: 500 })));
+      await router.navigateByUrl('/?stack=instructor:3;saved');
+      await settle();
+      expect(count()).toBe('');
+      expect(message()).toBe('None of your saved videos match. Remove a filter to see more.');
     });
 
     it('says how to go on when none of their saved videos match', async () => {

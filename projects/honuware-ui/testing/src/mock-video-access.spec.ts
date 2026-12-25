@@ -331,6 +331,8 @@ describe('MockVideoAccess, finding videos', () => {
     const field = (query: Parameters<MockVideoAccess['listVideoLibraryGroups']>[0]) =>
       refusalOf(access.listVideoLibraryGroups(query)).error.field;
     expect(field({ stack: 'colour:1' })).toBe('stack');
+    expect(refusalOf(access.listVideoLibraryGroups({ stack: 'colour:1' })).error.detail)
+      .toBe('A filter is instructor, category, tag, new, unwatched or saved, and "colour" is none of them.');
     expect(field({ stack: 'tag:x' })).toBe('stack');
     expect(field({ stack: 'tag' })).toBe('stack');
     expect(field({ stack: 'new:1' })).toBe('stack');
