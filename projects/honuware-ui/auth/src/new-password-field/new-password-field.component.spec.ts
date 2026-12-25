@@ -18,7 +18,7 @@ import { PasswordScorer, PasswordStrengthMeter } from './password-strength-meter
   imports: [ReactiveFormsModule, NewPasswordFieldComponent],
   template: `
     <hw-new-password-field [formControl]="control" label="Password" inputId="password"
-      [email]="email" [firstName]="firstName" [lastName]="lastName"
+      [emailAddress]="email" [firstName]="firstName" [lastName]="lastName"
       [(serverRefusal)]="refusal" [(shown)]="shown" />
     <button id="send" [disabled]="control.invalid">Send</button>`,
 })

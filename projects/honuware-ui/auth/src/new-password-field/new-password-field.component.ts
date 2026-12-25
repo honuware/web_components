@@ -73,8 +73,12 @@ let nextId = 0;
 export class NewPasswordFieldComponent
   implements ControlValueAccessor, Validator, OnInit, OnChanges {
   readonly label = input('New Password');
-  /** Whose password it is, for the rule about names and for the meter. */
-  readonly email = input('');
+  /**
+   * Whose password it is, for the rule about names and for the meter. Not plain
+   * `email`: Angular's EmailValidator takes that on a form control, and would
+   * refuse every password that isn't an address.
+   */
+  readonly emailAddress = input('');
   readonly firstName = input('');
   readonly lastName = input('');
   /**
@@ -98,7 +102,7 @@ export class NewPasswordFieldComponent
   private readonly rules = signal<PasswordRules | null>(null);
   private readonly scorer = signal<PasswordScorer | null>(null);
   private readonly owner = computed<PasswordOwner>(() => ({
-    email: this.email() ?? '',
+    email: this.emailAddress() ?? '',
     firstName: this.firstName() ?? '',
     lastName: this.lastName() ?? '',
   }));
