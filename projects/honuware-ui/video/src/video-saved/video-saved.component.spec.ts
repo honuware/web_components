@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { ManagedVideo } from '@honuware/ui/access';
 import { MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
 
+import { VideoSaves } from '../video-saves';
 import { HwVideoSavedComponent } from './video-saved.component';
 
 describe('HwVideoSavedComponent', () => {
@@ -73,8 +74,12 @@ describe('HwVideoSavedComponent', () => {
 
   it('removes a video from Saved', () => {
     show();
+    let changes = 0;
+    TestBed.inject(VideoSaves).changed.subscribe(() => changes++);
     click('Remove One from Saved');
     expect(access.savedIds).toEqual([3]);
+    // The videos page's Saved filter then asks again.
+    expect(changes).toBe(1);
     expect(hrefs('.video-saved__videos')).toEqual(['/watch/3']);
     expect(status()).toBe('Removed One.');
     access.failNextWith = { status: 500 };

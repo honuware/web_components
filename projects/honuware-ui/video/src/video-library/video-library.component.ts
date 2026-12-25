@@ -15,6 +15,7 @@ import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from
 import {
   MAX_STACK_CHOICES, VIDEO_STACK_LABELS, VideoStackKind, VideoStackLevel, formatVideoStack, isGroupingKind, parseVideoStack,
 } from '../video-stack';
+import { VideoSaves } from '../video-saves';
 
 /** The year, month and day picked in a group; each is optional, a day needs its month and a month its year. */
 interface DateChoice {
@@ -108,9 +109,9 @@ export class HwVideoLibraryComponent implements OnInit {
   /** How many cards a group shows at a time, up to 100. */
   readonly pageSize = input(12, { transform: numberAttribute });
   /**
-   * Somebody is signed in: Haven't Watched and **Save this view** are offered.
-   * Show the page once this is known: a Haven't Watched filter in the address
-   * is left out for a visitor.
+   * Somebody is signed in: Haven't Watched, Saved and **Save this view** are
+   * offered. Show the page once this is known: a Haven't Watched or Saved filter
+   * in the address is left out for a visitor.
    */
   readonly signedIn = input(false, { transform: booleanAttribute });
   /** How many days a video counts as new: the app's setting, for the mark on a card. */
@@ -131,6 +132,8 @@ export class HwVideoLibraryComponent implements OnInit {
   protected readonly limited = signal('');
   /** How many videos the stack and the search leave; read out once when it changes. */
   protected readonly countText = signal('');
+  /** With a Saved filter that leaves nothing: whether that's because nothing is saved. Null until the server has said. */
+  protected readonly savedNothing = signal<boolean | null>(null);
   protected readonly naming = signal(false);
   protected readonly viewStatus = signal('');
   protected readonly viewProblem = signal('');
@@ -178,6 +181,7 @@ export class HwVideoLibraryComponent implements OnInit {
       this.settling?.unsubscribe();
       this.tree.unsubscribe();
     });
+    inject(VideoSaves).changed.pipe(takeUntilDestroyed()).subscribe(() => this.onSavesChanged());
   }
 
   // Not in the constructor: the first address is read at once, and needs the inputs.
@@ -289,6 +293,18 @@ export class HwVideoLibraryComponent implements OnInit {
     this.naming.set(true);
   }
 
+  /** What a Saved filter leaves may be out of date, and the choices and counts of the filters with it. */
+  private onSavesChanged(): void {
+    const asked: AskedStack = this.asked ?? { levels: parseVideoStack(this.addressStack), open: this.openState, push: false };
+    if (hasSaved(asked.levels)) {
+      this.setStack(asked);
+    }
+  }
+
+  protected savedFilterOn(): boolean {
+    return hasSaved(this.filters());
+  }
+
   // --- The address ---
 
   private onAddress(params: ParamMap): void {
@@ -390,8 +406,8 @@ export class HwVideoLibraryComponent implements OnInit {
     const { kind, ids } = levels[index];
     const next = (level: SettledLevel | null) => this.settle(levels, index + 1, level ? [...settled, level] : settled, dropped);
     if (!isGroupingKind(kind)) {
-      // Haven't Watched means nothing for a visitor.
-      return next(kind === 'unwatched' && !this.signedIn() ? null : { kind, picked: [], ids: [] });
+      // Haven't Watched and Saved mean nothing for a visitor.
+      return next((kind === 'unwatched' || kind === 'saved') && !this.signedIn() ? null : { kind, picked: [], ids: [] });
     }
     const left = formatVideoStack(settled);
     // Nothing picked: it groups by every choice the filters before it leave, up to the most the server takes.
@@ -451,10 +467,28 @@ export class HwVideoLibraryComponent implements OnInit {
     root.open.set(true);
     this.root.set(root);
     this.loadNode(root);
+    this.savedNothing.set(null);
     this.tree.add(this.access.listVideoLibraryVideos(this.question(root), 1, 1).subscribe({
-      next: ({ total }) => this.countText.set(total === 1 ? '1 video' : `${total} videos`),
+      next: ({ total }) => {
+        this.countText.set(total === 1 ? '1 video' : `${total} videos`);
+        if (total === 0 && hasSaved(this.effective)) {
+          this.askWhetherAnyAreSaved();
+        } else {
+          this.savedNothing.set(false);
+        }
+      },
       // The groups say what went wrong.
-      error: () => this.countText.set(''),
+      error: () => {
+        this.countText.set('');
+        this.savedNothing.set(false);
+      },
+    }));
+  }
+
+  private askWhetherAnyAreSaved(): void {
+    this.tree.add(this.access.listVideoLibraryVideos({ stack: 'saved' }, 1, 1).subscribe({
+      next: ({ total }) => this.savedNothing.set(total === 0),
+      error: () => this.savedNothing.set(false),
     }));
   }
 
@@ -591,6 +625,10 @@ export class HwVideoLibraryComponent implements OnInit {
         node.turning.set(false);
       });
   }
+}
+
+function hasSaved(levels: readonly { kind: VideoStackKind }[]): boolean {
+  return levels.some(({ kind }) => kind === 'saved');
 }
 
 function sameDate(a: DateChoice, b: DateChoice): boolean {

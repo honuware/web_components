@@ -56,6 +56,18 @@
   }
 </section>
 
+<ng-template #noneSaved>
+  @if (savedNothing() === null) {
+    <p class="video-library__message" role="status">Loading videos…</p>
+  } @else if (savedNothing()) {
+    <p class="video-library__message">No saved videos yet. Remove the Saved filter, then open a video and choose Save.</p>
+  } @else {
+    <p class="video-library__message">
+      None of your saved videos match. {{ search() ? 'Change the search or remove a filter to see more.' : 'Remove a filter to see more.' }}
+    </p>
+  }
+</ng-template>
+
 <ng-template #group let-node>
   @if (node.failed()) {
     <p class="video-library__error" role="alert">{{ node.name ? node.name + " couldn't be loaded." : "The videos couldn't be loaded." }}</p>
@@ -88,7 +100,11 @@
     </div>
     @if (node.videos(); as videos) {
       @if (videos.length === 0) {
-        <p class="video-library__message">{{ filters().length || search() || node.date().year !== null ? 'No videos match.' : 'No videos yet.' }}</p>
+        @if (savedFilterOn()) {
+          <ng-container *ngTemplateOutlet="noneSaved" />
+        } @else {
+          <p class="video-library__message">{{ filters().length || search() || node.date().year !== null ? 'No videos match.' : 'No videos yet.' }}</p>
+        }
       } @else {
         <ul class="video-library__cards" [attr.aria-busy]="node.turning()">
           @for (video of videos; track video.id) {
@@ -113,7 +129,11 @@
     }
   } @else if (node.children(); as children) {
     @if (children.length === 0) {
-      <p class="video-library__message">No videos match.</p>
+      @if (savedFilterOn()) {
+        <ng-container *ngTemplateOutlet="noneSaved" />
+      } @else {
+        <p class="video-library__message">No videos match.</p>
+      }
     } @else {
       <ul class="video-library__groups">
         @for (child of children; track child.key) {

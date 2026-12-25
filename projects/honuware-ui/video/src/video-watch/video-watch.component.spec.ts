@@ -5,6 +5,7 @@ import { FakeVideoMedia, MockVideoAccess, MockVideoAccessOptions, provideHonuwar
 import { Subject, of, throwError } from 'rxjs';
 
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
+import { VideoSaves } from '../video-saves';
 import { HwVideoWatchComponent } from './video-watch.component';
 
 describe('HwVideoWatchComponent', () => {
@@ -304,6 +305,23 @@ describe('HwVideoWatchComponent', () => {
       click('Save');
       expect(page.querySelector('[role=alert]')!.textContent).toBe("The video couldn't be saved. Please try again.");
       expect(button('Save')).toBeDefined();
+    });
+
+    it('says that what is saved has changed once the server has done it, even after they have left the page', () => {
+      setUp([{ id: 7 }], { saved: [7] });
+      let changes = 0;
+      TestBed.inject(VideoSaves).changed.subscribe(() => changes++);
+      show({ videoId: 7, signedIn: true });
+      access.failNextWith = { status: 500 };
+      click('Remove from Saved');
+      expect(changes).toBe(0);
+      const removing = new Subject<void>();
+      spyOn(access, 'unsaveVideo').and.returnValue(removing);
+      click('Remove from Saved');
+      fixture.destroy();
+      expect(changes).toBe(0);
+      removing.next();
+      expect(changes).toBe(1);
     });
 
     it('keeps a slow answer to Save or Mark as watched off the next video', () => {

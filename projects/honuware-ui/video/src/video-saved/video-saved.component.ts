@@ -8,6 +8,7 @@ import { forkJoin } from 'rxjs';
 
 import { refusalOf } from '../video-categories/video-categories.component';
 import { HwVideoCardComponent } from '../video-card/video-card.component';
+import { VideoSaves } from '../video-saves';
 
 /**
  * **Saved**: the videos somebody signed in saved, and the views they named with
@@ -39,6 +40,7 @@ export class HwVideoSavedComponent {
   protected readonly problem = signal('');
 
   private readonly access = inject(HONUWARE_VIDEO_ACCESS);
+  private readonly saves = inject(VideoSaves);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -75,6 +77,7 @@ export class HwVideoSavedComponent {
     this.access.unsaveVideo(video.id).subscribe({
       next: () => {
         this.status.set(`Removed ${video.title}.`);
+        this.saves.changed.next();
         this.load();
         this.focusAfterRender('.video-saved__heading');
       },

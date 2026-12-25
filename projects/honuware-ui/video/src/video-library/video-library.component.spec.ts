@@ -7,6 +7,7 @@ import { MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } fr
 import { Observable, Subject } from 'rxjs';
 import { switchMap, take } from 'rxjs/operators';
 
+import { VideoSaves } from '../video-saves';
 import { HwVideoLibraryComponent } from './video-library.component';
 
 const JENN = { person_id: 3, name: 'Jenn Bruyer' };
@@ -271,6 +272,122 @@ describe('HwVideoLibraryComponent', () => {
     await click('Add filter');
     expect(page.querySelector('.video-stack__kinds')!.textContent).not.toContain("Haven't Watched");
     expect(button('Save this view')).toBeUndefined();
+  });
+
+  describe('with Saved', () => {
+    const count = () => page.querySelector('.video-library__count')!.textContent;
+    const plain = () => Array.from(page.querySelectorAll('.video-stack__plain')).map((one) => one.textContent);
+    const message = () => page.querySelector('.video-library__message')?.textContent!.trim();
+
+    it('narrows to what the viewer saved, together with the other filters in any order', async () => {
+      await start('/', { signedIn: true }, { saved: [1, 4, 5], watched: { 1: { finished: true } } });
+      await addFilter('Saved');
+      expect(titles()).toEqual(['Jenn Fabric', 'Jenn Rope March', 'PJ Rope']);
+      expect(count()).toBe('3 videos');
+      expect(page.querySelector('.video-library__groups')).toBeNull();
+      await addFilter('Instructor', 'Jenn Bruyer', 'PJ Perry');
+      expect(groups()).toEqual(['Jenn Bruyer|2 videos|false', 'PJ Perry|1 video|false']);
+      expect(address()).toBe('/?stack=saved;instructor:3,4');
+      await click('Move Saved right');
+      expect(address()).toBe('/?stack=instructor:3,4;saved');
+      expect(groups()).toEqual(['Jenn Bruyer|2 videos|false', 'PJ Perry|1 video|false']);
+      await addFilter("Haven't Watched");
+      expect(groups()).toEqual(['Jenn Bruyer|1 video|false', 'PJ Perry|1 video|false']);
+      await toggle('Jenn Bruyer');
+      expect(titles()).toEqual(['Jenn Fabric']);
+    });
+
+    it('narrows with a category, a tag and a date too', async () => {
+      await start('/?stack=saved;category:1;tag:7', { signedIn: true }, { saved: [1, 3, 4] });
+      expect(groups()).toEqual(['Rope|2 videos|true', 'Handstand|2 videos|true']);
+      expect(options('Year')).toEqual(['Any year', '2026 (1)', '2025 (1)']);
+      await pick('Year', '2025');
+      expect(titles()).toEqual(['Jenn Rope Old']);
+    });
+
+    it('brings the same view from a shared address, and with Back', async () => {
+      await start('/?stack=saved;instructor:3,4&open=3', { signedIn: true }, { saved: [1, 4, 5] });
+      expect(plain()).toEqual(['Saved', 'Date']);
+      expect(titles()).toEqual(['Jenn Fabric', 'Jenn Rope March']);
+      expect(address()).toBe('/?stack=saved;instructor:3,4&open=3');
+      const before = view();
+      await click('Remove Saved');
+      expect(address()).toBe('/?stack=instructor:3,4');
+      expect(groups()).toEqual(['Jenn Bruyer|5 videos|false', 'PJ Perry|3 videos|false']);
+      await back();
+      expect(address()).toBe('/?stack=saved;instructor:3,4&open=3');
+      expect(view()).toBe(before);
+    });
+
+    it('is left out for a visitor, in the list of filters and from an address', async () => {
+      await start('/?stack=saved;category:1', {}, { viewerPersonId: null });
+      expect(address()).toBe('/?stack=category:1');
+      expect(plain()).toEqual(['Date']);
+      expect(count()).toBe('4 videos');
+      await click('Add filter');
+      expect(page.querySelector('.video-stack__kinds')!.textContent).not.toContain('Saved');
+    });
+
+    it('has the list and its counts right after a video is taken out of Saved and they come back', async () => {
+      await start('/?stack=saved;instructor:3', { signedIn: true }, { saved: [1, 4, 5] });
+      expect(count()).toBe('2 videos');
+      fixture.destroy();
+      access.unsaveVideo(4).subscribe();
+      await create({ signedIn: true });
+      expect(address()).toBe('/?stack=saved;instructor:3');
+      expect(titles()).toEqual(['Jenn Rope March']);
+      expect(groups()).toEqual(['Jenn Bruyer|1 video|true']);
+      expect(count()).toBe('1 video');
+    });
+
+    it('asks again when the server takes a video out only after they came back, and keeps what is open', async () => {
+      await start('/?stack=saved;instructor:3,4&open=3@2026', { signedIn: true }, { saved: [1, 4, 5] });
+      expect(titles().length).toBe(2);
+      access.unsaveVideo(4).subscribe();
+      TestBed.inject(VideoSaves).changed.next();
+      await settle();
+      expect(titles()).toEqual(['Jenn Rope March']);
+      expect(groups()).toEqual(['Jenn Bruyer|1 video|true', 'PJ Perry|1 video|false']);
+      expect(dateOf('Year', group('Jenn Bruyer'))!.value).toBe('2026');
+      expect(count()).toBe('2 videos');
+      expect(address()).toBe('/?stack=saved;instructor:3,4&open=3@2026');
+
+      // An instructor with none left goes, and the page says so.
+      access.unsaveVideo(5).subscribe();
+      TestBed.inject(VideoSaves).changed.next();
+      await settle();
+      expect(address()).toBe('/?stack=saved;instructor:3&open=3@2026');
+      expect(page.querySelector('.video-library__notice')!.textContent).toBe('Taken out, as no videos match now: PJ Perry.');
+    });
+
+    it('asks nothing again for a change to what is saved without the filter', async () => {
+      await start('/?stack=instructor:3,4', { signedIn: true });
+      const asked = spyOn(access, 'listVideoLibraryGroups').and.callThrough();
+      TestBed.inject(VideoSaves).changed.next();
+      await settle();
+      expect(asked).not.toHaveBeenCalled();
+    });
+
+    it('tells somebody who has saved nothing how to save a video', async () => {
+      await start('/', { signedIn: true });
+      await addFilter('Saved');
+      expect(count()).toBe('0 videos');
+      expect(message()).toBe('No saved videos yet. Remove the Saved filter, then open a video and choose Save.');
+      // With an instructor before it, whose groups are then none.
+      await router.navigateByUrl('/?stack=instructor:3;saved');
+      await settle();
+      expect(message()).toBe('No saved videos yet. Remove the Saved filter, then open a video and choose Save.');
+    });
+
+    it('says how to go on when none of their saved videos match', async () => {
+      await start('/?stack=instructor:4;saved', { signedIn: true }, { saved: [1] });
+      expect(message()).toBe('None of your saved videos match. Remove a filter to see more.');
+      await click('Remove Instructor');
+      expect(titles()).toEqual(['Jenn Rope March']);
+      page.querySelector<HTMLInputElement>('input[type=search]')!.value = 'nothing like it';
+      await click('Search');
+      expect(message()).toBe('None of your saved videos match. Change the search or remove a filter to see more.');
+    });
   });
 
   it('searches together with the stack', async () => {
