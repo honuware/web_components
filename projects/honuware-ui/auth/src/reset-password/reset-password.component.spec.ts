@@ -174,6 +174,20 @@ describe('ResetPasswordComponent', () => {
       expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/login']);
     });
 
+    it('takes the refusal away while the same password is sent again', () => {
+      render(link);
+      authServiceSpy.resetPassword.and.returnValue(
+        answer(400, { detail: 'Please choose another.', field: 'new_password' }));
+      submit('fresh-password', 'fresh-password');
+      expect(refusal()).not.toBeNull();
+
+      authServiceSpy.resetPassword.and.returnValue(new Subject<void>());
+      button().click();
+      fixture.detectChanges();
+      expect(authServiceSpy.resetPassword).toHaveBeenCalledTimes(2);
+      expect(refusal()).toBeNull();
+    });
+
     it('keeps the form after a failure that is not about the link, and says so', () => {
       render(link);
       authServiceSpy.resetPassword.and.returnValue(

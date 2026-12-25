@@ -319,6 +319,25 @@ describe('RegisterComponent', () => {
       expect(refusal()).toBeNull();
     });
 
+    it('takes the refusal away while the same password is sent again', () => {
+      render(refused('password', 'Please choose another.'), of(anyPassword));
+      fillAndSubmit(fixture, 'john@example.com');
+      expect(refusal()).not.toBeNull();
+
+      registerSpy.and.returnValue(new Subject<void>());
+      button().click();
+      fixture.detectChanges();
+      expect(registerSpy).toHaveBeenCalledTimes(2);
+      expect(refusal()).toBeNull();
+    });
+
+    it('tells the browser both fields are for a new password', () => {
+      for (const selector of ['#password', '#password2']) {
+        expect(page().querySelector(selector)!.getAttribute('autocomplete'))
+          .withContext(selector).toBe('new-password');
+      }
+    });
+
     it('says any other failure in a toast', () => {
       render(refused('email', 'That address is not one we can write to.'), of(anyPassword));
       fillAndSubmit(fixture, 'john@example.com');

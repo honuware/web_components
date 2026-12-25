@@ -119,6 +119,19 @@ describe('NewPasswordFieldComponent', () => {
       expect(input().disabled).toBeFalse();
     });
 
+    it('is marked wrong once somebody has left it with a rule not met', () => {
+      render();
+      const wrong = () => input().getAttribute('aria-invalid') === 'true'
+        && find('mat-form-field')!.classList.contains('mat-form-field-invalid');
+      type('short');
+      expect(wrong()).toBeFalse();
+      input().dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      expect(wrong()).toBeTrue();
+      type('copper lantern walks');
+      expect(wrong()).toBeFalse();
+    });
+
     it('is for a new password, of any length, by keyboard or pasted', () => {
       render();
       expect(text('mat-label')).toBe('Password');
