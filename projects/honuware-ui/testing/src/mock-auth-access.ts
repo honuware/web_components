@@ -5,6 +5,7 @@ import {
   LoginInfo,
   SetUserInfo,
   UpdateUserPasswordInfo,
+  PasswordRules,
 } from '@honuware/ui/access';
 
 export interface StoredUser {
@@ -15,7 +16,17 @@ export interface StoredUser {
 export interface MockAuthAccessOptions {
   /** Seed users the store knows about (with their login password). */
   users?: StoredUser[];
+  /** What differs from a new server's password rules. */
+  passwordRules?: Partial<PasswordRules>;
 }
+
+/** A new server's rules, before anybody changes its settings. */
+const DEFAULT_PASSWORD_RULES: PasswordRules = {
+  min_length: 15,
+  max_length: 128,
+  require_mix: false,
+  check_leaked: true,
+};
 
 const unauthorized = (): Observable<never> =>
   throwError(() => ({ status: 401, message: 'Unauthorized' }));
@@ -31,8 +42,10 @@ export class MockAuthAccess implements AuthAccess {
   private currentEmail: string | null = null;
   private rememberedEmail: string | null = null;
   private personIdCounter = 0;
+  private readonly rules: PasswordRules;
 
   constructor(options: MockAuthAccessOptions = {}) {
+    this.rules = { ...DEFAULT_PASSWORD_RULES, ...options.passwordRules };
     for (const seed of options.users ?? []) {
       this.users.set(seed.user.email, { user: { ...seed.user }, password: seed.password });
       this.personIdCounter = Math.max(this.personIdCounter, seed.user.person_id);
@@ -127,6 +140,11 @@ export class MockAuthAccess implements AuthAccess {
     if (this.currentEmail === email) this.currentEmail = null;
     if (this.rememberedEmail === email) this.rememberedEmail = null;
     return of(void 0);
+  }
+
+  passwordRules(): Observable<PasswordRules> {
+    // Only what a page shows: the mock itself takes any password.
+    return of({ ...this.rules });
   }
 
   /**

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
+import { PasswordRules } from './auth-access';
 import { AuthHttpAccess } from './auth-http-access';
 
 describe('AuthHttpAccess', () => {
@@ -56,6 +57,16 @@ describe('AuthHttpAccess', () => {
     expect(req.request.body).toEqual({ email: 'ada@x.io', secret: 'the-secret', new_password: 'new-pw' });
     req.flush(null);
     expect(done).toBeTrue();
+  });
+
+  it('passwordRules GETs /api/password_rules', () => {
+    const rules = { min_length: 15, max_length: 128, require_mix: false, check_leaked: true };
+    let answer: PasswordRules | undefined;
+    svc.passwordRules().subscribe((value) => (answer = value));
+    const req = http.expectOne('/api/password_rules');
+    expect(req.request.method).toBe('GET');
+    req.flush(rules);
+    expect(answer).toEqual(rules);
   });
 
   it('getUserInfo POSTs /api/get_user_info', () => {

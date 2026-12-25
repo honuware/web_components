@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
-import { AuthAccess, LoginInfo, UserInfo, SetUserInfo, UpdateUserPasswordInfo } from './auth-access';
+import { AuthAccess, LoginInfo, UserInfo, SetUserInfo, UpdateUserPasswordInfo, PasswordRules } from './auth-access';
 import { HONUWARE_API_BASE } from './api-base';
 
 // Default HttpClient implementation of the framework auth/account surface.
@@ -65,5 +65,9 @@ export class AuthHttpAccess implements AuthAccess {
       secret,
       new_password: newPassword,
     }, { withCredentials: true }).pipe(map(() => void 0));
+  }
+
+  passwordRules(): Observable<PasswordRules> {
+    return this.http.get<PasswordRules>(`${this.base}/password_rules`, { withCredentials: true });
   }
 }

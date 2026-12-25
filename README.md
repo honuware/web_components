@@ -42,7 +42,7 @@ what you need (each is independently tree-shakeable, `sideEffects: false`):
 | `@honuware/ui/access` | `CrudAccess`/`AuthAccess`/`PhotoAccess`/`ImageUploadSettingsAccess`/`VideoAccess`/`LiveAccess` seams + tokens, DTOs, error stack, `CsrfInterceptor`, `PhotoUrlBuilder`, HTTP impls, `provideHonuwareAccess()` |
 | `@honuware/ui/controls` | Schema-driven field controls, `hw-composite-control`, `hw-fk-picker` |
 | `@honuware/ui/photos` | `hw-photo-upload` (drag-drop, client resize, deferred/avatar modes, upload-limit check), `prepareImageForUpload()`, `hw-image-upload-settings` |
-| `@honuware/ui/auth` | `AuthService`, route guards, `ErrorInterceptor`, login/register/verify pages, `AUTH_ROUTES` |
+| `@honuware/ui/auth` | `AuthService`, route guards, `ErrorInterceptor`, login/register/verify pages, `hw-new-password-field`, `AUTH_ROUTES` |
 | `@honuware/ui/crud` | The generic table editor: `DatabaseSchemaService`, containers, pages, `CRUD_EDITOR_ROUTES` |
 | `@honuware/ui/assistant` | The AI helpdesk's panel: `hw-assistant-dock`, `provideAssistant()` and the adapters' tokens (no internal deps) |
 | `@honuware/ui/video` | `hw-video-player` (YouTube or a file, with speed, loop, mirror and chapters), `hw-video-list`, `hw-video-watch` (with what somebody watched and saved), `hw-video-library` with its stack of filters, `hw-video-continue`, `hw-video-saved`, `hw-video-manage` with its form, chapters and share links, `hw-video-categories`, `hw-video-tags` |

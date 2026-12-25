@@ -52,6 +52,12 @@ function libraryRestrictedImports(entry) {
         `(${ALLOWED_BELOW[entry].join(', ') || 'none'}) — not a sibling or higher entry.`,
     });
   }
+  patterns.push({
+    group: ['@zxcvbn-ts/*'],
+    message:
+      'The password meter\'s word lists are far bigger than an app\'s first download may be. ' +
+      'Fetch them with import() when they are needed.',
+  });
   if (NO_MATERIAL.includes(entry)) {
     patterns.push({
       group: ['@angular/material', '@angular/material/*'],

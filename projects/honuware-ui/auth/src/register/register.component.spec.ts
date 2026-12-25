@@ -6,9 +6,10 @@ import { of, Observable, Subject, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { AuthService } from '../auth.service';
 import { AuthData } from '../auth.types';
+import { ToastService } from '@honuware/ui/foundation';
 import { AUTH_ROUTES, DEFAULT_AUTH_ROUTES } from '../auth-routes';
 import { REMEMBERED_RETURN_URL_KEY, readRememberedReturnUrl } from '../remembered-return-url';
-import { AuthAccess, LoginInfo, UserInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
+import { AuthAccess, LoginInfo, PasswordRules, UserInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
 
 /** The page's route, with the query string an invitation link would carry. */
 function activatedRoute(params: Params = {}) {
@@ -26,13 +27,19 @@ describe('RegisterComponent', () => {
 
   afterEach(() => localStorage.removeItem(REMEMBERED_RETURN_URL_KEY));
 
+  const anyPassword: PasswordRules = {
+    min_length: 1, max_length: 128, require_mix: false, check_leaked: false,
+  };
+
   // A tiny stateful AuthAccess fake — register stores a user keyed by email,
   // login marks it current, getUserInfo returns it. Just enough of the seam
   // for the register → login round-trip below, with no app network layer.
-  function makeFakeAuthAccess(): Pick<AuthAccess, 'register' | 'login' | 'getUserInfo'> {
+  function makeFakeAuthAccess(): Pick<AuthAccess, 'register' | 'login' | 'getUserInfo' | 'passwordRules'> {
     const users = new Map<string, UserInfo>();
     let currentEmail = '';
     return {
+      // Loose enough for the short passwords here.
+      passwordRules: () => of(anyPassword),
       register(firstName: string, lastName: string, email: string): Observable<void> {
         users.set(email, {
           person_id: users.size + 1,
@@ -217,6 +224,128 @@ describe('RegisterComponent', () => {
     expect(page.querySelector('[data-test="registering"]')).toBeNull();
   });
 
+  describe('the password', () => {
+    const page = () => fixture.nativeElement as HTMLElement;
+    const button = () => page().querySelector<HTMLButtonElement>('#Register')!;
+    const refusal = () => page().querySelector('[data-test="password-refusal"]');
+    let registerSpy: jasmine.Spy;
+    let toastSpy: jasmine.Spy;
+
+    function render(register: Observable<void>, rules: Observable<PasswordRules>): void {
+      registerSpy = jasmine.createSpy('register').and.returnValue(register);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [RegisterComponent],
+        providers: [
+          AuthService,
+          {
+            provide: HONUWARE_AUTH_ACCESS,
+            useValue: { ...makeFakeAuthAccess(), register: registerSpy, passwordRules: () => rules },
+          },
+          { provide: Router, useValue: routerSpy },
+          activatedRoute(),
+        ]
+      });
+      toastSpy = spyOn(TestBed.inject(ToastService), 'error');
+      fixture = TestBed.createComponent(RegisterComponent);
+      fixture.detectChanges();
+    }
+
+    function type(selector: string, value: string): void {
+      const input = page().querySelector<HTMLInputElement>(selector)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function refused(field: string, detail: string): Observable<never> {
+      return throwError(() => new HttpErrorResponse({
+        status: 400,
+        error: { type: 'validation_error', title: 'Validation Error', status: 400, detail, field },
+      }));
+    }
+
+    it('keeps Register waiting for the rules it can check', () => {
+      render(of(void 0), of({ ...anyPassword, min_length: 15 }));
+      expect(button().disabled).toBeTrue();
+      fillAndSubmit(fixture, 'john@example.com');  // Secret123
+      expect(page().querySelector('[data-rule="length"] .rules__text')!.textContent)
+        .toBe('At least 15 characters');
+      expect(button().disabled).toBeTrue();
+      // Enter in a field.
+      fixture.componentInstance.onRegister();
+      expect(registerSpy).not.toHaveBeenCalled();
+
+      type('#password', 'copper lantern walks');
+      expect(button().disabled).toBeFalse();
+      type('#password2', 'copper lantern walks');
+      button().click();
+      expect(registerSpy).toHaveBeenCalledOnceWith(
+        'John', 'Doe', 'john@example.com', 'copper lantern walks');
+    });
+
+    it('knows the name and address typed above it', () => {
+      render(of(void 0), of(anyPassword));
+      type('#password', 'copper lantern walks');
+      for (const field of ['#email', '#first_name', '#last_name']) {
+        type(field, 'Lantern');
+        expect(button().disabled).withContext(field).toBeTrue();
+        type(field, '');
+        expect(button().disabled).withContext(field).toBeFalse();
+      }
+    });
+
+    it('leaves it to the server when the rules cannot be read', () => {
+      render(of(void 0), throwError(() => new HttpErrorResponse({ status: 503 })));
+      expect(page().querySelector('[data-test="password-rules"]')).toBeNull();
+      fillAndSubmit(fixture, 'john@example.com');
+      expect(registerSpy).toHaveBeenCalledTimes(1);
+      expect(toastSpy).not.toHaveBeenCalled();
+    });
+
+    it('shows a refusal under the field, and keeps what was typed', () => {
+      const sentence = "That's one of the most common passwords. Please choose another.";
+      render(refused('password', sentence), of(anyPassword));
+      fillAndSubmit(fixture, 'john@example.com');
+
+      expect(refusal()!.textContent).toBe(sentence);
+      expect(toastSpy).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      const values = Array.from(page().querySelectorAll('input')).map((input) => input.value);
+      expect(values).toEqual(['john@example.com', 'John', 'Doe', 'Secret123', 'Secret123']);
+      expect(button().disabled).toBeFalse();
+
+      type('#password', 'Secret1234');
+      expect(refusal()).toBeNull();
+    });
+
+    it('takes the refusal away while the same password is sent again', () => {
+      render(refused('password', 'Please choose another.'), of(anyPassword));
+      fillAndSubmit(fixture, 'john@example.com');
+      expect(refusal()).not.toBeNull();
+
+      registerSpy.and.returnValue(new Subject<void>());
+      button().click();
+      fixture.detectChanges();
+      expect(registerSpy).toHaveBeenCalledTimes(2);
+      expect(refusal()).toBeNull();
+    });
+
+    it('tells the browser both fields are for a new password', () => {
+      for (const selector of ['#password', '#password2']) {
+        expect(page().querySelector(selector)!.getAttribute('autocomplete'))
+          .withContext(selector).toBe('new-password');
+      }
+    });
+
+    it('says any other failure in a toast', () => {
+      render(refused('email', 'That address is not one we can write to.'), of(anyPassword));
+      fillAndSubmit(fixture, 'john@example.com');
+      expect(toastSpy).toHaveBeenCalledOnceWith('That address is not one we can write to.');
+      expect(refusal()).toBeNull();
+    });
+  });
+
   // Beta feedback 4.5: an invitation email links to
   // /register?email=…&returnUrl=/my/sharing. The address is filled in, and the
   // first sign-in after activating goes to Sharing.
@@ -350,6 +479,16 @@ describe('RegisterComponent', () => {
 
   // Both show/hide-password eyes were 24×24 — under the 44px a finger needs
   // (found by the knottyyoga app's mobile audit at 375px).
+  it('marks both password fields as required', () => {
+    for (const id of ['password', 'password2']) {
+      const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`#${id}`)!;
+      expect(field.required).withContext(id).toBeTrue();
+      expect(field.getAttribute('aria-required')).withContext(id).toBe('true');
+      expect(field.closest('mat-form-field')!.querySelector('.mat-mdc-form-field-required-marker'))
+        .withContext(id).not.toBeNull();
+    }
+  });
+
   it('gives both show-password buttons a 44×44 tap target', () => {
     const toggles = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.password-toggle'));

@@ -5,7 +5,7 @@ import {
   AuthData,
   DEFAULT_NON_AUTH_DATA,
 } from './auth.types';
-import { AuthAccess, LoginInfo, UserInfo, SetUserInfo, UpdateUserPasswordInfo, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
+import { AuthAccess, LoginInfo, UserInfo, SetUserInfo, UpdateUserPasswordInfo, PasswordRules, HONUWARE_AUTH_ACCESS } from '@honuware/ui/access';
 
 /** How long start-up waits before asking the server a second time. */
 export const STARTUP_RETRY_DELAY_MS = 1000;
@@ -168,5 +168,10 @@ export class AuthService {
 
   public resetPassword(email: string, secret: string, newPassword: string): Observable<void> {
     return this.authAccess.resetPassword(email, secret, newPassword);
+  }
+
+  /** What the server asks of a new password. */
+  public passwordRules(): Observable<PasswordRules> {
+    return this.authAccess.passwordRules();
   }
 }
