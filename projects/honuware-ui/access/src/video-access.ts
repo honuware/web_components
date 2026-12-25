@@ -20,6 +20,8 @@ import {
   VideoSummary,
   VideoTag,
   VideoTagVideos,
+  VideoTranscript,
+  VideoTranscriptMatches,
   WatchableVideo,
 } from './video.types';
 
@@ -55,6 +57,19 @@ export interface VideoAccess {
   saveVideoChapters(videoId: number, chapters: VideoChapterInput[]): Observable<void>;
   /** The kinds a chapter can be, in the order to offer them. */
   listVideoChapterKinds(): Observable<VideoChapterKind[]>;
+
+  // --- What is said in the videos.
+
+  /** A video's lines, in order. A null language and no lines for one without a transcript; 404 for one the caller may not watch. */
+  getVideoTranscript(videoId: number): Observable<VideoTranscript>;
+  /**
+   * The lines that have every word of `text`, from the videos the caller may be
+   * shown, each video's first line before any video's second. The server keeps a
+   * limit on how many it sends. A 400 when there is no word to look for, or too
+   * long a text. One that finds nothing is counted by its words, so ask when
+   * somebody has finished typing, and not for each letter.
+   */
+  searchVideoTranscripts(text: string): Observable<VideoTranscriptMatches>;
 
   // --- Finding videos: the filter stack. Open to visitors, like listVideos, and
   // every group, count and suggestion is of the videos the caller may watch. An

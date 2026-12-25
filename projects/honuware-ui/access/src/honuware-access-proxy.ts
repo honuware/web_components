@@ -48,6 +48,8 @@ import {
   VideoSummary,
   VideoTag,
   VideoTagVideos,
+  VideoTranscript,
+  VideoTranscriptMatches,
   WatchableVideo,
 } from './video.types';
 
@@ -144,6 +146,8 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess,
   revokeVideoShareLink(id: number): Observable<void> { return this.serialize(() => this.video.revokeVideoShareLink(id)); }
   saveVideoChapters(videoId: number, chapters: VideoChapterInput[]): Observable<void> { return this.serialize(() => this.video.saveVideoChapters(videoId, chapters)); }
   listVideoChapterKinds(): Observable<VideoChapterKind[]> { return this.serialize(() => this.video.listVideoChapterKinds()); }
+  getVideoTranscript(videoId: number): Observable<VideoTranscript> { return this.serialize(() => this.video.getVideoTranscript(videoId)); }
+  searchVideoTranscripts(text: string): Observable<VideoTranscriptMatches> { return this.serialize(() => this.video.searchVideoTranscripts(text)); }
   listVideoLibraryGroups(query: VideoLibraryQuery): Observable<VideoLibraryGroups> { return this.serialize(() => this.video.listVideoLibraryGroups(query)); }
   listVideoLibraryVideos(query: VideoLibraryQuery, page: number, pageSize: number): Observable<VideoPage> { return this.serialize(() => this.video.listVideoLibraryVideos(query, page, pageSize)); }
   listVideoLibrarySuggestions(query: VideoLibraryQuery, kind: VideoLibraryKind, text: string, limit: number): Observable<VideoLibrarySuggestions> { return this.serialize(() => this.video.listVideoLibrarySuggestions(query, kind, text, limit)); }

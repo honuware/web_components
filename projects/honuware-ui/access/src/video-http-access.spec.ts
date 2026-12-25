@@ -6,7 +6,11 @@ import { HONUWARE_VIDEO_ACCESS, provideHonuwareAccess } from './access-tokens';
 import { HonuwareAccessProxy } from './honuware-access-proxy';
 import { VideoAccess } from './video-access';
 import { VideoHttpAccess } from './video-http-access';
-import { VideoInput } from './video.types';
+import { VideoInput, VideoTranscript, VideoTranscriptMatches } from './video.types';
+import TRANSCRIPT from './example_files/video_transcript_answer.json';
+import NO_TRANSCRIPT from './example_files/video_transcript_none_answer.json';
+import FOUND from './example_files/video_transcript_search_answer.json';
+import NOTHING_FOUND from './example_files/video_transcript_search_none_answer.json';
 
 const INPUT: VideoInput = {
   title: 'Foot Locks',
@@ -203,6 +207,32 @@ describe('VideoHttpAccess', () => {
     expectRequest('POST', '/api/video_categories_reorder', { ids: [2, 1] }).flush({});
     access.deleteVideoCategory(2).subscribe();
     expectRequest('POST', '/api/video_category_delete', { id: 2 }).flush({ id: 2 });
+  });
+
+  it("reads a video's transcript, as the server's example files have it", () => {
+    let transcript: VideoTranscript | undefined;
+    access.getVideoTranscript(7).subscribe((answer) => (transcript = answer));
+    expectRequest('GET', '/api/video_transcript?video_id=7').flush(TRANSCRIPT);
+    expect(transcript!.language).toBe('en');
+    expect(transcript!.lines.map(({ start_ms, end_ms }) => [start_ms, end_ms])).toEqual([[5200, 9100], [9100, 12640], [65000, 68250]]);
+    expect(transcript!.lines[1].text).toBe('It\'s what holds a "handstand" together.');
+
+    access.getVideoTranscript(7).subscribe((answer) => (transcript = answer));
+    expectRequest('GET', '/api/video_transcript?video_id=7').flush(NO_TRANSCRIPT);
+    expect(transcript).toEqual({ video_id: 7, language: null, lines: [] });
+  });
+
+  it("searches what is said, as the server's example files have it", () => {
+    let found: VideoTranscriptMatches | undefined;
+    access.searchVideoTranscripts('hollow body').subscribe((answer) => (found = answer));
+    expectRequest('GET', '/api/video_transcript_search?q=hollow%20body').flush(FOUND);
+    expect(found!.total).toBe(2);
+    expect(found!.items.map((item) => [item.video.id, item.video.title, item.start_ms, item.language]))
+      .toEqual([[7, 'Handstand basics', 5200, 'en'], [7, 'Handstand basics', 65000, 'en']]);
+
+    access.searchVideoTranscripts('a&b=c').subscribe((answer) => (found = answer));
+    expectRequest('GET', '/api/video_transcript_search?q=a%26b=c').flush(NOTHING_FOUND);
+    expect(found).toEqual({ items: [], total: 0 });
   });
 
   it('manages tags and their order', () => {

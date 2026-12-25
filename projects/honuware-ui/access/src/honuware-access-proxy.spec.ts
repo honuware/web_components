@@ -68,6 +68,8 @@ describe('HonuwareAccessProxy', () => {
       [proxy.revokeVideoShareLink(1), '/api/video_share_link_revoke', { id: 1 }],
       [proxy.saveVideoChapters(3, []), '/api/video_chapters_save', { id: 3 }],
       [proxy.listVideoChapterKinds(), '/api/video_chapter_kinds', { items: [] }],
+      [proxy.getVideoTranscript(3), '/api/video_transcript?video_id=3', { video_id: 3, language: null, lines: [] }],
+      [proxy.searchVideoTranscripts('hip'), '/api/video_transcript_search?q=hip', { items: [], total: 0 }],
       [proxy.listVideoLibraryGroups({ stack: 'new' }), '/api/video_library_groups?stack=new', { kind: 'year', groups: [] }],
       [proxy.listVideoLibraryVideos({}, 1, 20), '/api/video_library_videos?page=1&page_size=20', { items: [], total: 0 }],
       [proxy.listVideoLibrarySuggestions({}, 'tag', '', 10), '/api/video_library_suggestions?kind=tag&limit=10', { items: [], total: 0 }],

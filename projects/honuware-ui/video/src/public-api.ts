@@ -29,6 +29,8 @@ export type { VideoMedia, YouTubeFrame } from './player/video-media';
 
 export { VIDEO_URL_HELP, isYouTubeVideoId, parseVideoUrl, youtubeEmbedUrl } from './video-url';
 export type { VideoEmbed, VideoPlaybackOptions } from './video-url';
+export { hasSpokenWords, markSpokenWords } from './spoken-words';
+export type { SpokenPart } from './spoken-words';
 export { formatVideoTime } from './video-time';
 export {
   MAX_STACK_CHOICES, MAX_STACK_LEVELS, VIDEO_STACK_LABELS, dropUnmatchedChoices, filterVideosByStack, formatVideoStack, isGroupingKind,
