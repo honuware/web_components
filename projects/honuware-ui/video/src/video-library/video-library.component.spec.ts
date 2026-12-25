@@ -433,6 +433,37 @@ describe('HwVideoLibraryComponent', () => {
       expect(message()).toBe('None of your saved videos match. Remove a filter to see more.');
     });
 
+    it('counts again with Try again, and tells somebody who has saved nothing how to save a video', async () => {
+      await start('/', { signedIn: true });
+      const down = () => throwError(() => ({ status: 500 }));
+      const askGroups = spyOn(access, 'listVideoLibraryGroups').and.callFake(down);
+      const askVideos = spyOn(access, 'listVideoLibraryVideos').and.callFake(down);
+      await router.navigateByUrl('/?stack=saved');
+      await settle();
+      expect(page.querySelector('[role=alert]')!.textContent).toBe("The videos couldn't be loaded.");
+      expect(count()).toBe('');
+      askGroups.and.callThrough();
+      askVideos.and.callThrough();
+      await click('Try again');
+      expect(page.querySelector('[role=alert]')).toBeNull();
+      expect(count()).toBe('0 videos');
+      expect(message()).toBe('No saved videos yet. Remove the Saved filter, then open a video and choose Save.');
+    });
+
+    it('asks again with Try again whether any are saved, when only the count had been answered', async () => {
+      await start('/', { signedIn: true });
+      const ask = access.listVideoLibraryVideos.bind(access);
+      const askVideos = spyOn(access, 'listVideoLibraryVideos').and.callFake((query, page, pageSize) =>
+        (query.stack === 'saved;unwatched' && pageSize === 1 ? ask(query, page, pageSize) : throwError(() => ({ status: 500 }))));
+      await router.navigateByUrl('/?stack=saved;unwatched');
+      await settle();
+      expect(page.querySelector('[role=alert]')).not.toBeNull();
+      expect(count()).toBe('0 videos');
+      askVideos.and.callThrough();
+      await click('Try again');
+      expect(message()).toBe('No saved videos yet. Remove the Saved filter, then open a video and choose Save.');
+    });
+
     it('says how to go on when none of their saved videos match', async () => {
       await start('/?stack=instructor:4;saved', { signedIn: true }, { saved: [1] });
       expect(message()).toBe('None of your saved videos match. Remove a filter to see more.');

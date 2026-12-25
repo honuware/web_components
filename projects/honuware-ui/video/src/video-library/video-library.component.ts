@@ -173,6 +173,9 @@ export class HwVideoLibraryComponent implements OnInit {
   /** What is being settled, or failed to and can be tried again. Null once the page shows it. */
   private asked: AskedStack | null = null;
   private tree = new Subscription();
+  private counting = new Subscription();
+  /** The server has said how many videos there are and, with a Saved filter that leaves none, whether any are saved. */
+  private counted = false;
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -261,6 +264,10 @@ export class HwVideoLibraryComponent implements OnInit {
 
   protected retry(node: LibraryNode): void {
     this.loadNode(node);
+    if (!this.counted) {
+      // The count, or whether anything is saved, most likely failed with it.
+      this.countVideos();
+    }
   }
 
   protected retryAll(): void {
@@ -467,14 +474,25 @@ export class HwVideoLibraryComponent implements OnInit {
     root.open.set(true);
     this.root.set(root);
     this.loadNode(root);
+    this.countVideos();
+  }
+
+  /** Asks how many videos the stack and the search leave, in place of a count still to come. */
+  private countVideos(): void {
+    this.counting.unsubscribe();
+    this.counting = new Subscription();
+    this.tree.add(this.counting);
+    this.counted = false;
     this.savedNothing.set(null);
-    this.tree.add(this.access.listVideoLibraryVideos(this.question(root), 1, 1).subscribe({
+    const query: VideoLibraryQuery = { stack: formatVideoStack(this.effective), open: '', search: this.search(), ...NO_DATE };
+    this.counting.add(this.access.listVideoLibraryVideos(query, 1, 1).subscribe({
       next: ({ total }) => {
         this.countText.set(total === 1 ? '1 video' : `${total} videos`);
         if (total === 0 && hasSaved(this.effective)) {
           this.askWhetherAnyAreSaved();
         } else {
           this.savedNothing.set(false);
+          this.counted = true;
         }
       },
       // The groups say what went wrong.
@@ -486,8 +504,11 @@ export class HwVideoLibraryComponent implements OnInit {
   }
 
   private askWhetherAnyAreSaved(): void {
-    this.tree.add(this.access.listVideoLibraryVideos({ stack: 'saved' }, 1, 1).subscribe({
-      next: ({ total }) => this.savedNothing.set(total === 0),
+    this.counting.add(this.access.listVideoLibraryVideos({ stack: 'saved' }, 1, 1).subscribe({
+      next: ({ total }) => {
+        this.savedNothing.set(total === 0);
+        this.counted = true;
+      },
       error: () => this.savedNothing.set(false),
     }));
   }
