@@ -4,6 +4,8 @@ What an app has to know, or change, when it takes a new version of `@honuware/ui
 
 ## Unreleased
 
+- **Saved is a filter (0.12.0).** `hw-video-library` offers **Saved** beside **Haven't Watched** to somebody `signedIn`: it keeps the videos they saved, and goes with the other filters in any order. **It needs a server whose video library takes the `saved` filter (honuware `f9fa1ad` or later), so move the server first:** an older one refuses it, and the page then says the videos couldn't be loaded. `hw-video-manage` offers it too, when the server says of each video whether it's saved.
+- **`hw-video-filter-stack` offers Saved when `signedIn`.** **If your app uses it for a list of its own whose videos don't have `saved`, set `[offerSaved]="false"`.** `VideoStackKind` has the new kind `saved`: a `switch` or a `Record` of your own over every kind needs it too.
 - **Finding videos (0.11.0).** New in `@honuware/ui/video`: `hw-video-library` (the stack of filters, with `hw-video-filter-stack`, `hw-video-filter` and `hw-video-card`), `hw-video-continue`, `hw-video-saved`, `hw-video-categories` and `hw-video-tags`. They need a server with honuware's video library routes. Nothing changes for an app that doesn't use them, except as below.
 - **`VideoAccess` has new methods** (the library's questions, progress, saved videos and views, categories, tags and a tag's order). **If your app has its own implementation of `VideoAccess`, add them when you upgrade,** or it won't compile. `MockVideoAccess` has them all.
 - **`hw-video-watch` and `hw-video-saved` link with the router**, as `hw-video-list` does. A spec that shows `hw-video-watch` now needs `provideRouter([])`.
