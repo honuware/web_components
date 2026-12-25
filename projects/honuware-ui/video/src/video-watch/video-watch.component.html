@@ -17,6 +17,7 @@
         [showCaptions]="showCaptions()"
         [chapters]="video.chapters"
         [startAt]="opensAt()"
+        (startRefused)="onStartRefused()"
         (position)="onPosition(video, $event)"
       />
       @if (transcript(); as transcript) {

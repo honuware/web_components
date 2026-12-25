@@ -320,6 +320,51 @@ describe('HwVideoWatchComponent', () => {
       expect(page.textContent).toContain('Picking up at 0:30.');
     });
 
+    it('opens where they left off when the second is past the end, and keeps that place', () => {
+      setUp([{ id: 7 }], { watched: { 7: { position_ms: 30_000 } } });
+      for (const startAt of ['500', '120']) {
+        show({ videoId: null });
+        show({ videoId: 7, signedIn: true, startAt });
+        load();
+        expect(time()).withContext(startAt).toBe('0:30 / 2:00');
+        expect(page.textContent).withContext(startAt).toContain('Picking up at 0:30.');
+        expect(media.youTube.commands).not.toContain('playVideo');
+      }
+      page.querySelector<HTMLButtonElement>('button[aria-label=Play]')!.click();
+      expect(media.youTube.info.currentTime).toBe(30);
+    });
+
+    it('says nothing of a place that is itself past the end', () => {
+      setUp([{ id: 7 }], { watched: { 7: { position_ms: 300_000 } } });
+      for (const startAt of [null, '500']) {
+        show({ videoId: null });
+        show({ videoId: 7, signedIn: true, startAt });
+        load();
+        expect(time()).withContext(`${startAt}`).toBe('0:00 / 2:00');
+        expect(page.textContent).withContext(`${startAt}`).not.toContain('Picking up at');
+      }
+    });
+
+    it('leaves the video that is showing where it is for a second past the end', () => {
+      setUp([{ id: 7 }], { watched: { 7: { position_ms: 30_000 } } });
+      show({ videoId: 7, signedIn: true });
+      load();
+      show({ startAt: '500' });
+      fixture.detectChanges();
+      expect(time()).toBe('0:30 / 2:00');
+      expect(page.textContent).toContain('Picking up at 0:30.');
+      expect(page.textContent).toContain('Start over');
+    });
+
+    it('opens where they left off when a second past the end comes before the video is ready', () => {
+      setUp([{ id: 7 }], { watched: { 7: { position_ms: 30_000 } } });
+      show({ videoId: 7, signedIn: true });
+      show({ startAt: '500' });
+      load();
+      expect(time()).toBe('0:30 / 2:00');
+      expect(page.textContent).toContain('Picking up at 0:30.');
+    });
+
     it('moves the video that is showing when the address gives another second', () => {
       setUp([{ id: 7 }, { id: 8, source_url: 'https://youtu.be/aqz-KE-bpKQ' }], { watched: { 7: { position_ms: 30_000 } } });
       show({ videoId: 7, signedIn: true });

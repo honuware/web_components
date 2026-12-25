@@ -76,10 +76,13 @@ describe('HwVideoPlayerComponent', () => {
 
       describe('how far the viewer has got', () => {
         let said: { positionMs: number; durationMs: number | null }[];
+        let refused: number;
         function watch(inputs: Record<string, unknown> = {}): FakeYouTubeFrame | FakeVideoElement {
           said = [];
           show(playback, { title: 'Foot Locks', ...inputs });
           fixture.componentInstance.position.subscribe((position) => said.push(position));
+          refused = 0;
+          fixture.componentInstance.startRefused.subscribe(() => refused++);
           const player = made(media);
           if (player instanceof FakeYouTubeFrame) {
             player.load({ duration: 120 });
@@ -155,14 +158,22 @@ describe('HwVideoPlayerComponent', () => {
         it('goes to another place when told, and plays only when told to play', () => {
           watch({ startAt: 65 });
           const player = fixture.componentInstance;
-          player.openAt(80);
+          expect(player.openAt(80)).toBeTrue();
           expect(player.adapter()!.currentTime).toBe(80);
           expect(player.adapter()!.state).toBe('unstarted');
-          player.openAt(500);
+          expect(player.openAt(500)).toBeFalse();
           expect(player.adapter()!.currentTime).toBe(80);
           player.playFrom(20);
           expect(player.adapter()!.currentTime).toBe(20);
           expect(player.adapter()!.state).toBe('playing');
+        });
+
+        it('says when the place to open at is past the end, and only then', () => {
+          watch({ startAt: 65 });
+          expect(refused).toBe(0);
+          watch({ startAt: 500 });
+          expect(refused).toBe(1);
+          expect(fixture.componentInstance.adapter()!.currentTime).toBe(0);
         });
 
         it('lets go of a part that repeats only to go outside it', () => {

@@ -80,6 +80,8 @@ export class HwVideoPlayerComponent implements OnDestroy, TranscriptPlayer {
   readonly live = input(false, { transform: booleanAttribute });
   /** The second to open at, for somebody who had started the video before. Read when the video is ready. */
   readonly startAt = input(0, { transform: numberAttribute });
+  /** `startAt` is past the video's end, so the video is at its start. The page may have another place for it, and call `openAt()`. */
+  readonly startRefused = output<void>();
   /**
    * How far the viewer has got: about every 15 seconds while it plays, when it
    * pauses or ends, and on leaving. Only with the player's own controls. Whoever
@@ -274,15 +276,17 @@ export class HwVideoPlayerComponent implements OnDestroy, TranscriptPlayer {
 
   /**
    * Goes to `seconds`, where a video that hasn't played yet waits for somebody to
-   * press Play. Does nothing before the video is ready, which opens at `startAt`,
-   * or for a time past its end.
+   * press Play. Does nothing, and answers false, before the video is ready, which
+   * opens at `startAt`, or for a time past its end.
    */
-  openAt(seconds: number): void {
+  openAt(seconds: number): boolean {
     const adapter = this.adapter();
-    if (adapter?.ready && (adapter.duration <= 0 || seconds < adapter.duration)) {
-      this.leaveLoopFor(seconds);
-      adapter.openAt(seconds);
+    if (!adapter?.ready || (adapter.duration > 0 && seconds >= adapter.duration)) {
+      return false;
     }
+    this.leaveLoopFor(seconds);
+    adapter.openAt(seconds);
+    return true;
   }
 
   /** A part that repeats would pull the video straight back from anywhere outside it. */
@@ -320,8 +324,8 @@ export class HwVideoPlayerComponent implements OnDestroy, TranscriptPlayer {
     if (adapter.ready && !this.opened) {
       this.opened = true;
       const startAt = this.startAt();
-      if (startAt > 0) {
-        this.openAt(startAt);
+      if (startAt > 0 && !this.openAt(startAt)) {
+        this.zone.run(() => this.startRefused.emit());
       }
     }
     const playing = adapter.state === 'playing';

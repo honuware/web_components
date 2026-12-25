@@ -195,14 +195,14 @@ Give `hw-video-list` the page a card opens (`watchPage`, default `/videos`), `hw
 - `hw-video-continue` is a row of the videos somebody started and hasn't finished. It shows nothing when there are none.
 - `hw-video-saved` is the **Saved** page: saved videos, and saved views that open `libraryPage` with their stack and search.
 - `hw-video-watch` with `signedIn` keeps how far somebody got (about every 15 seconds, on pause and on leaving), opens where they left off with **Start over**, and has **Save**, **Mark as watched** and **Next in** a tag's order. Pass the `tag` query parameter a card's link carries as `tagId`, so that **Next in** follows the tag whose group they came from. Signed out, or from a share link, none of that shows and nothing about the viewer is sent. The position is sent as the tab closes too, but a browser may drop a request made then.
-- `hw-video-player` has `startAt` (seconds), `seekTo()`, `openAt()` and `playFrom()`, and a `position` output, for a page of your own.
+- `hw-video-player` has `startAt` (seconds), `seekTo()`, `openAt()` and `playFrom()`, and the outputs `position` and `startRefused` (`startAt` is past the end), for a page of your own.
 
 #### What is said in the videos
 
 For a server with honuware's transcript routes (`34d40e1` or later).
 
 - `hw-video-watch` shows a video's transcript beside the player, or under it where the two don't fit side by side. It follows the video, a click on a line plays from there, and it has a search of its own. When somebody scrolls it, it stops following until they press **Follow the video**. It is never in front of any part of the player. A video without a transcript looks as it did, and so does one opened from a share link, for which the server doesn't give it.
-- `hw-video-watch` takes `startAt`, the second to open at, as a number or as an address has it. Give it the address's `t`, so that `/videos/7?t=65` opens video 7 at 1:05. It comes before where somebody left off, and a new `t` moves the video that is showing.
+- `hw-video-watch` takes `startAt`, the second to open at, as a number or as an address has it. Give it the address's `t`, so that `/videos/7?t=65` opens video 7 at 1:05. It comes before where somebody left off, and a new `t` moves the video that is showing. One past the video's end counts as none.
 - `hw-video-library` with `searchTranscripts` also looks for a search in what is said, and lists the lines above the videos. Each is a link to the watch page with its second in `t`, so set `startAt` there first.
 - `hw-video-transcript-search` is that list by itself, for a `search` somebody has finished typing: the server counts the searches that find nothing.
 - `hw-transcript-panel` is the panel by itself, for a page of your own: give it `lines`, `language` and a `player`, which is a `hw-video-player` or anything with an `adapter` and a `playFrom()`. Place it beside the player, never over it: YouTube doesn't allow that.

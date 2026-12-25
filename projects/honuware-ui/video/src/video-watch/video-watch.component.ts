@@ -44,7 +44,7 @@ export class HwVideoWatchComponent {
   /**
    * The second to open at, a number or the text of one as an address gives it in
    * `t`. It comes before where they left off, and a new one moves the video that
-   * is showing. Anything else is as none.
+   * is showing. Anything else, and a time past the video's end, is as none.
    */
   readonly startAt = input<number | string | null | undefined>(null);
   /** The site's page for one video, which **Next in** links to with the video's ID after it. */
@@ -61,6 +61,8 @@ export class HwVideoWatchComponent {
   protected readonly personal = computed(() => this.signedIn() && !this.shareToken());
   /** The second the video opened at, when that isn't the start. */
   protected readonly resumedAt = signal<number | null>(null);
+  /** The second where they left off, also when `startAt` comes before it. */
+  private leftAt: number | null = null;
   protected readonly resumedText = computed(() => formatVideoTime(this.resumedAt() ?? 0));
   /** The second that `startAt` asks for. */
   private readonly askedSecond = computed(() => {
@@ -94,6 +96,7 @@ export class HwVideoWatchComponent {
       this.video.set(null);
       this.problem.set(null);
       this.resumedAt.set(null);
+      this.leftAt = null;
       this.transcript.set(null);
       this.next.set([]);
       this.status.set('');
@@ -127,8 +130,11 @@ export class HwVideoWatchComponent {
       showing = asked;
       if (same && second !== null) {
         untracked(() => {
-          this.resumedAt.set(null);
-          this.player()?.openAt(second);
+          const player = this.player();
+          // One that isn't ready opens there once it is, or says that it can't.
+          if (!player?.adapter()?.ready || player.openAt(second)) {
+            this.resumedAt.set(null);
+          }
         });
       }
     });
@@ -153,7 +159,8 @@ export class HwVideoWatchComponent {
     this.saved.set(!!video.saved);
     this.watched.set(!!video.finished);
     // One they finished opens at the start, and one opened at a moment opens there.
-    this.resumedAt.set(this.askedSecond() === null && !video.finished && (video.position_ms ?? 0) >= 1000 ? Math.floor(video.position_ms! / 1000) : null);
+    this.leftAt = !video.finished && (video.position_ms ?? 0) >= 1000 ? Math.floor(video.position_ms! / 1000) : null;
+    this.resumedAt.set(this.askedSecond() === null ? this.leftAt : null);
     const tagId = Number(untracked(this.tagId)) || null;
     const asked = this.access.listNextVideos(video.id, tagId).subscribe({
       next: (items) => this.next.set(items.flatMap(({ tag, video: after }) => (after ? [{ tag, video: after }] : []))),
@@ -161,6 +168,12 @@ export class HwVideoWatchComponent {
       error: () => this.next.set([]),
     });
     onCleanup(() => asked.unsubscribe());
+  }
+
+  /** The second it was to open at is past the end, as in a link from before the video was cut shorter. */
+  protected onStartRefused(): void {
+    const canResume = this.leftAt !== null && !!this.player()?.openAt(this.leftAt);
+    this.resumedAt.set(canResume ? this.leftAt : null);
   }
 
   /** Keeps how far they got. A failure is nobody's business while the video plays. */
