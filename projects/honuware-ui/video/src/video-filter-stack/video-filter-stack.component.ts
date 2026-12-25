@@ -20,7 +20,7 @@ export type VideoStackSuggest = (
   left: VideoStackLevel[], kind: VideoLibraryKind, text: string, limit: number,
 ) => Observable<VideoLibrarySuggestions>;
 
-const KINDS: readonly VideoStackKind[] = ['instructor', 'category', 'tag', 'new', 'unwatched'];
+const KINDS: readonly VideoStackKind[] = ['instructor', 'category', 'tag', 'new', 'unwatched', 'saved'];
 
 interface ShownFilter {
   filter: VideoStackFilter;
@@ -48,8 +48,10 @@ interface ShownFilter {
 export class HwVideoFilterStackComponent {
   readonly filters = input<readonly VideoStackFilter[]>([]);
   readonly suggest = input.required<VideoStackSuggest>();
-  /** Haven't Watched is offered only to someone signed in. */
+  /** Haven't Watched and Saved are offered only to someone signed in. */
   readonly signedIn = input(false, { transform: booleanAttribute });
+  /** Offers Saved to someone signed in. Off for a list whose videos don't say whether they're saved. */
+  readonly offerSaved = input(true, { transform: booleanAttribute });
   /** Shows **Date** as the last filter. Off for a list that has no dates to pick. */
   readonly showDate = input(true, { transform: booleanAttribute });
   readonly filtersChange = output<VideoStackFilter[]>();
@@ -157,7 +159,8 @@ export class HwVideoFilterStackComponent {
     const filters = this.filters();
     const levels = filters.map(levelOf);
     const candidates = KINDS.filter((kind) =>
-      (kind === 'tag' || !filters.some((filter) => filter.kind === kind)) && (kind !== 'unwatched' || this.signedIn()));
+      (kind === 'tag' || !filters.some((filter) => filter.kind === kind))
+      && (kind !== 'unwatched' || this.signedIn()) && (kind !== 'saved' || (this.signedIn() && this.offerSaved())));
     this.offering = forkJoin(candidates.map((kind) => (isGroupingKind(kind)
       ? this.suggest()(levels, kind, '', 1).pipe(take(1), map(({ total }) => total > 0), catchError(() => of(false)))
       : of(true)))).subscribe((offers) => {

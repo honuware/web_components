@@ -4,8 +4,8 @@ import { VideoLibraryGroup, VideoLibraryKind, VideoLibrarySuggestions, VideoName
 // a list of videos already on the page (the manage list filters that way; the
 // videos page asks the server, which knows what the viewer may watch).
 
-/** A filter's kind. `new` and `unwatched` narrow and take no choices. */
-export type VideoStackKind = VideoLibraryKind | 'new' | 'unwatched';
+/** A filter's kind. `new`, `unwatched` and `saved` narrow and take no choices. */
+export type VideoStackKind = VideoLibraryKind | 'new' | 'unwatched' | 'saved';
 
 export interface VideoStackLevel {
   kind: VideoStackKind;
@@ -19,6 +19,7 @@ export const VIDEO_STACK_LABELS: Readonly<Record<VideoStackKind, string>> = {
   tag: 'Tag',
   new: 'New Videos',
   unwatched: "Haven't Watched",
+  saved: 'Saved',
 };
 
 /** The server's limits. */
@@ -33,10 +34,10 @@ export function isGroupingKind(kind: string): kind is VideoLibraryKind {
 
 /**
  * Reads a stack from an address. Whatever isn't a filter or an ID is left out,
- * as are a second Instructor, Category, New Videos or Haven't Watched, a choice
- * given twice in one filter and anything past the limits, so an address somebody
- * typed can't make a question the server refuses. Two Tag filters may share a
- * choice, as they may on the page.
+ * as are a second filter of any kind but Tag, a choice given twice in one filter
+ * and anything past the limits, so an address somebody typed can't make a
+ * question the server refuses. Two Tag filters may share a choice, as they may on
+ * the page.
  */
 export function parseVideoStack(text: string | null | undefined): VideoStackLevel[] {
   const levels: VideoStackLevel[] = [];
@@ -149,6 +150,8 @@ export function filterVideosByStack<T extends VideoSummary>(
         return isNewVideo(video, newDays, now);
       case 'unwatched':
         return !video.finished;
+      case 'saved':
+        return !!video.saved;
       default:
         return level.ids.length === 0 || videoChoices(video, level.kind).some(({ id }) => level.ids.includes(id));
     }

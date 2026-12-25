@@ -17,19 +17,20 @@ const HANDSTAND = { id: 7, name: 'Handstand' };
 const BEGINNER = { id: 8, name: 'Beginner Handstand Progression' };
 
 const VIDEOS = [
-  video(1, { instructors: [JENN], category: ROPE, tags: [HANDSTAND, BEGINNER], added_at: (NOW - DAY) * 1000 }),
+  video(1, { instructors: [JENN], category: ROPE, tags: [HANDSTAND, BEGINNER], added_at: (NOW - DAY) * 1000, saved: true }),
   video(2, { instructors: [JENN, PJ], category: FABRIC, tags: [HANDSTAND], added_at: (NOW - 30 * DAY) * 1000, finished: true }),
-  video(3, { instructors: [PJ], category: ROPE, tags: [], added_at: null }),
+  video(3, { instructors: [PJ], category: ROPE, tags: [], added_at: null, saved: true }),
   video(4),
 ];
 
 describe('the video stack', () => {
   it('is read from text and written back the same', () => {
-    const text = 'instructor:3,4;category:1,2;tag:7;tag;new;unwatched';
+    const text = 'instructor:3,4;tag:7;tag;new;unwatched;saved';
     const levels = parseVideoStack(text);
-    expect(levels.map((level) => level.kind)).toEqual(['instructor', 'category', 'tag', 'tag', 'new', 'unwatched']);
+    expect(levels.map((level) => level.kind)).toEqual(['instructor', 'tag', 'tag', 'new', 'unwatched', 'saved']);
     expect(levels[0].ids).toEqual([3, 4]);
-    expect(levels[3].ids).toEqual([]);
+    expect(levels[2].ids).toEqual([]);
+    expect(levels[5].ids).toEqual([]);
     expect(formatVideoStack(levels)).toBe(text);
     expect(parseVideoStack('')).toEqual([]);
     expect(parseVideoStack(null)).toEqual([]);
@@ -38,6 +39,7 @@ describe('the video stack', () => {
   it('leaves out what is no filter, no ID, a repeat, or past the limits', () => {
     expect(formatVideoStack(parseVideoStack('colour:1;tag:x,7,0,-2,7,1.5;instructor:3;instructor:4;new:9;new;;tag:7')))
       .toBe('tag:7;instructor:3;new;tag:7');
+    expect(formatVideoStack(parseVideoStack('saved:9;tag;saved;tag'))).toBe('saved;tag;tag');
     expect(parseVideoStack('tag;tag;tag;tag;tag;tag;tag;tag').length).toBe(6);
     const many = Array.from({ length: 30 }, (_, index) => index + 1).join(',');
     expect(parseVideoStack(`tag:${many}`)[0].ids.length).toBe(20);
@@ -61,6 +63,9 @@ describe('the video stack', () => {
     expect(ids('category')).toEqual([1, 2, 3, 4]);
     expect(ids('new')).toEqual([1]);
     expect(ids('unwatched')).toEqual([1, 3, 4]);
+    expect(ids('saved')).toEqual([1, 3]);
+    expect(ids('saved;instructor:3')).toEqual([1]);
+    expect(ids('category:1;saved;new')).toEqual([1]);
   });
 
   it('counts a video as new for the days it is given', () => {

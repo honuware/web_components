@@ -782,8 +782,8 @@ export class MockVideoAccess implements VideoAccess {
     const levels: VideoStackLevel[] = [];
     for (const part of text ? text.split(';') : []) {
       const [kind, idText] = part.split(':', 2);
-      if (!isGroupingKind(kind) && kind !== 'new' && kind !== 'unwatched') {
-        return refused('stack', `A filter is instructor, category, tag, new or unwatched, and "${kind.slice(0, 20)}" is none of them.`);
+      if (!isGroupingKind(kind) && kind !== 'new' && kind !== 'unwatched' && kind !== 'saved') {
+        return refused('stack', `A filter is instructor, category, tag, new, unwatched or saved, and "${kind.slice(0, 20)}" is none of them.`);
       }
       const ids = idText === undefined ? [] : idText.split(',');
       const wrong = ids.find((id) => !/^\d{1,15}$/.test(id));
@@ -829,6 +829,9 @@ export class MockVideoAccess implements VideoAccess {
           case 'unwatched':
             // Signed out, nobody is known to have finished anything.
             return this.viewerPersonId === null || !this.watches.get(video.id)?.finished;
+          case 'saved':
+            // Signed out, nobody is known to have saved anything.
+            return this.viewerPersonId === null || this.savedIds.includes(video.id);
           default:
             return videoChoices(video, level.kind).some(({ id }) => level.ids.includes(id));
         }
