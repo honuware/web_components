@@ -25,11 +25,17 @@ import {
   VideoSummary,
   VideoTag,
   VideoTagVideos,
+  VideoTranscript,
+  VideoTranscriptLine,
+  VideoTranscriptMatch,
+  VideoTranscriptMatches,
   WatchableVideo,
 } from '@honuware/ui/access';
-import { isGroupingKind, isNewVideo, parseVideoUrl, suggestFromVideos, videoChoices } from '@honuware/ui/video';
+import { hasSpokenWords, isGroupingKind, isNewVideo, parseVideoUrl, suggestFromVideos, videoChoices } from '@honuware/ui/video';
 import type { VideoStackLevel } from '@honuware/ui/video';
 
+/** How many lines a search sends, as the server does unless its app says otherwise. */
+const TRANSCRIPT_SEARCH_LIMIT = 20;
 const MICROSECONDS_PER_DAY = 24 * 60 * 60 * 1_000_000;
 
 export interface MockVideoAccessOptions {
@@ -41,6 +47,8 @@ export interface MockVideoAccessOptions {
   isManager?: boolean;
   /** Each video's chapters, by its ID. */
   chapters?: Readonly<Record<number, Partial<VideoChapter>[]>>;
+  /** What is said in each video, in English, by the video's ID. A line without an end lasts 3 seconds. */
+  transcripts?: Readonly<Record<number, (Pick<VideoTranscriptLine, 'start_ms' | 'text'> & Partial<VideoTranscriptLine>)[]>>;
   /** By default the five the server starts with. */
   chapterKinds?: VideoChapterKind[];
   /**
@@ -97,6 +105,8 @@ export class MockVideoAccess implements VideoAccess {
   /** The videos the viewer saved, the latest first. */
   savedIds: number[] = [];
   views: VideoSavedView[] = [];
+  /** What is said in each video, by its ID. */
+  readonly transcripts = new Map<number, VideoTranscriptLine[]>();
   viewerPersonId: number | null;
   newVideoDays: number;
 
@@ -117,6 +127,9 @@ export class MockVideoAccess implements VideoAccess {
     for (const [videoId, chapters] of Object.entries(options.chapters ?? {})) {
       this.chapters.set(Number(videoId), chapters.map(
         ({ start_ms = 0, title = 'Chapter', kind_id = null }) => ({ start_ms, title, kind_id })));
+    }
+    for (const [videoId, lines] of Object.entries(options.transcripts ?? {})) {
+      this.transcripts.set(Number(videoId), lines.map((line) => ({ end_ms: line.start_ms + 3000, ...line })));
     }
     this.viewerPersonId = options.viewerPersonId === undefined ? 1 : options.viewerPersonId;
     this.newVideoDays = options.newVideoDays ?? 5;
@@ -221,6 +234,7 @@ export class MockVideoAccess implements VideoAccess {
         order.splice(0, order.length, ...order.filter((id) => id !== videoId));
       }
       this.watches.delete(videoId);
+      this.transcripts.delete(videoId);
       this.savedIds = this.savedIds.filter((id) => id !== videoId);
       return of(void 0);
     });
@@ -301,6 +315,36 @@ export class MockVideoAccess implements VideoAccess {
 
   listVideoChapterKinds(): Observable<VideoChapterKind[]> {
     return this.answer(() => of(this.chapterKinds.map((kind) => ({ ...kind }))));
+  }
+
+  getVideoTranscript(videoId: number): Observable<VideoTranscript> {
+    return this.answer(() => {
+      const video = this.find(videoId);
+      if (!video || !(this.isManager || (video.status === 'ready' && this.canWatch(video)))) {
+        return notFound();
+      }
+      const lines = (this.transcripts.get(videoId) ?? []).map((line) => ({ ...line }));
+      return of({ video_id: videoId, language: lines.length > 0 ? 'en' : null, lines });
+    });
+  }
+
+  searchVideoTranscripts(text: string): Observable<VideoTranscriptMatches> {
+    return this.answer(() => {
+      if (Array.from(text.trim()).length > 100) {
+        return refused('q', 'Search for 100 characters at most.');
+      }
+      if (!/[\p{L}\p{N}]/u.test(text)) {
+        return refused('q', 'Type a word to look for.');
+      }
+      const found: { place: number; match: VideoTranscriptMatch }[] = [];
+      for (const video of [...this.listed()].sort((a, b) => (b.added_at ?? 0) - (a.added_at ?? 0) || b.id - a.id)) {
+        (this.transcripts.get(video.id) ?? []).filter((line) => hasSpokenWords(line.text, text))
+          .forEach((line, place) => found.push({ place, match: { ...line, language: 'en', video: this.summaryOf(video) } }));
+      }
+      // Each video's first line before any video's second.
+      found.sort((a, b) => a.place - b.place);
+      return of({ items: found.slice(0, TRANSCRIPT_SEARCH_LIMIT).map(({ match }) => match), total: found.length });
+    });
   }
 
   // --- Finding videos ---

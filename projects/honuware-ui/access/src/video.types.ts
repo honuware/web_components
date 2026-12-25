@@ -71,6 +71,33 @@ export interface VideoChapter {
   icon: string | null;
 }
 
+/** Something said in a video, and when. Lines may overlap, as a voice-over's do. */
+export interface VideoTranscriptLine {
+  start_ms: number;
+  end_ms: number;
+  text: string;
+}
+
+/** What is said in a video, in order. */
+export interface VideoTranscript {
+  video_id: number;
+  /** A tag such as `en` or `pt-BR`; null when there are no lines. */
+  language: string | null;
+  lines: VideoTranscriptLine[];
+}
+
+/** A line that a search found, with its video. */
+export interface VideoTranscriptMatch extends VideoTranscriptLine {
+  language: string;
+  video: VideoSummary;
+}
+
+export interface VideoTranscriptMatches {
+  items: VideoTranscriptMatch[];
+  /** How many lines there are altogether, those past the server's limit included. */
+  total: number;
+}
+
 /** A chapter to save. */
 export type VideoChapterInput = Pick<VideoChapter, 'start_ms' | 'title' | 'kind_id'>;
 

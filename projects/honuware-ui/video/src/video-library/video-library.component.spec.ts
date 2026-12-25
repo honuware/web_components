@@ -945,6 +945,25 @@ describe('HwVideoLibraryComponent', () => {
     expect(added()).toContain(day(28));
   });
 
+  it('lists where the search is said above the videos, on a site that asks for it', async () => {
+    const transcripts = { 1: [{ start_ms: 65_000, text: 'Point your toes.' }] };
+    await start('/?q=toes', { searchTranscripts: true, watchPage: '/watch' }, { transcripts });
+    const spoken = page.querySelector('hw-video-transcript-search')!;
+    expect(spoken.querySelector('a')!.getAttribute('href')).toBe('/watch/1?t=65');
+    expect(spoken.compareDocumentPosition(page.querySelector('.video-library__count')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(spoken.textContent).not.toContain('filters');
+    await addFilter('Instructor', 'Jenn Bruyer');
+    expect(page.querySelector('hw-video-transcript-search')!.textContent).toContain("The filters don't narrow these.");
+    await router.navigateByUrl('/');
+    await settle();
+    expect(page.querySelector('hw-video-transcript-search')).toBeNull();
+  });
+
+  it('asks nothing of what is said without being told to', async () => {
+    await start('/?q=toes');
+    expect(page.querySelector('hw-video-transcript-search')).toBeNull();
+  });
+
   for (const width of [320, 768, 2560]) {
     it(`fits a ${width} px page with nothing scrolling sideways, groups open and filters wrapped`, async () => {
       await start('/?stack=instructor:3,4;category:1,2;tag&open=3_3.1_4', { signedIn: true });

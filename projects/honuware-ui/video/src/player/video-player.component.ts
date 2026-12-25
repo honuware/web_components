@@ -20,6 +20,7 @@ import { PlaybackDescriptor, VideoChapter } from '@honuware/ui/access';
 
 import { HwVideoChaptersComponent } from '../chapters/video-chapters.component';
 import { HwVideoPracticeControlsComponent } from '../practice-controls/practice-controls.component';
+import { TranscriptPlayer } from '../transcript-panel/transcript-panel.component';
 import { formatVideoTime } from '../video-time';
 import { isYouTubeVideoId, parseVideoUrl, youtubeEmbedUrl } from '../video-url';
 import { Html5PlayerAdapter } from './html5-player-adapter';
@@ -55,7 +56,7 @@ const ARROW_KEY_SECONDS = 5;
   styleUrls: ['./video-player.component.scss'],
   host: { '(document:fullscreenchange)': 'readFullScreen()' },
 })
-export class HwVideoPlayerComponent implements OnDestroy {
+export class HwVideoPlayerComponent implements OnDestroy, TranscriptPlayer {
   readonly playback = input.required<PlaybackDescriptor | null>();
   /** What the video is called, for people using a screen reader. */
   readonly title = input('Video');
@@ -79,6 +80,8 @@ export class HwVideoPlayerComponent implements OnDestroy {
   readonly live = input(false, { transform: booleanAttribute });
   /** The second to open at, for somebody who had started the video before. Read when the video is ready. */
   readonly startAt = input(0, { transform: numberAttribute });
+  /** `startAt` is past the video's end, so the video is at its start. The page may have another place for it, and call `openAt()`. */
+  readonly startRefused = output<void>();
   /**
    * How far the viewer has got: about every 15 seconds while it plays, when it
    * pauses or ends, and on leaving. Only with the player's own controls. Whoever
@@ -264,6 +267,37 @@ export class HwVideoPlayerComponent implements OnDestroy {
     this.seek(seconds);
   }
 
+  /** Goes to `seconds` and plays, as a click on a line of the transcript does. */
+  playFrom(seconds: number): void {
+    this.leaveLoopFor(seconds);
+    this.seek(seconds);
+    this.adapter()?.play();
+  }
+
+  /**
+   * Goes to `seconds`, where a video that hasn't played yet waits for somebody to
+   * press Play. Does nothing, and answers false, before the video is ready, which
+   * opens at `startAt`, or for a time past its end.
+   */
+  openAt(seconds: number): boolean {
+    const adapter = this.adapter();
+    if (!adapter?.ready || (adapter.duration > 0 && seconds >= adapter.duration)) {
+      return false;
+    }
+    this.leaveLoopFor(seconds);
+    adapter.openAt(seconds);
+    return true;
+  }
+
+  /** A part that repeats would pull the video straight back from anywhere outside it. */
+  private leaveLoopFor(seconds: number): void {
+    const loop = this.practice();
+    const end = loop?.loopEnd() ?? null;
+    if (loop?.looping() && (seconds < (loop.loopStart() ?? 0) || (end !== null && seconds >= end))) {
+      loop.stopLooping();
+    }
+  }
+
   ngOnDestroy(): void {
     // Leaving the page. The outputs are still alive here, which they aren't when the video is taken away after.
     this.report(this.adapter(), true);
@@ -290,8 +324,8 @@ export class HwVideoPlayerComponent implements OnDestroy {
     if (adapter.ready && !this.opened) {
       this.opened = true;
       const startAt = this.startAt();
-      if (startAt > 0 && (adapter.duration <= 0 || startAt < adapter.duration)) {
-        adapter.openAt(startAt);
+      if (startAt > 0 && !this.openAt(startAt)) {
+        this.zone.run(() => this.startRefused.emit());
       }
     }
     const playing = adapter.state === 'playing';

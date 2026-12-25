@@ -10,6 +10,29 @@
   gap: 16px;
 }
 
+// Without a transcript the page is laid out as if this weren't there.
+.video-watch__stage {
+  display: contents;
+}
+
+// The two side by side, sharing the row 2 to 1, and one under the other where they
+// don't both fit. They wrap rather than ask a container how wide it is: a
+// container would hold the player's full screen inside it on an iPhone.
+.video-watch__stage--transcript {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+
+  hw-video-player {
+    flex: 2 1 min(100%, 560px);
+  }
+
+  hw-transcript-panel {
+    flex: 1 1 min(100%, 280px);
+  }
+}
+
 .video-watch__title {
   margin: 0;
   overflow-wrap: anywhere;

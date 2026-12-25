@@ -2,8 +2,9 @@
  * @honuware/ui/video — the video catalog's components (depends on foundation,
  * access and controls), for a site whose server has opted into honuware's video
  * routes. Watching: hw-video-player (with
- * hw-video-practice-controls and hw-video-chapters in it), hw-video-list and hw-video-watch.
- * Finding: hw-video-library, with hw-video-filter-stack, hw-video-filter and hw-video-card in it.
+ * hw-video-practice-controls and hw-video-chapters in it), hw-transcript-panel, hw-video-list and hw-video-watch.
+ * Finding: hw-video-library, with hw-video-filter-stack, hw-video-filter and hw-video-card in it,
+ * and hw-video-transcript-search for what is said in the videos.
  * Managing: hw-video-manage, with its form, chapter editor and share dialog, hw-video-categories and hw-video-tags. Selectors use the
  * `hw-` prefix.
  */
@@ -20,6 +21,8 @@ export { HwVideoPracticeControlsComponent } from './practice-controls/practice-c
 export type { VideoPartLoop } from './practice-controls/practice-controls.component';
 export { HwVideoChaptersComponent } from './chapters/video-chapters.component';
 export { HwVideoChapterEditorComponent } from './chapter-editor/video-chapter-editor.component';
+export { HwTranscriptPanelComponent } from './transcript-panel/transcript-panel.component';
+export type { TranscriptPlayer } from './transcript-panel/transcript-panel.component';
 export { STANDARD_PLAYBACK_RATES } from './player/video-player-adapter';
 export type { VideoPlayerAdapter, VideoPlayerEvent, VideoPlayerState } from './player/video-player-adapter';
 export { YouTubePlayerAdapter, controllableYouTubeUrl } from './player/youtube-player-adapter';
@@ -29,6 +32,8 @@ export type { VideoMedia, YouTubeFrame } from './player/video-media';
 
 export { VIDEO_URL_HELP, isYouTubeVideoId, parseVideoUrl, youtubeEmbedUrl } from './video-url';
 export type { VideoEmbed, VideoPlaybackOptions } from './video-url';
+export { hasSpokenWords, markSpokenWords } from './spoken-words';
+export type { SpokenPart } from './spoken-words';
 export { formatVideoTime } from './video-time';
 export {
   MAX_STACK_CHOICES, MAX_STACK_LEVELS, VIDEO_STACK_LABELS, dropUnmatchedChoices, filterVideosByStack, formatVideoStack, isGroupingKind,
@@ -41,6 +46,7 @@ export type { VideoFilterSuggest } from './video-filter/video-filter.component';
 export { HwVideoFilterStackComponent } from './video-filter-stack/video-filter-stack.component';
 export type { VideoStackFilter, VideoStackSuggest } from './video-filter-stack/video-filter-stack.component';
 export { HwVideoLibraryComponent } from './video-library/video-library.component';
+export { HwVideoTranscriptSearchComponent } from './video-transcript-search/video-transcript-search.component';
 export { HwVideoCategoriesComponent } from './video-categories/video-categories.component';
 export { HwVideoTagsComponent } from './video-tags/video-tags.component';
 export { HwVideoContinueComponent } from './video-continue/video-continue.component';

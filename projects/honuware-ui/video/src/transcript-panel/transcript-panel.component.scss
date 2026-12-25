@@ -1,0 +1,143 @@
+@use '../controls' as controls;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.transcript {
+  // What is hidden for the eye only stays in here, and can't make the page longer.
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  // Tall enough for a few lines on a phone held sideways.
+  max-height: max(18rem, min(75vh, 48rem));
+  padding: 12px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-card, 8px);
+  background: var(--theme-surface, #ffffff);
+  color: var(--theme-text, #1f2937);
+
+  // Under the player, where there's more of the page to come.
+  @media (max-width: 900px) {
+    max-height: max(18rem, min(55vh, 28rem));
+  }
+}
+
+// As tall without the button as with it, or the lines would move when it comes.
+.transcript__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.transcript__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.transcript__search {
+  box-sizing: border-box;
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--theme-border, #d1d5db);
+  border-radius: var(--radius-control, 6px);
+  background: var(--theme-surface, #ffffff);
+  color: inherit;
+  font: inherit;
+}
+
+.transcript__count {
+  margin: 0;
+  color: var(--theme-text-muted, #4b5563);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.transcript__hint {
+  @include controls.visually-hidden;
+}
+
+.transcript__scroller {
+  // The lines' places are measured from here.
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  // The browser would move it too when lines come or wrap elsewhere.
+  overflow-anchor: none;
+}
+
+.transcript__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transcript__line {
+  box-sizing: border-box;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 8px;
+  border: 0;
+  // A bar marks the line being said, so it doesn't rest on colour. It isn't bold
+  // too: that would break the line elsewhere and move those under it.
+  border-left: 4px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--theme-surface-tint, #f3f4f6);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary, #3f51b5);
+    // Inside, or the list would cut it off.
+    outline-offset: -2px;
+  }
+
+  &[aria-current] {
+    border-left-color: var(--theme-primary, #3f51b5);
+    background: var(--theme-surface-tint, #f3f4f6);
+  }
+
+  &[aria-disabled] {
+    cursor: default;
+  }
+}
+
+.transcript__time {
+  flex: none;
+  color: var(--theme-text-muted, #4b5563);
+  font-variant-numeric: tabular-nums;
+}
+
+.transcript__text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  mark {
+    @include controls.found-word;
+  }
+}
+
+.transcript__back {
+  @include controls.control-button;
+  flex: none;
+}

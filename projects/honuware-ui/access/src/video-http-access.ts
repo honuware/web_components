@@ -27,6 +27,8 @@ import {
   VideoSummary,
   VideoTag,
   VideoTagVideos,
+  VideoTranscript,
+  VideoTranscriptMatches,
   WatchableVideo,
 } from './video.types';
 
@@ -97,6 +99,14 @@ export class VideoHttpAccess implements VideoAccess {
     return this.http
       .get<{ items: VideoChapterKind[] }>(`${this.base}/video_chapter_kinds`, { withCredentials: true })
       .pipe(map((answer) => answer.items));
+  }
+
+  getVideoTranscript(videoId: number): Observable<VideoTranscript> {
+    return this.get<VideoTranscript>('video_transcript', { video_id: videoId });
+  }
+
+  searchVideoTranscripts(text: string): Observable<VideoTranscriptMatches> {
+    return this.get<VideoTranscriptMatches>('video_transcript_search', { q: text });
   }
 
   listVideoLibraryGroups(query: VideoLibraryQuery): Observable<VideoLibraryGroups> {

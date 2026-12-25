@@ -56,6 +56,47 @@ describe('MockVideoAccess', () => {
     expect(refusalOf(access.getVideo(2))).toEqual(refusalOf(access.getVideo(99)));
   });
 
+  it("answers a video's transcript only to somebody who may watch it", () => {
+    const access = new MockVideoAccess({
+      videos: [{ id: 1 }, { id: 2 }, { id: 3, visibility: 'private' }],
+      transcripts: { 1: [{ start_ms: 0, text: 'Hello.' }, { start_ms: 4000, end_ms: 9000, text: 'Point your toes.' }], 3: [{ start_ms: 0, text: 'Secret.' }] },
+    });
+    expect(valueOf(access.getVideoTranscript(1))).toEqual({
+      video_id: 1, language: 'en',
+      lines: [{ start_ms: 0, end_ms: 3000, text: 'Hello.' }, { start_ms: 4000, end_ms: 9000, text: 'Point your toes.' }],
+    });
+    expect(valueOf(access.getVideoTranscript(2))).toEqual({ video_id: 2, language: null, lines: [] });
+    expect(refusalOf(access.getVideoTranscript(3))).toEqual(refusalOf(access.getVideoTranscript(99)));
+    expect(refusalOf(access.getVideoTranscript(3)).status).toBe(404);
+    access.deleteVideo(1).subscribe();
+    expect(access.transcripts.has(1)).toBeFalse();
+  });
+
+  it("searches what is said, each video's first line before any video's second", () => {
+    const lines = (...texts: string[]) => texts.map((text, index) => ({ start_ms: index * 5000, end_ms: index * 5000 + 3000, text }));
+    const access = new MockVideoAccess({
+      videos: [
+        { id: 1, title: 'Old', added_at: 1 }, { id: 2, title: 'New', added_at: 2 },
+        { id: 3, visibility: 'private' }, { id: 4, visibility: 'link' },
+      ],
+      transcripts: { 1: lines('Point your toes.', 'Toes again.'), 2: lines('Hello.', 'Your toe.', 'Toes!'), 3: lines('Toes.'), 4: lines('Toes.') },
+    });
+    const found = valueOf(access.searchVideoTranscripts('toes'));
+    expect(found.items.map((item) => [item.video.title, item.text]))
+      .toEqual([['New', 'Your toe.'], ['Old', 'Point your toes.'], ['New', 'Toes!'], ['Old', 'Toes again.']]);
+    expect(found.total).toBe(4);
+    expect(valueOf(access.searchVideoTranscripts('elbow'))).toEqual({ items: [], total: 0 });
+
+    access.transcripts.set(1, lines(...Array.from({ length: 30 }, () => 'Toes.')));
+    const many = valueOf(access.searchVideoTranscripts('toes'));
+    expect([many.items.length, many.total]).toEqual([20, 32]);
+
+    for (const text of [' ', '?!', 'a'.repeat(101)]) {
+      const refusal = refusalOf(access.searchVideoTranscripts(text));
+      expect([refusal.status, refusal.error.field]).withContext(text).toEqual([400, 'q']);
+    }
+  });
+
   it('says how a video plays', () => {
     const access = new MockVideoAccess({
       videos: [

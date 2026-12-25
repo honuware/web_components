@@ -19,6 +19,10 @@
     (filtersChange)="onFiltersChange($event)"
   />
 
+  @if (searchTranscripts() && search()) {
+    <hw-video-transcript-search [search]="search()" [watchPage]="watchPage()" [filtered]="filters().length > 0" />
+  }
+
   @if (notice()) {
     <p class="video-library__notice" role="status">{{ notice() }}</p>
   }

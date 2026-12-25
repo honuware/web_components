@@ -49,3 +49,15 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+// A word that a search found. Not by colour alone, and in the text's own colour,
+// so it can be read on whatever it is on.
+@mixin found-word {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--theme-primary, #3f51b5);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

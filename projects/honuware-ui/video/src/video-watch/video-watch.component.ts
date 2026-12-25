@@ -4,16 +4,19 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { HONUWARE_VIDEO_ACCESS, PhotoUrlBuilder, VideoNext, VideoSummary, WatchableVideo } from '@honuware/ui/access';
+import { HONUWARE_VIDEO_ACCESS, PhotoUrlBuilder, VideoNext, VideoSummary, VideoTranscript, WatchableVideo } from '@honuware/ui/access';
 
 import { HwVideoPlayerComponent, VideoPosition } from '../player/video-player.component';
 import { posterUrlOf } from '../video-list/video-list.component';
+import { HwTranscriptPanelComponent } from '../transcript-panel/transcript-panel.component';
 import { VideoSaves } from '../video-saves';
 import { formatVideoTime } from '../video-time';
 
 /**
  * One video's page: the player, the title and the description. Give it a
- * `videoId`, or the `shareToken` from a share link.
+ * `videoId`, or the `shareToken` from a share link. A video with a transcript has
+ * it beside the player, or under it where there isn't room, except from a share
+ * link, for which the server doesn't give it.
  *
  * For somebody `signedIn` it also keeps how far they got, opens where they left
  * off with **Start over**, and has **Save**, **Mark as watched** and **Next in**
@@ -24,7 +27,7 @@ import { formatVideoTime } from '../video-time';
   selector: 'hw-video-watch',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HwVideoPlayerComponent, MatButtonModule, MatProgressSpinnerModule, RouterLink],
+  imports: [HwTranscriptPanelComponent, HwVideoPlayerComponent, MatButtonModule, MatProgressSpinnerModule, RouterLink],
   templateUrl: './video-watch.component.html',
   styleUrls: ['./video-watch.component.scss'],
 })
@@ -38,6 +41,12 @@ export class HwVideoWatchComponent {
   readonly signedIn = input(false, { transform: booleanAttribute });
   /** The tag whose group the visitor came from, as the card's link gives it in `tag`. **Next in** then follows that one. */
   readonly tagId = input<number | string | null | undefined>(null);
+  /**
+   * The second to open at, a number or the text of one as an address gives it in
+   * `t`. It comes before where they left off, and a new one moves the video that
+   * is showing. Anything else, and a time past the video's end, is as none.
+   */
+  readonly startAt = input<number | string | null | undefined>(null);
   /** The site's page for one video, which **Next in** links to with the video's ID after it. */
   readonly watchPage = input('/videos');
 
@@ -52,7 +61,17 @@ export class HwVideoWatchComponent {
   protected readonly personal = computed(() => this.signedIn() && !this.shareToken());
   /** The second the video opened at, when that isn't the start. */
   protected readonly resumedAt = signal<number | null>(null);
+  /** The second where they left off, also when `startAt` comes before it. */
+  private leftAt: number | null = null;
   protected readonly resumedText = computed(() => formatVideoTime(this.resumedAt() ?? 0));
+  /** The second that `startAt` asks for. */
+  private readonly askedSecond = computed(() => {
+    const text = String(this.startAt() ?? '');
+    return /^\d{1,6}(\.\d+)?$/.test(text) ? Number(text) : null;
+  });
+  protected readonly opensAt = computed(() => this.askedSecond() ?? this.resumedAt() ?? 0);
+  /** Null for a video that has none, or whose transcript couldn't be loaded: the page is then as it is without. */
+  protected readonly transcript = signal<VideoTranscript | null>(null);
   protected readonly saved = signal(false);
   protected readonly watched = signal(false);
   /** The next video in each tag's order that has one. */
@@ -77,6 +96,8 @@ export class HwVideoWatchComponent {
       this.video.set(null);
       this.problem.set(null);
       this.resumedAt.set(null);
+      this.leftAt = null;
+      this.transcript.set(null);
       this.next.set([]);
       this.status.set('');
       this.actionProblem.set('');
@@ -89,13 +110,46 @@ export class HwVideoWatchComponent {
       const subscription = request.subscribe({
         next: (video) => {
           this.video.set(video);
-          untracked(() => this.showPersonal(video, onCleanup));
+          untracked(() => {
+            this.showPersonal(video, onCleanup);
+            this.showTranscript(video, onCleanup);
+          });
         },
         error: (error) => this.problem.set(
           error?.status === 404 ? 'missing' : error?.status === 429 ? 'too-many-tries' : 'failed'),
       });
       onCleanup(() => subscription.unsubscribe());
     });
+
+    // A link to another moment of the video that's showing. Another video opens at its own.
+    let showing = '';
+    effect(() => {
+      const second = this.askedSecond();
+      const asked = `${this.videoId()} ${this.shareToken()}`;
+      const same = asked === showing;
+      showing = asked;
+      if (same && second !== null) {
+        untracked(() => {
+          const player = this.player();
+          // One that isn't ready opens there once it is, or says that it can't.
+          if (!player?.adapter()?.ready || player.openAt(second)) {
+            this.resumedAt.set(null);
+          }
+        });
+      }
+    });
+  }
+
+  private showTranscript(video: WatchableVideo, onCleanup: (cleanup: () => void) => void): void {
+    if (this.shareToken()) {
+      return;
+    }
+    const asked = this.access.getVideoTranscript(video.id).subscribe({
+      next: (transcript) => this.transcript.set(transcript.lines.length > 0 ? transcript : null),
+      // The page does without it, as from a server that has none.
+      error: () => this.transcript.set(null),
+    });
+    onCleanup(() => asked.unsubscribe());
   }
 
   private showPersonal(video: WatchableVideo, onCleanup: (cleanup: () => void) => void): void {
@@ -104,8 +158,9 @@ export class HwVideoWatchComponent {
     }
     this.saved.set(!!video.saved);
     this.watched.set(!!video.finished);
-    // One they finished opens at the start.
-    this.resumedAt.set(!video.finished && (video.position_ms ?? 0) >= 1000 ? Math.floor(video.position_ms! / 1000) : null);
+    // One they finished opens at the start, and one opened at a moment opens there.
+    this.leftAt = !video.finished && (video.position_ms ?? 0) >= 1000 ? Math.floor(video.position_ms! / 1000) : null;
+    this.resumedAt.set(this.askedSecond() === null ? this.leftAt : null);
     const tagId = Number(untracked(this.tagId)) || null;
     const asked = this.access.listNextVideos(video.id, tagId).subscribe({
       next: (items) => this.next.set(items.flatMap(({ tag, video: after }) => (after ? [{ tag, video: after }] : []))),
@@ -113,6 +168,12 @@ export class HwVideoWatchComponent {
       error: () => this.next.set([]),
     });
     onCleanup(() => asked.unsubscribe());
+  }
+
+  /** The second it was to open at is past the end, as in a link from before the video was cut shorter. */
+  protected onStartRefused(): void {
+    const canResume = this.leftAt !== null && !!this.player()?.openAt(this.leftAt);
+    this.resumedAt.set(canResume ? this.leftAt : null);
   }
 
   /** Keeps how far they got. A failure is nobody's business while the video plays. */
