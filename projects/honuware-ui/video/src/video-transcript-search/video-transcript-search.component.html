@@ -1,0 +1,34 @@
+@if (asked()) {
+  <section class="spoken" aria-label="Said in the videos">
+    <h2 class="spoken__title">Said in the videos</h2>
+    <!-- Always here, so that a new count is read out. -->
+    <p class="spoken__count" aria-live="polite" aria-atomic="true">{{ countText() }}</p>
+    @if (problem()) {
+      <p class="spoken__error" role="alert">{{ problem() }}</p>
+      <button type="button" class="spoken__button" (click)="tryAgain()">Try again</button>
+    }
+    @if (filtered() && lineCount() > 0) {
+      <p class="spoken__note">The filters don't narrow these.</p>
+    }
+    @if (lineCount() > 0) {
+      <ul class="spoken__lines">
+        @for (line of shown(); track $index) {
+          <li>
+            <a class="spoken__line" [routerLink]="[watchPage(), line.video.id]" [queryParams]="{ t: line.second }">
+              <!-- The spaces are for a screen reader, which reads it all as one name. -->
+              <span class="spoken__video">{{ line.video.title }}</span>&ngsp;
+              <span class="spoken__time"><span class="spoken__hidden">at </span>{{ line.time }}</span>&ngsp;
+              <span class="spoken__text" [attr.lang]="line.language || null">@for (part of line.parts; track $index) {@if (part.found) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+            </a>
+          </li>
+        }
+      </ul>
+      @if (canShowMore()) {
+        <!-- It stays when pressed, and so does the focus. -->
+        <button type="button" class="spoken__button" [attr.aria-expanded]="showAll()" (click)="showAll.set(!showAll())">
+          {{ showAll() ? 'Show fewer lines' : 'Show all ' + lineCount() + ' lines' }}
+        </button>
+      }
+    }
+  </section>
+}

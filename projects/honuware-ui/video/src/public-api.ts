@@ -3,7 +3,8 @@
  * access and controls), for a site whose server has opted into honuware's video
  * routes. Watching: hw-video-player (with
  * hw-video-practice-controls and hw-video-chapters in it), hw-transcript-panel, hw-video-list and hw-video-watch.
- * Finding: hw-video-library, with hw-video-filter-stack, hw-video-filter and hw-video-card in it.
+ * Finding: hw-video-library, with hw-video-filter-stack, hw-video-filter and hw-video-card in it,
+ * and hw-video-transcript-search for what is said in the videos.
  * Managing: hw-video-manage, with its form, chapter editor and share dialog, hw-video-categories and hw-video-tags. Selectors use the
  * `hw-` prefix.
  */
@@ -45,6 +46,7 @@ export type { VideoFilterSuggest } from './video-filter/video-filter.component';
 export { HwVideoFilterStackComponent } from './video-filter-stack/video-filter-stack.component';
 export type { VideoStackFilter, VideoStackSuggest } from './video-filter-stack/video-filter-stack.component';
 export { HwVideoLibraryComponent } from './video-library/video-library.component';
+export { HwVideoTranscriptSearchComponent } from './video-transcript-search/video-transcript-search.component';
 export { HwVideoCategoriesComponent } from './video-categories/video-categories.component';
 export { HwVideoTagsComponent } from './video-tags/video-tags.component';
 export { HwVideoContinueComponent } from './video-continue/video-continue.component';

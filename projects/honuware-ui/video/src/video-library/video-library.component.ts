@@ -12,6 +12,7 @@ import { catchError, filter, map, switchMap } from 'rxjs/operators';
 
 import { HwVideoCardComponent } from '../video-card/video-card.component';
 import { HwVideoFilterStackComponent, VideoStackFilter, VideoStackSuggest } from '../video-filter-stack/video-filter-stack.component';
+import { HwVideoTranscriptSearchComponent } from '../video-transcript-search/video-transcript-search.component';
 import {
   MAX_STACK_CHOICES, VIDEO_STACK_LABELS, VideoStackKind, VideoStackLevel, formatVideoStack, isGroupingKind, parseVideoStack,
 } from '../video-stack';
@@ -99,7 +100,7 @@ class LibraryNode {
   selector: 'hw-video-library',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HwVideoCardComponent, HwVideoFilterStackComponent, NgTemplateOutlet],
+  imports: [HwVideoCardComponent, HwVideoFilterStackComponent, HwVideoTranscriptSearchComponent, NgTemplateOutlet],
   templateUrl: './video-library.component.html',
   styleUrls: ['./video-library.component.scss'],
 })
@@ -118,6 +119,12 @@ export class HwVideoLibraryComponent implements OnInit {
   readonly newDays = input(5, { transform: numberAttribute });
   /** The studio's time zone, for the day a card was added: the app's setting, which the server's Date uses too. */
   readonly timeZone = input('UTC');
+  /**
+   * A search also looks through what is said in the videos, and lists the lines
+   * above them. For a server with honuware's transcript routes, and a watch page
+   * that gives `hw-video-watch` the address's `t` as `startAt`.
+   */
+  readonly searchTranscripts = input(false, { transform: booleanAttribute });
   /** A view was saved, with its ID. */
   readonly viewSaved = output<number>();
 
