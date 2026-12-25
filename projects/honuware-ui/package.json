@@ -30,6 +30,9 @@
     "rxjs": "^7.8.0"
   },
   "dependencies": {
+    "@zxcvbn-ts/core": "^4.3.0",
+    "@zxcvbn-ts/language-common": "^4.2.0",
+    "@zxcvbn-ts/language-en": "^4.1.2",
     "tslib": "^2.3.0"
   },
   "sideEffects": false
