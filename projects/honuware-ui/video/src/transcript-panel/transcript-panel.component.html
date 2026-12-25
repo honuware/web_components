@@ -1,0 +1,43 @@
+<section class="transcript" aria-label="Transcript">
+  <div class="transcript__head">
+    <h2 class="transcript__title">Transcript</h2>
+    @if (!following() && !searching()) {
+      <button type="button" class="transcript__back" (click)="backToVideo()">Follow the video</button>
+    }
+  </div>
+  <input
+    type="search"
+    class="transcript__search"
+    aria-label="Search the transcript"
+    placeholder="Search the transcript"
+    autocomplete="off"
+    maxlength="100"
+    [value]="search()"
+    (input)="onSearch($event.target)"
+  />
+  <!-- Always here, so that a new count is read out. -->
+  <p class="transcript__count" aria-live="polite" aria-atomic="true">{{ countText() }}</p>
+  <p class="transcript__hint" [id]="hintId">The up and down arrow keys go from line to line.</p>
+
+  <div #scroller class="transcript__scroller">
+    <ol #list class="transcript__lines" [attr.lang]="language()" (keydown)="onKeydown($event)">
+      @for (line of shown(); track line.index) {
+        <li>
+          <!-- Not disabled while there is nothing to play: the lines are still there to read. -->
+          <button
+            type="button"
+            class="transcript__line"
+            [attr.aria-current]="line.index === current() ? 'true' : null"
+            [attr.aria-disabled]="ready() ? null : 'true'"
+            [attr.aria-describedby]="line.index === tabStop() && picked() === null ? hintId : null"
+            [attr.tabindex]="line.index === tabStop() ? null : -1"
+            (click)="jumpTo(line.index)"
+          >
+            <span class="transcript__time">{{ line.time }}</span>&ngsp;
+            <span class="transcript__text">@for (part of line.parts; track $index) {@if (part.found) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+          </button>
+        </li>
+      }
+    </ol>
+  </div>
+</section>

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ManagedVideo, VideoProgress, WatchableVideo } from '@honuware/ui/access';
+import { ManagedVideo, VideoProgress, VideoTranscript, WatchableVideo } from '@honuware/ui/access';
 import { FakeVideoMedia, MockVideoAccess, MockVideoAccessOptions, provideHonuwareAccessMock } from '@honuware/ui/testing';
 import { Subject, of, throwError } from 'rxjs';
 
@@ -28,7 +28,9 @@ describe('HwVideoWatchComponent', () => {
     page = fixture.nativeElement;
   }
 
-  function show(inputs: { videoId?: number | string | null; shareToken?: string; signedIn?: boolean; tagId?: number | string }): void {
+  function show(inputs: {
+    videoId?: number | string | null; shareToken?: string; signedIn?: boolean; tagId?: number | string; startAt?: number | string | null;
+  }): void {
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
@@ -146,6 +148,195 @@ describe('HwVideoWatchComponent', () => {
     page.style.width = '320px';
     show({ videoId: 7 });
     expect(page.scrollWidth).toBeLessThanOrEqual(320);
+  });
+
+  describe('the transcript', () => {
+    const LINES = [{ start_ms: 5000, text: 'Today is all about the hollow body.' }, { start_ms: 65_000, text: 'Squeeze.' }];
+    const panel = () => page.querySelector<HTMLElement>('hw-transcript-panel');
+    const stage = () => page.querySelector<HTMLElement>('.video-watch__stage')!;
+
+    afterEach(() => page.remove());
+
+    it('is shown with the player, and a click on a line plays from there', () => {
+      setUp([{ id: 7 }], { transcripts: { 7: LINES } });
+      show({ videoId: 7 });
+      media.youTube.load({ duration: 120 });
+      fixture.detectChanges();
+      expect(panel()!.querySelector('ol')!.getAttribute('lang')).toBe('en');
+      panel()!.querySelectorAll<HTMLButtonElement>('.transcript__line')[1].click();
+      fixture.detectChanges();
+      expect(media.youTube.info).toEqual(jasmine.objectContaining({ currentTime: 65, playerState: 1 }));
+      expect(panel()!.querySelector('[aria-current]')!.textContent).toContain('Squeeze.');
+    });
+
+    it('leaves the page as it was for a video without one, or when it cannot be loaded', () => {
+      setUp([{ id: 7, description: 'Two ways in.' }, { id: 8 }], { transcripts: { 8: LINES } });
+      document.body.appendChild(page);
+      page.style.width = '1200px';
+      const asPlain = () => {
+        expect(panel()).toBeNull();
+        // The box around the player isn't there, as far as the layout goes.
+        expect(getComputedStyle(stage()).display).toBe('contents');
+        expect(stage().children.length).toBe(1);
+        const [player, article] = [page.querySelector('hw-video-player')!, page.querySelector('article')!].map((one) => one.getBoundingClientRect());
+        expect([player.left, player.width]).toEqual([article.left, article.width]);
+        // The 16 px that the page has between its parts.
+        expect(player.top - page.querySelector('h1')!.getBoundingClientRect().bottom).toBeCloseTo(16, 0);
+        expect(page.querySelector('.video-watch__description')?.getBoundingClientRect().top ?? player.bottom + 16)
+          .toBeCloseTo(player.bottom + 16, 0);
+      };
+      show({ videoId: 7 });
+      asPlain();
+      spyOn(access, 'getVideoTranscript').and.returnValue(throwError(() => ({ status: 404 })));
+      show({ videoId: 8 });
+      asPlain();
+      expect(page.querySelector('[role=alert]')).toBeNull();
+    });
+
+    it("isn't asked for from a share link, for which the server has none", () => {
+      setUp([{ id: 7, visibility: 'link' }], { transcripts: { 7: LINES } });
+      let token = '';
+      access.createVideoShareLink(7, 30).subscribe((link) => (token = link.token));
+      const ask = spyOn(access, 'getVideoTranscript').and.callThrough();
+      show({ shareToken: token });
+      expect(page.querySelector('hw-video-player')).not.toBeNull();
+      expect(ask).not.toHaveBeenCalled();
+      expect(panel()).toBeNull();
+    });
+
+    it("doesn't load the video again when it comes later, and drops one for a video that was left", () => {
+      setUp([{ id: 7 }, { id: 8 }]);
+      const slow = new Subject<VideoTranscript>();
+      spyOn(access, 'getVideoTranscript').withArgs(7).and.returnValue(slow).withArgs(8).and.callThrough();
+      show({ videoId: 7 });
+      const player = page.querySelector('hw-video-player')!;
+      slow.next({ video_id: 7, language: 'en', lines: [{ start_ms: 0, end_ms: 1000, text: 'Hello.' }] });
+      fixture.detectChanges();
+      expect(panel()).not.toBeNull();
+      expect(page.querySelector('hw-video-player')).toBe(player as HTMLElement);
+      expect(media.youTubeFrames.length).toBe(1);
+      show({ videoId: 8 });
+      expect(panel()).toBeNull();
+      expect(slow.observed).toBeFalse();
+    });
+
+    for (const [width, beside] of [[320, false], [375, false], [768, false], [856, true], [1024, true], [1440, true], [2560, true]] as const) {
+      it(`is ${beside ? 'beside' : 'under'} the player at ${width} px, and nothing is in front of the picture`, () => {
+        setUp([{ id: 7, title: 'Foot Locks' }], {
+          transcripts: { 7: Array.from({ length: 60 }, (_, index) => ({ start_ms: index * 2000, text: `Line ${index}. ${'x'.repeat(80)}` })) },
+          chapters: { 7: [{ start_ms: 0, title: 'Hello' }, { start_ms: 30_000, title: 'Demo' }] },
+        });
+        document.body.appendChild(page);
+        page.style.width = `${width}px`;
+        show({ videoId: 7 });
+        media.youTube.load({ duration: 120 });
+        media.youTube.report({ playerState: 1, currentTime: 60 });
+        fixture.detectChanges();
+        // Scrolled away, so that the button to go back shows too.
+        const scroller = panel()!.querySelector('.transcript__scroller')!;
+        scroller.scrollTop = 0;
+        scroller.dispatchEvent(new Event('scroll'));
+        fixture.detectChanges();
+        expect(panel()!.querySelector('.transcript__back')).not.toBeNull();
+
+        const player = page.querySelector('hw-video-player')!.getBoundingClientRect();
+        const box = panel()!.getBoundingClientRect();
+        expect(page.scrollWidth).toBeLessThanOrEqual(width);
+        if (beside) {
+          expect(box.left).toBeGreaterThanOrEqual(player.right);
+          expect(box.top).toBe(player.top);
+          expect(player.width).toBeGreaterThan(box.width);
+        } else {
+          expect(box.top).toBeGreaterThanOrEqual(player.bottom);
+          expect(box.width).toBe(player.width);
+        }
+
+        // All but the picture and what it's in. A line scrolled out of the list is cut off there, and isn't on the page.
+        const frame = page.querySelector('.hw-video-player__frame')!;
+        const picture = frame.getBoundingClientRect();
+        expect(picture.width).toBeGreaterThan(280);
+        const inFront = Array.from(page.querySelectorAll('*')).filter((one) => {
+          const at = one.getBoundingClientRect();
+          return !one.contains(frame) && !frame.contains(one) && !one.closest('.transcript__lines') && at.width > 0 && at.height > 0
+            && at.left < picture.right - 0.5 && at.right > picture.left + 0.5 && at.top < picture.bottom - 0.5 && at.bottom > picture.top + 0.5;
+        });
+        expect(inFront).toEqual([]);
+        expect(getComputedStyle(scroller).overflowY).toBe('auto');
+      });
+    }
+  });
+
+  describe('opening at a given time', () => {
+    const load = () => {
+      media.youTube.load({ duration: 120 });
+      fixture.detectChanges();
+    };
+    const time = () => page.querySelector('.hw-video-player__time')!.textContent;
+
+    it('waits at the second the address gives, for anybody', () => {
+      setUp([{ id: 7 }]);
+      show({ videoId: 7, startAt: '65' });
+      load();
+      expect(time()).toBe('1:05 / 2:00');
+      expect(media.youTube.commands).not.toContain('playVideo');
+      expect(media.youTube.commands).not.toContain('seekTo');
+      page.querySelector<HTMLButtonElement>('button[aria-label=Play]')!.click();
+      expect(media.youTube.info.currentTime).toBe(65);
+    });
+
+    it('works from a share link', () => {
+      setUp([{ id: 7, visibility: 'link' }]);
+      let token = '';
+      access.createVideoShareLink(7, 30).subscribe((link) => (token = link.token));
+      show({ shareToken: token, startAt: 65 });
+      load();
+      expect(time()).toBe('1:05 / 2:00');
+    });
+
+    it('opens at the start for anything that is not a time in the video', () => {
+      setUp([{ id: 7 }]);
+      for (const startAt of ['', 'abc', '-5', '1e3', '1:05', '500', null]) {
+        show({ videoId: null });
+        show({ videoId: 7, startAt });
+        load();
+        expect(time()).withContext(`${startAt}`).toBe('0:00 / 2:00');
+      }
+    });
+
+    it('comes before where they left off, even at the very start', () => {
+      setUp([{ id: 7 }], { watched: { 7: { position_ms: 30_000 } } });
+      show({ videoId: 7, signedIn: true, startAt: '65' });
+      load();
+      expect(time()).toBe('1:05 / 2:00');
+      expect(page.textContent).not.toContain('Picking up at');
+      show({ videoId: null });
+      show({ videoId: 7, startAt: '0' });
+      load();
+      expect(time()).toBe('0:00 / 2:00');
+      show({ videoId: null });
+      show({ videoId: 7, startAt: null });
+      load();
+      expect(time()).toBe('0:30 / 2:00');
+      expect(page.textContent).toContain('Picking up at 0:30.');
+    });
+
+    it('moves the video that is showing when the address gives another second', () => {
+      setUp([{ id: 7 }, { id: 8, source_url: 'https://youtu.be/aqz-KE-bpKQ' }], { watched: { 7: { position_ms: 30_000 } } });
+      show({ videoId: 7, signedIn: true });
+      load();
+      show({ startAt: '65' });
+      fixture.detectChanges();
+      expect(time()).toBe('1:05 / 2:00');
+      expect(media.youTube.info.playerState).toBe(-1);
+      expect(media.youTubeFrames.length).toBe(1);
+      expect(page.textContent).not.toContain('Picking up at');
+      // Another video opens at its own time, and the one that was left isn't moved.
+      const left = media.youTube;
+      show({ videoId: 8, startAt: '20' });
+      load();
+      expect(time()).toBe('0:20 / 2:00');
+      expect(left.commands).not.toContain('seekTo');
+    });
   });
 
   describe('what is kept for the viewer', () => {

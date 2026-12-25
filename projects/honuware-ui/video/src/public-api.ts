@@ -2,7 +2,7 @@
  * @honuware/ui/video — the video catalog's components (depends on foundation,
  * access and controls), for a site whose server has opted into honuware's video
  * routes. Watching: hw-video-player (with
- * hw-video-practice-controls and hw-video-chapters in it), hw-video-list and hw-video-watch.
+ * hw-video-practice-controls and hw-video-chapters in it), hw-transcript-panel, hw-video-list and hw-video-watch.
  * Finding: hw-video-library, with hw-video-filter-stack, hw-video-filter and hw-video-card in it.
  * Managing: hw-video-manage, with its form, chapter editor and share dialog, hw-video-categories and hw-video-tags. Selectors use the
  * `hw-` prefix.
@@ -20,6 +20,8 @@ export { HwVideoPracticeControlsComponent } from './practice-controls/practice-c
 export type { VideoPartLoop } from './practice-controls/practice-controls.component';
 export { HwVideoChaptersComponent } from './chapters/video-chapters.component';
 export { HwVideoChapterEditorComponent } from './chapter-editor/video-chapter-editor.component';
+export { HwTranscriptPanelComponent } from './transcript-panel/transcript-panel.component';
+export type { TranscriptPlayer } from './transcript-panel/transcript-panel.component';
 export { STANDARD_PLAYBACK_RATES } from './player/video-player-adapter';
 export type { VideoPlayerAdapter, VideoPlayerEvent, VideoPlayerState } from './player/video-player-adapter';
 export { YouTubePlayerAdapter, controllableYouTubeUrl } from './player/youtube-player-adapter';

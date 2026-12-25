@@ -7,15 +7,22 @@
         <button mat-stroked-button type="button" (click)="startOver()">Start over</button>
       </p>
     }
-    <hw-video-player
-      [playback]="video.playback"
-      [title]="video.title"
-      [posterUrl]="posterUrl()"
-      [showCaptions]="showCaptions()"
-      [chapters]="video.chapters"
-      [startAt]="personal() ? (resumedAt() ?? 0) : 0"
-      (position)="onPosition(video, $event)"
-    />
+    <!-- Around the player from the start: one that is moved in the page loads its video again. -->
+    <div class="video-watch__stage" [class.video-watch__stage--transcript]="transcript()">
+      <hw-video-player
+        #player
+        [playback]="video.playback"
+        [title]="video.title"
+        [posterUrl]="posterUrl()"
+        [showCaptions]="showCaptions()"
+        [chapters]="video.chapters"
+        [startAt]="opensAt()"
+        (position)="onPosition(video, $event)"
+      />
+      @if (transcript(); as transcript) {
+        <hw-transcript-panel [lines]="transcript.lines" [language]="transcript.language" [player]="player" />
+      }
+    </div>
     @if (personal()) {
       <div class="video-watch__actions">
         <button mat-stroked-button type="button" (click)="toggleSaved(video)">{{ saved() ? 'Remove from Saved' : 'Save' }}</button>

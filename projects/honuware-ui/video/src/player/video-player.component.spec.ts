@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { PlaybackDescriptor } from '@honuware/ui/access';
 import { FakeVideoElement, FakeVideoMedia, FakeYouTubeFrame } from '@honuware/ui/testing';
 
+import { HwVideoPracticeControlsComponent } from '../practice-controls/practice-controls.component';
 import { HONUWARE_VIDEO_MEDIA } from './video-media';
 import { HwVideoPlayerComponent } from './video-player.component';
 
@@ -148,6 +150,36 @@ describe('HwVideoPlayerComponent', () => {
           player.playTo(3);
           expect(fixture.componentInstance.adapter()!.currentTime).toBe(3);
           expect(said).toEqual([]);
+        });
+
+        it('goes to another place when told, and plays only when told to play', () => {
+          watch({ startAt: 65 });
+          const player = fixture.componentInstance;
+          player.openAt(80);
+          expect(player.adapter()!.currentTime).toBe(80);
+          expect(player.adapter()!.state).toBe('unstarted');
+          player.openAt(500);
+          expect(player.adapter()!.currentTime).toBe(80);
+          player.playFrom(20);
+          expect(player.adapter()!.currentTime).toBe(20);
+          expect(player.adapter()!.state).toBe('playing');
+        });
+
+        it('lets go of a part that repeats only to go outside it', () => {
+          watch();
+          const player = fixture.componentInstance;
+          const loop = fixture.debugElement.query(By.directive(HwVideoPracticeControlsComponent)).componentInstance as HwVideoPracticeControlsComponent;
+          player.playFrom(30);
+          loop.loopPart(30, 60);
+          player.playFrom(45);
+          expect(loop.looping()).toBeTrue();
+          player.playFrom(60);
+          expect(loop.looping()).toBeFalse();
+          expect(player.adapter()!.currentTime).toBe(60);
+          loop.loopPart(30, null);
+          player.openAt(10);
+          expect(loop.looping()).toBeFalse();
+          expect(player.adapter()!.currentTime).toBe(10);
         });
 
         it('waits at that place, playing nothing, until somebody presses Play', () => {
