@@ -1,6 +1,6 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, booleanAttribute, effect, inject, input, numberAttribute,
-  signal, untracked,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, booleanAttribute, effect, inject, input,
+  numberAttribute, signal, untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HONUWARE_VIDEO_ACCESS, VideoSavedView, VideoSummary } from '@honuware/ui/access';
@@ -8,6 +8,7 @@ import { forkJoin } from 'rxjs';
 
 import { refusalOf } from '../video-categories/video-categories.component';
 import { HwVideoCardComponent } from '../video-card/video-card.component';
+import { VideoSaves } from '../video-saves';
 
 /**
  * **Saved**: the videos somebody signed in saved, and the views they named with
@@ -39,8 +40,11 @@ export class HwVideoSavedComponent {
   protected readonly problem = signal('');
 
   private readonly access = inject(HONUWARE_VIDEO_ACCESS);
+  private readonly saves = inject(VideoSaves);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** An answer can come once they have left the page: there's then nothing to load or focus. */
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     effect(() => {
@@ -55,6 +59,9 @@ export class HwVideoSavedComponent {
   }
 
   protected load(): void {
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     this.loadFailed.set(false);
     forkJoin({ videos: this.access.listSavedVideos(), views: this.access.listSavedVideoViews() }).subscribe({
       next: (saved) => this.saved.set(saved),
@@ -75,6 +82,7 @@ export class HwVideoSavedComponent {
     this.access.unsaveVideo(video.id).subscribe({
       next: () => {
         this.status.set(`Removed ${video.title}.`);
+        this.saves.changed.next();
         this.load();
         this.focusAfterRender('.video-saved__heading');
       },
@@ -130,6 +138,9 @@ export class HwVideoSavedComponent {
   }
 
   private focusAfterRender(selector: string): void {
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },

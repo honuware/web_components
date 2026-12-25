@@ -285,6 +285,22 @@ describe('MockVideoAccess, finding videos', () => {
     expect(valueOf(access.listVideoLibraryVideos({}, 1, 1)).items[0].saved).toBeUndefined();
   });
 
+  it('narrows to what the viewer saved and may still watch, and the groups and suggestions with it', () => {
+    const access = library({ saved: [1, 3, 5, 6] });
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'saved' }, 1, 20)))).toEqual([1, 3]);
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'instructor:4;saved' }, 1, 20)))).toEqual([3]);
+    expect(valueOf(access.listVideoLibraryGroups({ stack: 'saved;instructor:3,4' })).groups)
+      .toEqual([{ id: 3, name: 'Jenn Bruyer', count: 1 }, { id: 4, name: 'PJ Perry', count: 1 }]);
+    expect(valueOf(access.listVideoLibrarySuggestions({ stack: 'saved' }, 'category', '', 10)))
+      .toEqual({ items: [{ ...ROPE, count: 2 }], total: 1 });
+    access.unsaveVideo(3).subscribe();
+    expect(ids(valueOf(access.listVideoLibraryVideos({ stack: 'saved' }, 1, 20)))).toEqual([1]);
+    expect(refusalOf(access.listVideoLibraryVideos({ stack: 'saved:1' }, 1, 20)).error.detail).toBe('The saved filter takes no choices.');
+    // Signed out, it narrows nothing.
+    access.viewerPersonId = null;
+    expect(valueOf(access.listVideoLibraryVideos({ stack: 'saved' }, 1, 20)).total).toBe(4);
+  });
+
   it('suggests what the filters before leave, with how many there are in all', () => {
     const access = library();
     expect(valueOf(access.listVideoLibrarySuggestions({}, 'instructor', '', 10))).toEqual({
@@ -315,6 +331,8 @@ describe('MockVideoAccess, finding videos', () => {
     const field = (query: Parameters<MockVideoAccess['listVideoLibraryGroups']>[0]) =>
       refusalOf(access.listVideoLibraryGroups(query)).error.field;
     expect(field({ stack: 'colour:1' })).toBe('stack');
+    expect(refusalOf(access.listVideoLibraryGroups({ stack: 'colour:1' })).error.detail)
+      .toBe('A filter is instructor, category, tag, new, unwatched or saved, and "colour" is none of them.');
     expect(field({ stack: 'tag:x' })).toBe('stack');
     expect(field({ stack: 'tag' })).toBe('stack');
     expect(field({ stack: 'new:1' })).toBe('stack');

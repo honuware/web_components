@@ -50,7 +50,7 @@ function asManaged(video: VideoSummary): ManagedVideo {
  * **Chapters**, **Share links** and **Delete**. The server's routes need the `manage_videos`
  * permission; this doesn't hide itself, so put it on a page only managers reach.
  * The filter stack above the list narrows it by instructor, category and tag, by
- * what is new or not watched yet, and by when a video was added.
+ * what is new, not watched yet or saved, and by when a video was added.
  *
  * With `instructorPersonId` it is for an instructor who doesn't manage videos:
  * the videos they are an instructor of that visitors can see, each with
@@ -94,6 +94,16 @@ export class HwVideoManageComponent {
   /** Date, the last filter: what it offers, and the videos it and the others leave. */
   protected readonly byDate = computed(() => narrowByDate(
     this.narrow(this.filters().map(({ kind, picked }) => ({ kind, ids: picked.map(({ id }) => id) }))), this.pickedDate(), this.timeZone()));
+  /** Saved is offered only when the videos say whether they're saved: without that it would leave none. */
+  protected readonly saysSaved = computed(() => (this.videos() ?? []).some(({ saved }) => typeof saved === 'boolean'));
+  /** What to say when a Saved filter leaves no videos, or empty. */
+  protected readonly noneSaved = computed(() => {
+    if (this.byDate().videos.length > 0 || !this.filters().some(({ kind }) => kind === 'saved')) {
+      return '';
+    }
+    return (this.videos() ?? []).some(({ saved }) => saved) ? 'None of your saved videos match. Remove a filter to see more.'
+      : "You haven't saved any of these videos. To save one, open its page on the site and choose Save.";
+  });
   /** The filters' choices come from the videos listed, drafts and all, not from what visitors see. */
   protected readonly suggest: VideoStackSuggest = (left, kind, text, limit) =>
     of(suggestFromVideos(this.narrow(left), left, kind, text, limit));

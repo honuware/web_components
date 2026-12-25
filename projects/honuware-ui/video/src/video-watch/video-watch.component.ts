@@ -8,6 +8,7 @@ import { HONUWARE_VIDEO_ACCESS, PhotoUrlBuilder, VideoNext, VideoSummary, Watcha
 
 import { HwVideoPlayerComponent, VideoPosition } from '../player/video-player.component';
 import { posterUrlOf } from '../video-list/video-list.component';
+import { VideoSaves } from '../video-saves';
 import { formatVideoTime } from '../video-time';
 
 /**
@@ -62,6 +63,7 @@ export class HwVideoWatchComponent {
   private readonly player = viewChild(HwVideoPlayerComponent);
   private readonly access = inject(HONUWARE_VIDEO_ACCESS);
   private readonly photoUrls = inject(PhotoUrlBuilder);
+  private readonly saves = inject(VideoSaves);
   private readonly attempt = signal(0);
 
   constructor() {
@@ -142,10 +144,14 @@ export class HwVideoWatchComponent {
     this.status.set('');
     this.actionProblem.set('');
     (save ? this.access.saveVideo(video.id) : this.access.unsaveVideo(video.id)).subscribe({
-      next: () => this.whileShowing(video, () => {
-        this.saved.set(save);
-        this.status.set(save ? 'Saved.' : 'Removed from your saved videos.');
-      }),
+      next: () => {
+        this.whileShowing(video, () => {
+          this.saved.set(save);
+          this.status.set(save ? 'Saved.' : 'Removed from your saved videos.');
+        });
+        // Even once they've left for the videos page.
+        this.saves.changed.next();
+      },
       error: () => this.whileShowing(video, () => this.actionProblem.set(
         save ? "The video couldn't be saved. Please try again." : "The video couldn't be removed. Please try again.")),
     });

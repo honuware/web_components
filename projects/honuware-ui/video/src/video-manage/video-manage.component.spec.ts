@@ -5,7 +5,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ManagedVideo } from '@honuware/ui/access';
 import { ConfirmDialogComponent } from '@honuware/ui/foundation';
 import { FakeVideoMedia, MockVideoAccess, provideHonuwareAccessMock } from '@honuware/ui/testing';
-import { of, throwError } from 'rxjs';
+import { map, of, throwError } from 'rxjs';
 
 import { HwVideoChapterEditorComponent } from '../chapter-editor/video-chapter-editor.component';
 import { HONUWARE_VIDEO_MEDIA } from '../player/video-media';
@@ -346,6 +346,55 @@ describe('HwVideoManageComponent', () => {
       fixture.detectChanges();
       click("Haven't Watched");
       expect(titles()).toEqual(['Not Yet']);
+    });
+
+    describe('with Saved', () => {
+      const offered = async () => {
+        click('Add filter');
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return Array.from(page.querySelectorAll('.video-stack__kinds button')).map((kind) => kind.textContent);
+      };
+      const none = () => page.querySelector('.video-manage__empty')?.textContent!.trim();
+      const reload = () => {
+        (fixture.componentInstance as unknown as { load(): void }).load();
+        fixture.detectChanges();
+      };
+
+      it('offers it, and keeps what the manager saved, together with the other filters', async () => {
+        open(FILED);
+        access.savedIds = access.videos.filter(({ title }) => title !== 'Jenn Fabric Draft').map(({ id }) => id);
+        reload();
+        expect(await offered()).toContain('Saved');
+        click('Saved');
+        expect(titles()).not.toContain('Jenn Fabric Draft');
+        setFilters([{ kind: 'saved', picked: [] }, { kind: 'instructor', picked: [{ id: 3, name: 'Jenn Bruyer' }] }]);
+        expect(titles()).toEqual(['Jenn Rope']);
+        expect(none()).toBeUndefined();
+      });
+
+      it("leaves it out when the videos don't say whether they're saved", async () => {
+        const ask = MockVideoAccess.prototype.listManagedVideos;
+        spyOn(MockVideoAccess.prototype, 'listManagedVideos').and.callFake(function (this: MockVideoAccess) {
+          return ask.call(this).pipe(map((videos) => videos.map((video) => ({ ...video, saved: undefined }))));
+        });
+        open(FILED);
+        const kinds = await offered();
+        expect(kinds).toContain("Haven't Watched");
+        expect(kinds).not.toContain('Saved');
+      });
+
+      it('says how to go on when it leaves none', () => {
+        open(FILED);
+        setFilters([{ kind: 'saved', picked: [] }]);
+        expect(titles()).toEqual([]);
+        expect(none()).toBe("You haven't saved any of these videos. To save one, open its page on the site and choose Save.");
+        access.savedIds = access.videos.filter(({ title }) => title === 'Jenn Rope').map(({ id }) => id);
+        reload();
+        expect(titles()).toEqual(['Jenn Rope']);
+        setFilters([{ kind: 'instructor', picked: [{ id: 4, name: 'PJ Perry' }] }, { kind: 'saved', picked: [] }]);
+        expect(none()).toBe('None of your saved videos match. Remove a filter to see more.');
+      });
     });
 
     it('takes out later choices that an earlier filter no longer leaves, and says which', () => {

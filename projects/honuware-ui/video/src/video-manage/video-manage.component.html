@@ -31,6 +31,7 @@
           [filters]="filters()"
           [suggest]="suggest"
           [signedIn]="true"
+          [offerSaved]="saysSaved()"
           [showDate]="false"
           (filtersChange)="onFiltersChange($event)"
         />
@@ -65,6 +66,9 @@
         <p class="video-manage__count" aria-live="polite">
           {{ filters().length === 0 && byDate().date.year === null ? '' : byDate().videos.length === 1 ? '1 video' : byDate().videos.length + ' videos' }}
         </p>
+        @if (noneSaved()) {
+          <p class="video-manage__empty">{{ noneSaved() }}</p>
+        }
         <ul class="video-manage__videos" aria-label="Videos">
           @for (video of byDate().videos; track video.id) {
             <li>

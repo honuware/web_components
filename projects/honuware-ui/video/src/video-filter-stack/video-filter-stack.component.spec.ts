@@ -18,7 +18,7 @@ function video(id: number, filed: Partial<VideoSummary>): VideoSummary {
 }
 
 const VIDEOS = [
-  video(1, { instructors: [JENN], category: ROPE, tags: [HANDSTAND, BEGINNER] }),
+  video(1, { instructors: [JENN], category: ROPE, tags: [HANDSTAND, BEGINNER], saved: true }),
   video(2, { instructors: [JENN], tags: [HANDSTAND] }),
 ];
 
@@ -74,10 +74,27 @@ describe('HwVideoFilterStackComponent', () => {
     expect(offered()).toEqual(['Instructor', 'Category', 'Tag', 'New Videos']);
   });
 
-  it("offers Haven't Watched only to someone signed in, and no kind with nothing to choose", () => {
+  it("offers Haven't Watched and Saved only to someone signed in, and no kind with nothing to choose", () => {
     show([], { signedIn: true }, suggestFrom([video(1, { tags: [HANDSTAND] })]));
     click('Add filter');
-    expect(offered()).toEqual(['Tag', 'New Videos', "Haven't Watched"]);
+    expect(offered()).toEqual(['Tag', 'New Videos', "Haven't Watched", 'Saved']);
+  });
+
+  it('offers Saved once, and takes no choices for it', () => {
+    show([], { signedIn: true });
+    click('Add filter');
+    addKind('Saved');
+    expect(changes).toEqual([[{ kind: 'saved', picked: [] }]]);
+    expect(page.querySelector('[data-filter="saved-1"] .video-stack__plain')!.textContent).toBe('Saved');
+    expect(page.querySelector('[data-filter="saved-1"] hw-video-filter')).toBeNull();
+    click('Add filter');
+    expect(offered()).toEqual(['Instructor', 'Category', 'Tag', 'New Videos', "Haven't Watched"]);
+  });
+
+  it("leaves Saved out for a list whose videos don't say whether they're saved", () => {
+    show([], { signedIn: true, offerSaved: false });
+    click('Add filter');
+    expect(offered()).toEqual(['Instructor', 'Category', 'Tag', 'New Videos', "Haven't Watched"]);
   });
 
   it('leaves out a kind whose choices could not be asked for', () => {

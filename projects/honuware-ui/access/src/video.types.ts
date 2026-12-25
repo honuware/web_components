@@ -139,8 +139,8 @@ export type VideoLibraryKind = 'instructor' | 'category' | 'tag';
 
 /**
  * A question to the library, as the routes take it. `stack` is the filters from
- * left to right, `instructor:3,4;category:1,2;tag:7;new;unwatched`; `open` is the
- * group opened in each Instructor, Category or Tag filter so far, `3;1`. A day
+ * left to right, `instructor:3,4;category:1,2;tag:7;new;unwatched;saved`; `open` is
+ * the group opened in each Instructor, Category or Tag filter so far, `3;1`. A day
  * needs its month, and a month its year.
  */
 export interface VideoLibraryQuery {
