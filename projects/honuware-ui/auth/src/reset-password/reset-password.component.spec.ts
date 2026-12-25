@@ -272,6 +272,17 @@ describe('ResetPasswordComponent', () => {
     expect(states()).toEqual([['Show password', 'true'], ['Show password', 'true']]);
   });
 
+  it('marks both password fields as required', () => {
+    render(link);
+    for (const id of ['password', 'password2']) {
+      const field = page().querySelector<HTMLInputElement>(`#${id}`)!;
+      expect(field.required).withContext(id).toBeTrue();
+      expect(field.getAttribute('aria-required')).withContext(id).toBe('true');
+      expect(field.closest('mat-form-field')!.querySelector('.mat-mdc-form-field-required-marker'))
+        .withContext(id).not.toBeNull();
+    }
+  });
+
   it('gives the show-password buttons a 44×44 tap target', () => {
     render(link);
     for (const toggle of Array.from(page().querySelectorAll<HTMLElement>('.password-toggle'))) {

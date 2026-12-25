@@ -479,6 +479,16 @@ describe('RegisterComponent', () => {
 
   // Both show/hide-password eyes were 24×24 — under the 44px a finger needs
   // (found by the knottyyoga app's mobile audit at 375px).
+  it('marks both password fields as required', () => {
+    for (const id of ['password', 'password2']) {
+      const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`#${id}`)!;
+      expect(field.required).withContext(id).toBeTrue();
+      expect(field.getAttribute('aria-required')).withContext(id).toBe('true');
+      expect(field.closest('mat-form-field')!.querySelector('.mat-mdc-form-field-required-marker'))
+        .withContext(id).not.toBeNull();
+    }
+  });
+
   it('gives both show-password buttons a 44×44 tap target', () => {
     const toggles = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.password-toggle'));

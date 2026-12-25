@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { PasswordRules } from '@honuware/ui/access';
@@ -29,6 +29,24 @@ class TestPageComponent {
   lastName = '';
   refusal = '';
   shown = false;
+}
+
+/** The field named in a form's group, as the pages have it. */
+@Component({
+  selector: 'hw-test-named-page',
+  standalone: true,
+  imports: [ReactiveFormsModule, NewPasswordFieldComponent],
+  template: `
+    <form [formGroup]="form">
+      <hw-new-password-field formControlName="needed" inputId="needed" />
+      <hw-new-password-field formControlName="optional" inputId="optional" />
+    </form>`,
+})
+class TestNamedPageComponent {
+  form = new FormGroup({
+    needed: new FormControl('', [Validators.required]),
+    optional: new FormControl(''),
+  });
 }
 
 describe('NewPasswordFieldComponent', () => {
@@ -386,5 +404,25 @@ describe('NewPasswordFieldComponent', () => {
       expect(announced()).toBe('Password strength: Weak');
       fixture.destroy();
     }));
+  });
+
+  it('is marked required in a form group when its control is, and only then', () => {
+    TestBed.configureTestingModule({
+      imports: [TestNamedPageComponent, NoopAnimationsModule],
+      providers: [{ provide: AuthService, useValue: { passwordRules: () => of(defaults) } }],
+    });
+    const named = TestBed.createComponent(TestNamedPageComponent);
+    named.detectChanges();
+    const marks = (id: string) => {
+      const field = (named.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`#${id}`)!;
+      return {
+        required: field.required,
+        aria: field.getAttribute('aria-required'),
+        asterisk: !!field.closest('mat-form-field')!
+          .querySelector('.mat-mdc-form-field-required-marker'),
+      };
+    };
+    expect(marks('needed')).toEqual({ required: true, aria: 'true', asterisk: true });
+    expect(marks('optional')).toEqual({ required: false, aria: 'false', asterisk: false });
   });
 });

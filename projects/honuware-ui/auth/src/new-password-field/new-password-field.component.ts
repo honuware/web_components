@@ -1,4 +1,5 @@
 import {
+  AfterContentInit,
   Component,
   DestroyRef,
   Injector,
@@ -71,7 +72,7 @@ let nextId = 0;
   ],
 })
 export class NewPasswordFieldComponent
-  implements ControlValueAccessor, Validator, OnInit, OnChanges {
+  implements ControlValueAccessor, Validator, OnInit, OnChanges, AfterContentInit {
   readonly label = input('New Password');
   /**
    * Whose password it is, for the rule about names and for the meter. Not plain
@@ -157,10 +158,6 @@ export class NewPasswordFieldComponent
   ngOnInit(): void {
     // Not injected at the start: it asks for this component as its accessor.
     this.outer = this.injector.get(NgControl, null, { self: true, optional: true });
-    if (this.outer?.control?.hasValidator(Validators.required)) {
-      // The label's asterisk, and aria-required.
-      this.control.addValidators(Validators.required);
-    }
     this.authService.passwordRules().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (rules) => {
         this.rules.set(rules ?? null);
@@ -168,6 +165,14 @@ export class NewPasswordFieldComponent
       },
       error: () => undefined,
     });
+  }
+
+  ngAfterContentInit(): void {
+    // Not in ngOnInit: formControlName finds its control only after that.
+    if (this.outer?.control?.hasValidator(Validators.required)) {
+      // The label's asterisk, and aria-required.
+      this.control.addValidators(Validators.required);
+    }
   }
 
   ngOnChanges(): void {
