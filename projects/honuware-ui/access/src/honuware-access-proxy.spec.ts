@@ -116,6 +116,18 @@ describe('HonuwareAccessProxy', () => {
     reset.flush(null);
   });
 
+  it('queues the question for the password rules', () => {
+    let minLength = 0;
+    proxy.me().subscribe();
+    proxy.passwordRules().subscribe((rules) => (minLength = rules.min_length));
+
+    expect(http.match('/api/password_rules').length).toBe(0);
+    http.expectOne('/api/me').flush(null);
+    http.expectOne('/api/password_rules')
+      .flush({ min_length: 15, max_length: 128, require_mix: false, check_leaked: true });
+    expect(minLength).toBe(15);
+  });
+
   it('enqueue runs a call from outside in the same queue', () => {
     let started = false;
     let answer = '';

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { Observable, Subscriber } from 'rxjs';
 
 import { CrudAccess, AddItemBody, UpdateItemBody } from './crud-access';
-import { AuthAccess, LoginInfo, UserInfo, SetUserInfo, UpdateUserPasswordInfo } from './auth-access';
+import { AuthAccess, LoginInfo, UserInfo, SetUserInfo, UpdateUserPasswordInfo, PasswordRules } from './auth-access';
 import { PhotoAccess } from './photo-access';
 import { DataResults, DataResultsWithCount } from './DataResults';
 import { DatabaseSchema } from './DatabaseSchema';
@@ -123,6 +123,7 @@ export class HonuwareAccessProxy implements CrudAccess, AuthAccess, PhotoAccess,
   updateUserPassword(passwordInfo: UpdateUserPasswordInfo): Observable<void> { return this.serialize(() => this.auth.updateUserPassword(passwordInfo)); }
   forgotPassword(email: string): Observable<void> { return this.serialize(() => this.auth.forgotPassword(email)); }
   resetPassword(email: string, secret: string, newPassword: string): Observable<void> { return this.serialize(() => this.auth.resetPassword(email, secret, newPassword)); }
+  passwordRules(): Observable<PasswordRules> { return this.serialize(() => this.auth.passwordRules()); }
 
   // --- PhotoAccess ---
   uploadPhoto(t: string, id: number, data: ArrayBuffer, type: string): Observable<SourcePhotoInfo> { return this.serialize(() => this.photo.uploadPhoto(t, id, data, type)); }

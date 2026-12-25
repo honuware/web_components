@@ -1,4 +1,4 @@
-import { AuthAccess, UserInfo } from '@honuware/ui/access';
+import { AuthAccess, PasswordRules, UserInfo } from '@honuware/ui/access';
 import { MockAuthAccess } from './mock-auth-access';
 
 // The mock's observables are synchronous (`of` / `throwError`), so subscribe
@@ -154,6 +154,16 @@ describe('MockAuthAccess', () => {
     let status: number | undefined;
     auth.resetPassword('nobody@example.com', 's', 'pw').subscribe({ error: (e) => (status = e.status) });
     expect(status).toBe(400);
+  });
+
+  it("passwordRules gives a new server's rules, with what a test sets instead", () => {
+    let rules: PasswordRules | undefined;
+    new MockAuthAccess().passwordRules().subscribe((value) => (rules = value));
+    expect(rules).toEqual({ min_length: 15, max_length: 128, require_mix: false, check_leaked: true });
+
+    new MockAuthAccess({ passwordRules: { min_length: 8, require_mix: true } })
+      .passwordRules().subscribe((value) => (rules = value));
+    expect(rules).toEqual({ min_length: 8, max_length: 128, require_mix: true, check_leaked: true });
   });
 });
 

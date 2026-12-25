@@ -328,6 +328,19 @@ describe('AuthService.tryTokenLogin', () => {
   });
 });
 
+describe('AuthService.passwordRules', () => {
+  it("gives the server's rules for a new password", () => {
+    const rules = { min_length: 15, max_length: 128, require_mix: false, check_leaked: true };
+    const authAccess = jasmine.createSpyObj<AuthAccess>('AuthAccess', { passwordRules: of(rules) });
+    TestBed.configureTestingModule({
+      providers: [AuthService, { provide: HONUWARE_AUTH_ACCESS, useValue: authAccess }],
+    });
+    let answer: unknown;
+    TestBed.inject(AuthService).passwordRules().subscribe((value) => (answer = value));
+    expect(answer).toEqual(rules);
+  });
+});
+
 describe('AuthService.clearSignIn', () => {
   it('forgets who is signed in without calling the server', () => {
     const authAccess = jasmine.createSpyObj<AuthAccess>('AuthAccess', ['logout']);
